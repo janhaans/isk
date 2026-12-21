@@ -56,6 +56,19 @@ Zuivere functies en onveranderlijke dataclasses; referentiedata en regelset gaan
 
 De orkestratie `herbereken(product)` (AR-1) volgt met de services in stap 1.4; snapshot (§10.4) in stap 1.8 en diff (§10.5) in stap 3.2.
 
+## Persistentie (`isk.persistence`)
+
+| Module | Inhoud |
+|-|-|
+| `db.py` | Engine met de SQLite-pragma's (NFR-021), sessiefabriek, `transaction()`, kolomtype `UtcDateTime` |
+| `models/` | SQLAlchemy-modellen voor alle tabellen uit §6 en §8, zonder bedrijfslogica (ADR-002) |
+| `migrations/` | Alembic-omgeving en migraties; meegeleverd in het package, zodat `isk db upgrade` ook in productie werkt |
+| `migrate.py` | Migreren en controleren of het schema actueel is (NFR-033) |
+| `repositories/` | Omzetting ORM ↔ domein: `load_reference_data`, regelset per product (FR-084, FR-085), product met ISK (FR-002), gebruikers |
+| `seed/` | Beginwaarden uit §8 als JSON plus de idempotente seeder (FR-093) |
+
+Repositories doen alleen `flush`; de transactie hoort bij de aanroeper in `isk.services` (`services/database.py` voor `isk db upgrade` en `isk seed`). Schema, triggers en verschillen met het PRD: [`datamodel.md`](datamodel.md).
+
 ## Verzoekafhandeling
 
 Zie PRD §12.3: IIS authenticeert → `isk.web` bepaalt gebruiker en rol, controleert CSRF en formulier → de service opent een transactie, controleert rol en `versie_teller` en laadt het aggregaat → het domein valideert en herberekent in het geheugen → de service schrijft wijzigingen, veldstatussen en audit weg en commit → `isk.web` rendert het (HTMX-)antwoord. Wordt gebouwd vanaf stap 1.3.

@@ -34,3 +34,18 @@ uv run python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
 **Controleren:** `uv run isk config` laadt en valideert de configuratie en toont de werkende instellingen; het geheim wordt alleen als "gezet" of "niet gezet" getoond.
+
+## Database inrichten en bijwerken
+
+Het databasebestand staat op `database.path` (lokale schijf, nooit een netwerkshare: §12.2). De map wordt zo nodig aangemaakt.
+
+```powershell
+uv run isk db upgrade   # schema naar de nieuwste migratie; maakt een nieuwe database aan
+uv run isk seed         # beginwaarden uit PRD §8 toevoegen
+```
+
+- **`isk db upgrade`** voert de Alembic-migraties uit die met de applicatie zijn meegeleverd. Draai het na elke update van de applicatie, vóór het starten van de service (§14.9). Met een verouderd schema weigert de applicatie te werken (NFR-033): `isk seed` controleert dit nu al, `isk serve` vanaf stap 1.3 bij het starten.
+- **`isk seed`** is idempotent: het voegt alleen ontbrekende beginwaarden toe en toont per tabel wat er is toegevoegd. Waarden die een beheerder heeft gewijzigd of gedeactiveerd, blijven zoals ze zijn; van een bestaande conventie wordt geen nieuwe versie gemaakt (FR-093, ADR-007). Na een update met nieuwe beginwaarden opnieuw draaien is veilig.
+- De database dwingt een aantal regels zelf af (triggers, zie [`datamodel.md`](datamodel.md)): bij elk product hoort precies één ISK, en versies van conventies en koppeltabellen kunnen niet worden gewijzigd of verwijderd.
+
+**Voor ontwikkelaars:** een nieuwe migratie maken met `uv run alembic revision --autogenerate --rev-id 0002 -m "voeg_x_toe"` (beschrijvende naam, volgnummer als revisie-ID). `alembic` gebruikt dezelfde configuratie als de applicatie (`ISK_CONFIG` of `config.toml`). Controleren of modellen en migraties gelijklopen: `uv run alembic check` (ook als test in `tests/integration/test_migrations.py`).

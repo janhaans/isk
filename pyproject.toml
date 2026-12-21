@@ -46,6 +46,8 @@ max-statements = 40
 # Testnamen beschrijven het gedrag (met ID); een docstring per testfunctie voegt niets toe.
 # Vergelijkingswaarden in tests zijn verwachte uitkomsten, geen magische waarden.
 "tests/**" = ["D103", "PLR2004"]
+# Een migratie maakt veel tabellen achter elkaar aan; opsplitsen maakt haar niet leesbaarder.
+"src/isk/persistence/migrations/versions/*" = ["PLR0915"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["isk"]
@@ -54,7 +56,9 @@ known-first-party = ["isk"]
 [tool.mypy]
 python_version = "3.13"
 files = ["src", "tests"]
-mypy_path = "src"
+# Modulenamen volgen de mappen vanaf `src` en de projectmap (`tests.fixtures...`).
+mypy_path = ["src", "."]
+explicit_package_bases = true
 check_untyped_defs = true
 warn_unused_ignores = true
 warn_redundant_casts = true
@@ -67,6 +71,8 @@ strict = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--strict-markers", "--import-mode=importlib"]
+# Gedeelde testgegevens staan in `tests/fixtures` en worden als `tests.fixtures` geïmporteerd.
+pythonpath = ["."]
 xfail_strict = true
 
 [tool.coverage.run]

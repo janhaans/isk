@@ -2,11 +2,57 @@
 
 Het ontwerp staat in PRD §6 en §8; het leidende datamodel in [`ISK_data_v2.md`](ISK_data_v2.md).
 
-**Stand na stap 1.1:** er is nog geen databaseschema. De SQLAlchemy-modellen, de eerste Alembic-migratie en de seed volgen in stap 1.2. Vanaf dan beschrijft dit document per migratie het schema zoals gebouwd, met gemotiveerde verschillen ten opzichte van het PRD.
+**Stand na stap 1.2:** migratie `0001_eerste_schema` met alle tabellen uit PRD §6 en §8, plus de seed met de beginwaarden uit §8. Dit document beschrijft per migratie het schema zoals gebouwd, met gemotiveerde verschillen ten opzichte van het PRD.
+
+## Migratie `0001_eerste_schema` (stap 1.2)
+
+Modellen: `src/isk/persistence/models/` (`base.py`, `refdata.py`, `system.py`, `product.py`, `infrastructure.py`). Migratie: `src/isk/persistence/migrations/versions/0001_eerste_schema.py`.
+
+| Groep | Tabellen |
+|-|-|
+| Referentiedata (§8.1) | `kavel`, `tenant`, `kavel_tenant`, `kubernetes_cluster`, `kubernetes_cluster_omgeving`, `context`, `tier`, `serverrol`, `os`, `os_versie`, `platform`, `rdbms`, `rdbms_versie`, `rdbms_licentie`, `authenticatiemiddel`, `keuzelijst_waarde` |
+| Regelset (§6.3.3) | `naamgevingsregel`, `naamgevingsregel_versie`, `product_regelversie` |
+| Product en ISK (§6.3.1, §6.3.2) | `product`, `isk`, `isk_versie`, `isk_versie_pdf` |
+| Infrastructuur (§6.3.4 t/m §6.3.11) | `vm`, `product_vm`, `file_share`, `file_share_omgeving`, `product_file_share`, `loadbalancer`, `loadbalancer_server`, `database`, `availability_group`, `ag_cluster_member`, `innodb_cluster`, `innodb_cluster_member`, `kubernetes_deployment`, `portaal_api`, `portaal_api_omgeving`, `portaal_api_authenticatiemiddel` |
+| Overig (§6.4, §6.5) | `veldstatus`, `gebruiker`, `audit_log` |
+
+**Algemeen**
+
+- Entiteitstabellen hebben de standaardkolommen `id`, `aangemaakt_op`, `gewijzigd_op` en `gewijzigd_door` (FK `gebruiker`). Referentietabellen hebben daarnaast `volgorde`, `actief` en `systeemwaarde` (FR-091). Koppeltabellen hebben alleen hun sleutels; `product_vm` heeft ook `gekoppeld_op` en `gekoppeld_door` (basis voor FR-103).
+- Tijdstippen worden in UTC opgeslagen (A-42); het kolomtype `UtcDateTime` weigert tijdstippen zonder tijdzone.
+- Constraints hebben vaste namen (`pk_`, `fk_`, `uq_`, `ck_`, `ix_`), zodat latere migraties voorspelbaar zijn.
+- CHECK-constraints op formele waarden: omgevingscodes O/T/A/P, `tenant.soort`, `gebruiker.rol`, `audit_log.actie`, `veldstatus.status`, `isk_versie.status`, `rdbms.cluster_type`, `naamgevingsregel.soort` en poorten 1–65535.
+- `ON DELETE CASCADE` alleen voor zuivere onderdelen van een product (§6.5); nooit op `vm`, `file_share`, `audit_log` of `naamgevingsregel_versie`.
+- Pragma's bij elke verbinding (NFR-021): `journal_mode=WAL`, `busy_timeout=5000`, `foreign_keys=ON`.
+
+**Triggers**
+
+| Trigger | Regel |
+|-|-|
+| `trg_product_maakt_isk` | FR-002: bij het invoegen van een product ontstaat in dezelfde transactie de ISK (versie 0.0) |
+| `trg_isk_niet_zonder_product` | FR-002: een ISK kan niet los van een bestaand product worden verwijderd |
+| `trg_regelversie_geen_update`, `trg_regelversie_geen_delete` | ADR-007: versies van naamgevingsregels zijn onveranderlijk |
+| `trg_product_regelversie_hoort_bij_regel` | FR-085: de versie in een regelsetrij hoort bij de regel van die rij |
+
+**Verschillen met en uitwerkingen van het PRD**
+
+1. **Edge-loadbalancer (B-8).** De koppeling Edge-waarde ↔ Greenfield-tenant staat als `tenant.edge_type_lb_id` (uniek) aan de tenantkant, niet als tenantkolom op `keuzelijst_waarde`. Reden: `tenant.beheer_id` verwijst al naar `keuzelijst_waarde`; een verwijzing terug zou een kringverwijzing geven die SQLite niet netjes kan migreren. De repository zet de koppeling om naar `TypeLb.tenant_id` in het domein.
+2. **Standaardwaarden.** `keuzelijst_waarde.standaard` en `rdbms_licentie.standaard` leggen de kolom "standaard" uit RD-08 en RD-12 vast. `rdbms` heeft de systeemwaarden `os_id` en `cluster_type` (B-9).
+3. **RD-03 omgevingen** staan in de koppeltabel `kubernetes_cluster_omgeving`.
+4. **FR-100, volgorde van verwijderen.** Door `trg_isk_niet_zonder_product` worden `isk`, `isk_versie` en `isk_versie_pdf` via de cascade van `product` verwijderd, niet als aparte stap ervóór. De overige volgorde uit §6.5 blijft gelden (stap 1.3).
+5. **Optimistic locking.** `product.versie_teller` is de `version_id_col` van SQLAlchemy: elke wijziging van de productrij verhoogt hem en een verouderde teller geeft `StaleDataError` (NFR-021). De servicelaag raakt bij elke wijziging van het aggregaat de productrij aan (stap 1.4).
+6. **Hoofdletterongevoelig uniek.** `gebruiker.gebruikersnaam` (A-17) en `file_share.file_share` (§6.3.5) hebben collatie `NOCASE`. `vm.server_naam` is gewoon uniek: de naam wordt in hoofdletters opgeslagen (NC-01).
+7. **Verplichtheid.** Velden die alleen voor definitief verplicht zijn (D in §6.3), zoals `vm.tier_id`, `vm.os_id` en `database.database_naam`, mogen leeg zijn; de controle is VR-016 (FR-063).
+8. **`naamgevingsregel_versie`** heeft alleen `aangemaakt_op` en `aangemaakt_door` (onveranderlijk). `audit_log` heeft geen standaardkolommen en geen FK naar `product` (A-21).
+9. **Geen cascade** op `vm.eigenaar_product_id`, `file_share.eigenaar_product_id` en `availability_group.database_id`: de servicelaag regelt eigenaarsoverdracht (FR-103) en verwijdert een AG vóór zijn database (FR-030, FR-100).
+
+## Seed (stap 1.2)
+
+`uv run isk seed` voegt de beginwaarden uit `src/isk/persistence/seed/beginwaarden.json` toe (FR-093): 125 rijen, waaronder versie 1 van NC-01 t/m NC-09 en KT-01 t/m KT-04. Een waarde wordt herkend aan haar stabiele code (`code`, `tenant_id`, `alias`, of `lijst` + `code`) en alleen toegevoegd als ze ontbreekt; bestaande, gewijzigde of gedeactiveerde waarden blijven ongemoeid. Van een bestaande naamgevingsregel voegt de seed nooit een versie toe. De conventies worden vóór het opslaan met de domeinparser gecontroleerd. Systeemwaarden: de lijsten `omgeving`, `beheer`, `database_rol`, `portaal_type` en `ja_nee`, `type_lb` F5, kavel en tenant O&T, de aliassen DBS en DBE, beide RDBMS'en en het authenticatiemiddel Geen.
 
 ## Formaat van `definitie_json` (stap 1.1)
 
-De domeinmodule leest de definities van conventies en koppeltabellen (`naamgevingsregel_versie.definitie_json`, PRD §6.3.3) in met `isk.domain.conventions.registry`. Stap 1.2 slaat ze in dit formaat op en seedt versie 1 met de beginwaarden uit PRD §8.2 en §8.3.3.
+De domeinmodule leest de definities van conventies en koppeltabellen (`naamgevingsregel_versie.definitie_json`, PRD §6.3.3) in met `isk.domain.conventions.registry`. Ze staan in dit formaat in de database; de seed levert versie 1 met de beginwaarden uit PRD §8.2 en §8.3.3.
 
 **Conventie (NC-02 t/m NC-09):**
 

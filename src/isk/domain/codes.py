@@ -147,3 +147,11 @@ class Niveau(StrEnum):
     FOUT = "F"
     ONVOLLEDIG = "O"
     WAARSCHUWING = "W"
+
+
+class Rol(StrEnum):
+    """Rol van een gebruiker (§2.2); rollen zijn cumulatief."""
+
+    LEZER = "Lezer"
+    INVOERDER = "Invoerder"
+    BEHEERDER = "Beheerder"

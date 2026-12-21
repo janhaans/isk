@@ -1,0 +1,1027 @@
+{
+  "_toelichting": "Beginwaarden uit PRD §8 (FR-093). De seed voegt alleen ontbrekende waarden toe en wijzigt nooit bestaande.",
+  "keuzelijsten": {
+    "omgeving": {
+      "systeemwaarde": true,
+      "waarden": [
+        {
+          "code": "O",
+          "label": "Ontwikkel"
+        },
+        {
+          "code": "T",
+          "label": "Test"
+        },
+        {
+          "code": "A",
+          "label": "Acceptatie"
+        },
+        {
+          "code": "P",
+          "label": "Productie"
+        }
+      ]
+    },
+    "beheer": {
+      "systeemwaarde": true,
+      "waarden": [
+        {
+          "code": "MANAGED",
+          "label": "Managed"
+        },
+        {
+          "code": "UNMANAGED",
+          "label": "Unmanaged"
+        }
+      ]
+    },
+    "database_rol": {
+      "systeemwaarde": true,
+      "waarden": [
+        {
+          "code": "OLTP",
+          "label": "OLTP"
+        },
+        {
+          "code": "RAPPORTAGE",
+          "label": "Rapportage"
+        }
+      ]
+    },
+    "portaal_type": {
+      "systeemwaarde": true,
+      "waarden": [
+        {
+          "code": "PORTAAL",
+          "label": "Portaal"
+        },
+        {
+          "code": "RESTAPI",
+          "label": "RestAPI"
+        },
+        {
+          "code": "SOAPSERVICE",
+          "label": "SoapService"
+        }
+      ]
+    },
+    "tier_block_storage": {
+      "standaard": "TIER1",
+      "waarden": [
+        {
+          "code": "TIER1",
+          "label": "Tier1"
+        },
+        {
+          "code": "TIER2",
+          "label": "Tier2"
+        },
+        {
+          "code": "TIER3",
+          "label": "Tier3"
+        }
+      ]
+    },
+    "server_poort": {
+      "standaard": "443",
+      "waarden": [
+        {
+          "code": "80",
+          "label": "80 (HTTP)"
+        },
+        {
+          "code": "443",
+          "label": "443 (HTTPS)"
+        }
+      ]
+    },
+    "type_lb": {
+      "standaard": "F5",
+      "systeemcodes": [
+        "F5"
+      ],
+      "waarden": [
+        {
+          "code": "F5",
+          "label": "F5"
+        },
+        {
+          "code": "EDGE_DEZI",
+          "label": "Edge tenant DEZI(10000111)"
+        },
+        {
+          "code": "EDGE_OLAV",
+          "label": "Edge tenant OLAV(10000141)"
+        }
+      ]
+    },
+    "ja_nee": {
+      "systeemwaarde": true,
+      "waarden": [
+        {
+          "code": "JA",
+          "label": "Ja"
+        },
+        {
+          "code": "NEE",
+          "label": "Nee"
+        }
+      ]
+    },
+    "ag_listener_poort": {
+      "standaard": "1433",
+      "waarden": [
+        {
+          "code": "1433",
+          "label": "1433"
+        }
+      ]
+    }
+  },
+  "kavels": [
+    {
+      "code": "ALGEMEEN",
+      "label": "Algemeen",
+      "productkavel": true,
+      "systeemwaarde": false
+    },
+    {
+      "code": "ADR",
+      "label": "Actieve Donorregister",
+      "productkavel": true,
+      "systeemwaarde": false
+    },
+    {
+      "code": "ZORRO",
+      "label": "Zorro",
+      "productkavel": true,
+      "systeemwaarde": false
+    },
+    {
+      "code": "KOPPELVLAK",
+      "label": "Koppelvlak",
+      "productkavel": true,
+      "systeemwaarde": false
+    },
+    {
+      "code": "SBVZ",
+      "label": "SBVZ",
+      "productkavel": true,
+      "systeemwaarde": false
+    },
+    {
+      "code": "VIR",
+      "label": "VIR",
+      "productkavel": true,
+      "systeemwaarde": false
+    },
+    {
+      "code": "NCPEH",
+      "label": "NCPeH",
+      "productkavel": true,
+      "systeemwaarde": false
+    },
+    {
+      "code": "UZI",
+      "label": "ZorgTSP (UZI)",
+      "productkavel": true,
+      "systeemwaarde": false
+    },
+    {
+      "code": "OLAV",
+      "label": "OLAV",
+      "productkavel": true,
+      "systeemwaarde": false
+    },
+    {
+      "code": "OT",
+      "label": "O&T",
+      "productkavel": false,
+      "systeemwaarde": true
+    }
+  ],
+  "tenants": [
+    {
+      "tenant_id": "10000083",
+      "naam": "VGA",
+      "soort": "LANDINGZONE",
+      "beheer": "MANAGED",
+      "kavels": [
+        "ALGEMEEN",
+        "ZORRO",
+        "ADR"
+      ]
+    },
+    {
+      "tenant_id": "10000087",
+      "naam": "VWS",
+      "soort": "LANDINGZONE",
+      "beheer": "MANAGED",
+      "kavels": [
+        "ADR"
+      ]
+    },
+    {
+      "tenant_id": "10000081",
+      "naam": "Koppelvlak",
+      "soort": "LANDINGZONE",
+      "beheer": "MANAGED",
+      "kavels": [
+        "KOPPELVLAK"
+      ]
+    },
+    {
+      "tenant_id": "10000082",
+      "naam": "SBVZ",
+      "soort": "LANDINGZONE",
+      "beheer": "MANAGED",
+      "kavels": [
+        "SBVZ"
+      ]
+    },
+    {
+      "tenant_id": "10000088",
+      "naam": "VIR",
+      "soort": "LANDINGZONE",
+      "beheer": "MANAGED",
+      "kavels": [
+        "VIR"
+      ]
+    },
+    {
+      "tenant_id": "10000086",
+      "naam": "NCPeH",
+      "soort": "LANDINGZONE",
+      "beheer": "MANAGED",
+      "kavels": [
+        "NCPEH"
+      ]
+    },
+    {
+      "tenant_id": "10000111",
+      "naam": "RAAC DAF 2022/DEZI",
+      "soort": "GREENFIELD",
+      "beheer": "MANAGED",
+      "kavels": [
+        "UZI"
+      ],
+      "edge_type_lb": "EDGE_DEZI"
+    },
+    {
+      "tenant_id": "10000141",
+      "naam": "OLAV",
+      "soort": "GREENFIELD",
+      "beheer": "UNMANAGED",
+      "kavels": [
+        "OLAV"
+      ],
+      "edge_type_lb": "EDGE_OLAV"
+    },
+    {
+      "tenant_id": "10000067",
+      "naam": "O/T",
+      "soort": "OT",
+      "beheer": "UNMANAGED",
+      "kavels": [
+        "OT"
+      ],
+      "systeemwaarde": true
+    }
+  ],
+  "kubernetes_clusters": [
+    {
+      "code": "MCP_OTA",
+      "naam": "MCP OTA",
+      "omgevingen": [
+        "O",
+        "T",
+        "A"
+      ],
+      "url_api_server": "https://mcp-ota.placeholder.invalid:6443",
+      "is_placeholder": true
+    },
+    {
+      "code": "MCP_PROD",
+      "naam": "MCP Prod",
+      "omgevingen": [
+        "P"
+      ],
+      "url_api_server": "https://mcp-prod.placeholder.invalid:6443",
+      "is_placeholder": true
+    }
+  ],
+  "contexten": [
+    {
+      "code": "BEHEER",
+      "label": "Beheer",
+      "alleen_backend": false
+    },
+    {
+      "code": "BEHANDEL",
+      "label": "Behandel",
+      "alleen_backend": false
+    },
+    {
+      "code": "KETENPARTNER",
+      "label": "Ketenpartner",
+      "alleen_backend": false
+    },
+    {
+      "code": "KLANT",
+      "label": "Klant",
+      "alleen_backend": false
+    },
+    {
+      "code": "ZOEK",
+      "label": "Zoek",
+      "alleen_backend": false
+    },
+    {
+      "code": "SYSTEEM",
+      "label": "Systeem",
+      "alleen_backend": false
+    },
+    {
+      "code": "KCC",
+      "label": "KCC",
+      "alleen_backend": false
+    },
+    {
+      "code": "SYSTEEMZOEK",
+      "label": "Systeem Zoek",
+      "alleen_backend": true
+    },
+    {
+      "code": "LEVERING",
+      "label": "Levering",
+      "alleen_backend": true
+    },
+    {
+      "code": "VERWERKING",
+      "label": "Verwerking",
+      "alleen_backend": true
+    }
+  ],
+  "tiers": [
+    {
+      "code": "FE",
+      "label": "FE",
+      "loadbalancer_mogelijk": true
+    },
+    {
+      "code": "BE",
+      "label": "BE",
+      "loadbalancer_mogelijk": true
+    },
+    {
+      "code": "DB",
+      "label": "DB",
+      "loadbalancer_mogelijk": false
+    },
+    {
+      "code": "REPORTING",
+      "label": "Reporting",
+      "loadbalancer_mogelijk": false
+    },
+    {
+      "code": "BATCH",
+      "label": "Batch",
+      "loadbalancer_mogelijk": false
+    }
+  ],
+  "serverrollen": [
+    {
+      "alias": "WEB",
+      "rol": "Webserver",
+      "tier": "FE"
+    },
+    {
+      "alias": "APP",
+      "rol": "Applicatieserver",
+      "tier": "BE"
+    },
+    {
+      "alias": "DBS",
+      "rol": "Databaseserver",
+      "tier": "DB",
+      "systeemwaarde": true
+    },
+    {
+      "alias": "DBE",
+      "rol": "Database Extended (DWH/SSIS/Reporting)",
+      "tier": "REPORTING",
+      "systeemwaarde": true
+    },
+    {
+      "alias": "BAT",
+      "rol": "Batch",
+      "tier": "BATCH"
+    }
+  ],
+  "os": [
+    {
+      "code": "WINDOWS",
+      "label": "Windows",
+      "versies": [
+        {
+          "code": "2019",
+          "label": "2019"
+        },
+        {
+          "code": "2022",
+          "label": "2022"
+        },
+        {
+          "code": "2025",
+          "label": "2025"
+        }
+      ]
+    },
+    {
+      "code": "UBUNTU",
+      "label": "Ubuntu",
+      "versies": [
+        {
+          "code": "22.04",
+          "label": "22.04 LTS"
+        },
+        {
+          "code": "24.04",
+          "label": "24.04 LTS"
+        }
+      ]
+    }
+  ],
+  "platforms": [
+    {
+      "code": "MS",
+      "omschrijving": "Microsoft",
+      "os": "WINDOWS"
+    },
+    {
+      "code": "LX",
+      "omschrijving": "Linux",
+      "os": "UBUNTU"
+    },
+    {
+      "code": "LB",
+      "omschrijving": "Loadbalancer",
+      "os": null
+    },
+    {
+      "code": "VA",
+      "omschrijving": "Virtual appliance",
+      "os": null
+    },
+    {
+      "code": "NS",
+      "omschrijving": "Kubernetes namespace",
+      "os": null
+    },
+    {
+      "code": "PD",
+      "omschrijving": "Kubernetes pod",
+      "os": null
+    }
+  ],
+  "rdbms": [
+    {
+      "code": "MSSQL",
+      "label": "MSSQL",
+      "os": "WINDOWS",
+      "cluster_type": "AG",
+      "versies": [
+        {
+          "code": "2019",
+          "label": "2019"
+        },
+        {
+          "code": "2022",
+          "label": "2022"
+        },
+        {
+          "code": "2025",
+          "label": "2025"
+        }
+      ],
+      "licenties": [
+        {
+          "code": "STANDARD",
+          "label": "Standard",
+          "standaard": true
+        }
+      ]
+    },
+    {
+      "code": "MYSQL",
+      "label": "MySQL",
+      "os": "UBUNTU",
+      "cluster_type": "INNODB",
+      "versies": [
+        {
+          "code": "8.4",
+          "label": "8.4 LTS"
+        },
+        {
+          "code": "9.7",
+          "label": "9.7 LTS"
+        }
+      ],
+      "licenties": [
+        {
+          "code": "STANDAARD",
+          "label": "Standaard",
+          "standaard": true
+        }
+      ]
+    }
+  ],
+  "authenticatiemiddelen": [
+    {
+      "code": "GEEN",
+      "label": "Geen",
+      "systeemwaarde": true
+    },
+    {
+      "code": "ADFS",
+      "label": "ADFS"
+    },
+    {
+      "code": "BIG_LOGIN",
+      "label": "Big Login"
+    },
+    {
+      "code": "MINVWS_LOGIN",
+      "label": "minvws login"
+    },
+    {
+      "code": "EMAIL_LOGIN",
+      "label": "Email login"
+    },
+    {
+      "code": "DIGID",
+      "label": "DigiD"
+    },
+    {
+      "code": "DIGID_MACHTIGING",
+      "label": "DigiD machtiging"
+    },
+    {
+      "code": "DIGID_BEDRIJVEN",
+      "label": "DigiD voor bedrijven"
+    },
+    {
+      "code": "EHERKENNING",
+      "label": "eHerkenning"
+    },
+    {
+      "code": "EIDAS",
+      "label": "eIDAS"
+    },
+    {
+      "code": "UZI_PAS",
+      "label": "UZI pas"
+    },
+    {
+      "code": "TOTP",
+      "label": "Totp"
+    },
+    {
+      "code": "ENTRA_ID",
+      "label": "Entra ID (cibg.nl)"
+    },
+    {
+      "code": "DEZI_LOGIN",
+      "label": "Dezi login"
+    }
+  ],
+  "naamgevingsregels": [
+    {
+      "code": "NC-01",
+      "soort": "conventie",
+      "omschrijving": "Server_naam",
+      "definitie": {
+        "hoofdletters": "upper",
+        "varianten": [
+          {
+            "sjabloon": "{platform}-{alias}{omgeving}-{kavel_letter}{volgnummer}"
+          }
+        ],
+        "omgevingswaarden": {
+          "O": "O",
+          "T": "T",
+          "A": "A",
+          "P": "P"
+        },
+        "validatie": {
+          "platforms": [
+            "MS",
+            "LX",
+            "LB",
+            "VA",
+            "NS",
+            "PD"
+          ],
+          "geweigerde_omgevingen": [
+            {
+              "waarde": "B",
+              "melding": "Servers in het beheerdomein (omgevingsletter B) vallen buiten de ISK."
+            },
+            {
+              "waarde": "OTA",
+              "melding": "Servers met omgevingsdeel OTA zijn voor producten niet toegestaan."
+            }
+          ],
+          "geweigerde_patronen": [
+            {
+              "naam": "DEVO",
+              "patroon": "^MS-DEVO-(\\d{3}|U\\d{2})$",
+              "melding": "DEVO-machines (ontwikkelwerkplekken) horen niet in een ISK."
+            }
+          ],
+          "volgnummer_cijfers": 2,
+          "uitzonderingen": []
+        }
+      }
+    },
+    {
+      "code": "NC-02",
+      "soort": "conventie",
+      "omschrijving": "Endpoint_FE",
+      "definitie": {
+        "hoofdletters": "lower",
+        "varianten": [
+          {
+            "omgevingen": [
+              "O",
+              "T"
+            ],
+            "sjabloon": "{product_code}-web-{context}-dev.{domein}"
+          },
+          {
+            "omgevingen": [
+              "A",
+              "P"
+            ],
+            "sjabloon": "{product_code}-web-{context}.{domein}"
+          }
+        ]
+      }
+    },
+    {
+      "code": "NC-03",
+      "soort": "conventie",
+      "omschrijving": "Endpoint_BE",
+      "definitie": {
+        "hoofdletters": "lower",
+        "varianten": [
+          {
+            "sjabloon": "{product_code}-app-{context}.{domein}"
+          }
+        ]
+      }
+    },
+    {
+      "code": "NC-04",
+      "soort": "conventie",
+      "omschrijving": "LB_VIP_naam",
+      "definitie": {
+        "hoofdletters": "lower",
+        "varianten": [
+          {
+            "sjabloon": "{product_code}-{omgeving}-{tier}"
+          }
+        ],
+        "omgevingswaarden": {
+          "A": "acceptatie",
+          "P": "productie"
+        },
+        "tierwaarden": {
+          "FE": "fe",
+          "BE": "be"
+        }
+      }
+    },
+    {
+      "code": "NC-05",
+      "soort": "conventie",
+      "omschrijving": "Database_naam",
+      "definitie": {
+        "hoofdletters": "upper",
+        "varianten": [
+          {
+            "suffix": false,
+            "sjabloon": "{product_code}_{omgeving}"
+          },
+          {
+            "suffix": true,
+            "sjabloon": "{product_code}_{suffix}_{omgeving}"
+          }
+        ],
+        "omgevingswaarden": {
+          "O": "DEV",
+          "T": "TST",
+          "A": "ACC",
+          "P": "PRD"
+        }
+      }
+    },
+    {
+      "code": "NC-06",
+      "soort": "conventie",
+      "omschrijving": "AG_naam",
+      "definitie": {
+        "hoofdletters": "upper",
+        "varianten": [
+          {
+            "suffix": false,
+            "sjabloon": "{product_code}_AG"
+          },
+          {
+            "suffix": true,
+            "sjabloon": "{product_code}_{suffix}_AG"
+          }
+        ]
+      }
+    },
+    {
+      "code": "NC-07",
+      "soort": "conventie",
+      "omschrijving": "AG_listener_naam",
+      "definitie": {
+        "hoofdletters": "upper",
+        "varianten": [
+          {
+            "suffix": false,
+            "sjabloon": "{product_code}_AGL{omgeving}"
+          },
+          {
+            "suffix": true,
+            "sjabloon": "{product_code}_{suffix}_AGL{omgeving}"
+          }
+        ],
+        "omgevingswaarden": {
+          "A": "A",
+          "P": "P"
+        }
+      }
+    },
+    {
+      "code": "NC-08",
+      "soort": "conventie",
+      "omschrijving": "Endpoint_extern_koppelvlak",
+      "definitie": {
+        "hoofdletters": "lower",
+        "varianten": [
+          {
+            "omgevingen": [
+              "O"
+            ],
+            "sjabloon": "ontwikkel.{context}.{product_code}.cibg.nl"
+          },
+          {
+            "omgevingen": [
+              "T"
+            ],
+            "sjabloon": "test.{context}.{product_code}.cibg.nl"
+          },
+          {
+            "omgevingen": [
+              "A"
+            ],
+            "sjabloon": "acceptatie.{context}.{product_code}.cibg.nl"
+          },
+          {
+            "omgevingen": [
+              "P"
+            ],
+            "sjabloon": "{context}.{product_code}.cibg.nl"
+          },
+          {
+            "context": "SYSTEEMZOEK",
+            "sjabloon": "api.{product_code}.nl/zoeken"
+          },
+          {
+            "context": "LEVERING",
+            "sjabloon": "api.{product_code}.nl/data"
+          },
+          {
+            "context": "VERWERKING",
+            "sjabloon": "api.{product_code}.nl/leveren"
+          }
+        ]
+      }
+    },
+    {
+      "code": "NC-09",
+      "soort": "conventie",
+      "omschrijving": "Namespace",
+      "definitie": {
+        "hoofdletters": "upper",
+        "varianten": [
+          {
+            "sjabloon": "NS-{product_code}-{omgeving}"
+          }
+        ],
+        "omgevingswaarden": {
+          "O": "O",
+          "T": "T",
+          "A": "A",
+          "P": "P"
+        }
+      }
+    },
+    {
+      "code": "KT-01",
+      "soort": "koppeltabel",
+      "omschrijving": "Kavel → kavel-letter (NC-01)",
+      "definitie": {
+        "rijen": [
+          {
+            "kavel": "ALGEMEEN",
+            "letter": "A"
+          },
+          {
+            "kavel": "ADR",
+            "letter": "A"
+          },
+          {
+            "kavel": "ZORRO",
+            "letter": "A"
+          },
+          {
+            "kavel": "KOPPELVLAK",
+            "letter": "K"
+          },
+          {
+            "kavel": "SBVZ",
+            "letter": "C"
+          },
+          {
+            "kavel": "VIR",
+            "letter": "V"
+          },
+          {
+            "kavel": "NCPEH",
+            "letter": "N"
+          },
+          {
+            "kavel": "UZI",
+            "letter": "U"
+          },
+          {
+            "kavel": "OLAV",
+            "letter": "O"
+          }
+        ]
+      }
+    },
+    {
+      "code": "KT-02",
+      "soort": "koppeltabel",
+      "omschrijving": "Kavel → domeingroep",
+      "definitie": {
+        "rijen": [
+          {
+            "kavel": "ALGEMEEN",
+            "domeingroep": "STANDAARD"
+          },
+          {
+            "kavel": "ADR",
+            "domeingroep": "STANDAARD"
+          },
+          {
+            "kavel": "ZORRO",
+            "domeingroep": "STANDAARD"
+          },
+          {
+            "kavel": "KOPPELVLAK",
+            "domeingroep": "STANDAARD"
+          },
+          {
+            "kavel": "SBVZ",
+            "domeingroep": "STANDAARD"
+          },
+          {
+            "kavel": "VIR",
+            "domeingroep": "STANDAARD"
+          },
+          {
+            "kavel": "NCPEH",
+            "domeingroep": "STANDAARD"
+          },
+          {
+            "kavel": "UZI",
+            "domeingroep": "UZI"
+          },
+          {
+            "kavel": "OLAV",
+            "domeingroep": "STANDAARD"
+          },
+          {
+            "kavel": "OT",
+            "domeingroep": "STANDAARD"
+          }
+        ]
+      }
+    },
+    {
+      "code": "KT-03",
+      "soort": "koppeltabel",
+      "omschrijving": "Domeingroep + omgeving → domein",
+      "definitie": {
+        "rijen": [
+          {
+            "domeingroep": "STANDAARD",
+            "omgeving": "O",
+            "domein": "mso.mhsrijk.nl"
+          },
+          {
+            "domeingroep": "STANDAARD",
+            "omgeving": "T",
+            "domein": "mst.mhsrijk.nl"
+          },
+          {
+            "domeingroep": "STANDAARD",
+            "omgeving": "A",
+            "domein": "msa.mhscibg.nl"
+          },
+          {
+            "domeingroep": "STANDAARD",
+            "omgeving": "P",
+            "domein": "msp.mhscibg.nl"
+          },
+          {
+            "domeingroep": "UZI",
+            "omgeving": "O",
+            "domein": "uzio.mhscibg.nl"
+          },
+          {
+            "domeingroep": "UZI",
+            "omgeving": "T",
+            "domein": "uzit.mhscibg.nl"
+          },
+          {
+            "domeingroep": "UZI",
+            "omgeving": "A",
+            "domein": "uzia.mhscibg.nl"
+          },
+          {
+            "domeingroep": "UZI",
+            "omgeving": "P",
+            "domein": "uzip.mhscibg.nl"
+          }
+        ]
+      }
+    },
+    {
+      "code": "KT-04",
+      "soort": "koppeltabel",
+      "omschrijving": "Context → endpoint-segment",
+      "definitie": {
+        "rijen": [
+          {
+            "context": "BEHEER",
+            "segment": "beheer"
+          },
+          {
+            "context": "BEHANDEL",
+            "segment": "behandel"
+          },
+          {
+            "context": "KETENPARTNER",
+            "segment": "ketenpartner"
+          },
+          {
+            "context": "KLANT",
+            "segment": "klant"
+          },
+          {
+            "context": "ZOEK",
+            "segment": "zoek"
+          },
+          {
+            "context": "SYSTEEM",
+            "segment": "systeem"
+          },
+          {
+            "context": "KCC",
+            "segment": "kcc"
+          },
+          {
+            "context": "SYSTEEMZOEK",
+            "segment": "systeemzoek"
+          },
+          {
+            "context": "LEVERING",
+            "segment": "levering"
+          },
+          {
+            "context": "VERWERKING",
+            "segment": "verwerking"
+          }
+        ]
+      }
+    }
+  ]
+}

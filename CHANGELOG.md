@@ -4,6 +4,33 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 ## [Unreleased]
 
+### Toegevoegd — Stap 1.2: persistentie
+
+- SQLAlchemy-modellen voor alle 42 tabellen uit PRD §6 en §8 (`isk.persistence.models`), zonder bedrijfslogica; standaardkolommen, vaste constraintnamen, CHECK-constraints op formele waarden en `ON DELETE CASCADE` alleen voor zuivere productonderdelen (§6.5, ADR-002).
+- Eerste migratie `0001_eerste_schema`, met triggers voor FR-002 (ISK ontstaat met het product en bestaat niet zonder product), ADR-007 (conventieversies onveranderlijk) en FR-085 (regelsetrij hoort bij haar regel). Migraties worden met het package meegeleverd; `alembic.ini` voor ontwikkelaars.
+- SQLite-pragma's bij elke verbinding: WAL, `busy_timeout` 5000 ms, `foreign_keys` aan; optimistic locking via `product.versie_teller` (NFR-021). Tijdstippen in UTC (`UtcDateTime`).
+- `uv run isk db upgrade` (migreren, ook een nieuwe database) en `uv run isk seed`; de seed weigert te draaien op een verouderd schema (NFR-033, controle `check_up_to_date` voor `isk serve` in stap 1.3).
+- Seed met alle beginwaarden uit §8 (`seed/beginwaarden.json`, 125 rijen, versie 1 van NC-01 t/m NC-09 en KT-01 t/m KT-04): idempotent, voegt alleen ontbrekende waarden toe, laat gewijzigde en gedeactiveerde waarden ongemoeid, en controleert de conventies met de domeinparser vóór het opslaan (FR-093, FR-082).
+- Repositories: referentiedata als domeinobject (`load_reference_data`), actieve versies en nieuwe versies van naamgevingsregels (FR-084), regelset per product vastleggen en laden (FR-085), product aanmaken met ISK en regelset in één transactie (FR-002), gebruikers hoofdletterongevoelig (A-17). Service `isk.services.database` beheert de transacties van migreren en seeden.
+- `Rol` als systeemcode in `isk.domain.codes`.
+- Integratietests (`tests/integration`) met per test een tijdelijke SQLite-database: modellen en migratie lopen gelijk, migratie is terug te draaien, pragma's, NFR-033, seed (aantallen, idempotent, gewijzigde waarden blijven, ongeldige conventie → niets opgeslagen), seed levert exact de referentiedata en regelset van de domeinfixture, FR-002, FR-084, FR-085, ADR-007, NFR-021, uniciteit en CLI.
+- De beginwaarden voor de tests staan nu in `tests/fixtures/beginwaarden.py` (gedeeld door unit- en integratietests); `pythonpath` (pytest) en `explicit_package_bases` (mypy) zijn daarop ingesteld.
+- Documentatie: schema, triggers, seed en verschillen met het PRD in `docs/datamodel.md`; persistentielaag in `docs/architectuur.md`; database inrichten in `docs/beheer.md`; README; in `CLAUDE.md` het migratiecommando met `--rev-id`.
+
+### Opmerkingen — Stap 1.2
+
+- De Edge-koppeling (B-8) staat als `tenant.edge_type_lb_id` aan de tenantkant, om een kringverwijzing tenant ↔ keuzelijst_waarde te vermijden; zie `docs/datamodel.md`.
+- Door de FR-002-trigger verwijdert "Product verwijderen" (FR-100, stap 1.3) de ISK en haar versies via de cascade van het product, niet als aparte stap ervóór.
+- `versie_teller` wordt door SQLAlchemy bij elke wijziging van de productrij verhoogd; de servicelaag moet de productrij bij elke wijziging van het aggregaat aanraken (stap 1.4).
+- DoD-punt 7 (`uv run isk serve --dev`, test-ISK invoeren) is in deze stap niet van toepassing: de webapplicatie komt in stap 1.3.
+
+### Handmatige teststappen — Stap 1.2
+
+1. `$env:ISK_CONFIG` naar een configuratie met een tijdelijk `database.path` laten wijzen en `uv run isk seed` draaien: foutmelding dat eerst `isk db upgrade` nodig is.
+2. `uv run isk db upgrade`: "staat op migratie 0001".
+3. `uv run isk seed`: 125 waarden toegevoegd, met aantallen per tabel. Nogmaals `uv run isk seed`: niets toegevoegd.
+4. `uv run alembic current` en `uv run alembic check`: `0001 (head)` en "No new upgrade operations detected".
+
 ### Toegevoegd — Stap 1.1: domeinmodule
 
 - `isk.domain.codes`: stabiele codes van systeemwaarden als `StrEnum` (Omgeving, Tier, Database_rol, Type, Beheer, soort tenant, clustertype, regelcodes, veldstatus, versiestatus, bevindingniveau) (NFR-055, FR-091).

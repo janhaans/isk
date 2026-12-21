@@ -4,7 +4,7 @@ Interne webapplicatie die per product precies één Infrastamkaart (ISK) bijhoud
 
 De bouwopdracht staat in [`docs/PRD.md`](docs/PRD.md); het leidende datamodel in [`docs/ISK_data_v2.md`](docs/ISK_data_v2.md). Ontwikkelafspraken staan in [`CLAUDE.md`](CLAUDE.md).
 
-> **Status:** fase 1, stap 1.1 (domeinmodule: conventie-engine, afleidings- en validatieregels). De webapplicatie (`isk serve`) volgt in stap 1.3; zie de roadmap in PRD §17 en [`CHANGELOG.md`](CHANGELOG.md).
+> **Status:** fase 1, stap 1.2 (persistentie: databaseschema, migraties, seed en repositories, bovenop de domeinmodule uit stap 1.1). De webapplicatie (`isk serve`) volgt in stap 1.3; zie de roadmap in PRD §17 en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Vereisten
 
@@ -27,6 +27,15 @@ uv run isk --help    # beschikbare opdrachten
 uv run isk config    # configuratie controleren en de werkende instellingen tonen
 ```
 
+## Database
+
+```powershell
+uv run isk db upgrade   # SQLite-database aanmaken of naar de nieuwste migratie brengen
+uv run isk seed         # beginwaarden uit PRD §8 toevoegen (idempotent)
+```
+
+Zonder configuratie komt de database in `instance/isk.sqlite`. Meer in [`docs/beheer.md`](docs/beheer.md).
+
 ## Controles
 
 | Doel | Commando |
@@ -43,6 +52,7 @@ uv run isk config    # configuratie controleren en de werkende instellingen tone
 ```
 ├── pyproject.toml        # metadata, dependencies, Ruff/mypy/pytest-config, CLI-script `isk`
 ├── uv.lock               # vastgepinde versies (NFR-071)
+├── alembic.ini           # Alembic voor ontwikkelaars (`alembic revision`, `alembic check`)
 ├── config.example.toml   # voorbeeldconfiguratie zonder geheimen
 ├── docs/                 # PRD, datamodel v2, architectuur, datamodel, beheer, ADR's
 ├── src/isk/
@@ -54,10 +64,16 @@ uv run isk config    # configuratie controleren en de werkende instellingen tone
 │   │   └── validation/   # validatieregels VR-001 t/m VR-024, bevindingen
 │   ├── services/         # use cases, transacties, autorisatie, audit
 │   ├── persistence/      # SQLAlchemy-modellen, repositories, migraties, seed
+│   │   ├── models/       # tabellen uit PRD §6 en §8
+│   │   ├── migrations/   # Alembic-migraties (meegeleverd voor `isk db upgrade`)
+│   │   ├── repositories/ # omzetting ORM ↔ domein
+│   │   └── seed/         # beginwaarden (JSON) en seeder
 │   ├── pdf/              # PDF-opbouw (ReportLab)
 │   ├── integrations/     # import- en live-bronnen
 │   └── web/              # Flask-app, blueprints, templates
 └── tests/
+    ├── fixtures/         # beginwaarden uit PRD §8 als verwachte domeinobjecten
+    ├── integration/      # tijdelijke SQLite-database per test: migraties, seed, repositories, CLI
     └── unit/             # o.a. importgrenstest (NFR-050), configuratie, CLI
         └── domain/       # DR-, NC- en VR-tests met de beginwaarden uit PRD §8 als fixture
 ```

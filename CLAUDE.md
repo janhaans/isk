@@ -37,7 +37,7 @@ Een interne webapplicatie die per product precies één Infrastamkaart (ISK) bij
 | Lint | `uv run ruff check .` |
 | Formatteren | `uv run ruff format .` (controle: `uv run ruff format --check .`) |
 | Typecontrole | `uv run mypy` |
-| Migratie maken | `uv run alembic revision --autogenerate -m "<beschrijvende_naam>"` |
+| Migratie maken | `uv run alembic revision --autogenerate --rev-id <NNNN> -m "<beschrijvende_naam>"` |
 | Migraties uitvoeren | `uv run isk db upgrade` |
 | Seed | `uv run isk seed` |
 | Lockfile controleren | `uv lock --check` |
