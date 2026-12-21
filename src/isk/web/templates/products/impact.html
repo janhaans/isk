@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Wijziging bevestigen{% endblock %}
+{% block content %}
+<h1>Wijziging van {{ view.state.product_code }} bevestigen</h1>
+<p>U wijzigt Product_code, Kavel of Tenant_AP. Dit zijn de gevolgen (FR-008):</p>
+<h2>Afgeleide waarden die wijzigen</h2>
+{% if impact.afgeleid_wijzigt %}
+<table>
+  <thead><tr><th scope="col">Veld</th><th scope="col">Nu</th><th scope="col">Wordt</th></tr></thead>
+  <tbody>{% for r in impact.afgeleid_wijzigt %}<tr><td>{{ r.veld }}</td><td>{{ r.huidig or '(leeg)' }}</td><td>{{ r.nieuw or '(leeg)' }}</td></tr>{% endfor %}</tbody>
+</table>
+{% else %}<p>Geen.</p>{% endif %}
+<h2>Overschreven waarden die blijven staan</h2>
+{% if impact.overschreven_blijft %}
+<table>
+  <thead><tr><th scope="col">Veld</th><th scope="col">Blijft</th><th scope="col">Afleiding</th></tr></thead>
+  <tbody>{% for r in impact.overschreven_blijft %}<tr><td>{{ r.veld }}</td><td>{{ r.huidig }}</td><td>{{ r.nieuw }}</td></tr>{% endfor %}</tbody>
+</table>
+{% else %}<p>Geen.</p>{% endif %}
+{% with bevindingen=impact.nieuwe_bevindingen, kop='Bevindingen die ontstaan' %}{% include "_bevindingen.html" %}{% endwith %}
+{% if not impact.nieuwe_bevindingen %}<h2>Bevindingen die ontstaan</h2><p>Geen.</p>{% endif %}
+<form method="post" action="{{ url_for('products.edit', product_code=view.state.product_code) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="versie_teller" value="{{ versie_teller }}">
+  <input type="hidden" name="bevestigd" value="ja">
+  {% for naam in ['productnaam', 'product_code', 'kavel', 'tenant_ap', 'kubernetes_cluster_ota', 'kubernetes_cluster_p'] %}
+  <input type="hidden" name="{{ naam }}" value="{{ invoer[naam] or '' }}">
+  {% endfor %}
+  <div class="knoppen">
+    <button type="submit" name="actie" value="opslaan">Bevestigen en opslaan</button>
+    <a href="{{ url_for('products.edit', product_code=view.state.product_code) }}">Terug naar het formulier</a>
+  </div>
+</form>
+{% endblock %}

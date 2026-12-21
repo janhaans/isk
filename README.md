@@ -4,7 +4,7 @@ Interne webapplicatie die per product precies één Infrastamkaart (ISK) bijhoud
 
 De bouwopdracht staat in [`docs/PRD.md`](docs/PRD.md); het leidende datamodel in [`docs/ISK_data_v2.md`](docs/ISK_data_v2.md). Ontwikkelafspraken staan in [`CLAUDE.md`](CLAUDE.md).
 
-> **Status:** fase 1, stap 1.2 (persistentie: databaseschema, migraties, seed en repositories, bovenop de domeinmodule uit stap 1.1). De webapplicatie (`isk serve`) volgt in stap 1.3; zie de roadmap in PRD §17 en [`CHANGELOG.md`](CHANGELOG.md).
+> **Status:** fase 1, stap 1.3 (web-basis: aanmelden, rollen, producten aanmaken, wijzigen en verwijderen, audit). VM's en File Shares volgen in stap 1.4; zie de roadmap in PRD §17 en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Vereisten
 
@@ -35,6 +35,17 @@ uv run isk seed         # beginwaarden uit PRD §8 toevoegen (idempotent)
 ```
 
 Zonder configuratie komt de database in `instance/isk.sqlite`. Meer in [`docs/beheer.md`](docs/beheer.md).
+
+## Applicatie starten (ontwikkeling)
+
+```powershell
+uv run isk db upgrade
+uv run isk seed
+uv run isk create-user "DOMEIN\ontwikkelaar" --rol beheerder   # rol toekennen
+uv run isk serve --dev                                          # http://127.0.0.1:8080/
+```
+
+In de ontwikkelmodus (`auth.mode = "dev"`, standaard zonder configuratie) meld je aan door een gebruikersnaam te kiezen; een nieuwe naam krijgt de rol Lezer. Zonder `--dev` start Waitress.
 
 ## Controles
 
@@ -70,10 +81,10 @@ Zonder configuratie komt de database in `instance/isk.sqlite`. Meer in [`docs/be
 │   │   └── seed/         # beginwaarden (JSON) en seeder
 │   ├── pdf/              # PDF-opbouw (ReportLab)
 │   ├── integrations/     # import- en live-bronnen
-│   └── web/              # Flask-app, blueprints, templates
+│   └── web/              # Flask-app (app.py), aanmelden en rollen (auth.py), blueprints, templates, css
 └── tests/
     ├── fixtures/         # beginwaarden uit PRD §8 als verwachte domeinobjecten
-    ├── integration/      # tijdelijke SQLite-database per test: migraties, seed, repositories, CLI
+    ├── integration/      # tijdelijke SQLite-database per test: migraties, seed, repositories, services, web, CLI
     └── unit/             # o.a. importgrenstest (NFR-050), configuratie, CLI
         └── domain/       # DR-, NC- en VR-tests met de beginwaarden uit PRD §8 als fixture
 ```

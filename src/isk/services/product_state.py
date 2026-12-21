@@ -1,0 +1,352 @@
+"""Productstand: laden, afleiden, controleren en wegschrijven (FR-001 t/m FR-009, AR-1).
+
+Een `ProductState` bevat de productvelden als codes (kavelcode, tenant-ID, clustercode) met
+de veldstatus van de afleidbare velden Tenant_AP (DR-002) en Tenant_OT (DR-003).
+"""
+
+from dataclasses import dataclass, replace
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from isk.domain.codes import AuditActie, Omgeving, VeldStatusCode
+from isk.domain.derivation.tenant import derive_tenant_ap, derive_tenant_ot, resolve_tenant_ap
+from isk.domain.overrides import Veld, apply_derivation, check_override_drift
+from isk.domain.refdata import ReferenceData
+from isk.domain.validation.findings import Bevinding, fout
+from isk.domain.validation.rules import (
+    check_kavel,
+    check_product_code,
+    check_required,
+    check_tenant_ap,
+)
+from isk.persistence.models import Product
+from isk.persistence.repositories.product import NewProduct
+from isk.persistence.repositories.refdata import ProductRefIds
+from isk.persistence.repositories.veldstatus import load_field, store_field
+from isk.services.audit import AuditDoel, AuditWriter
+
+ENTITEIT = "product"
+MAX_PRODUCTNAAM = 200
+CLUSTER_OMGEVINGEN = {
+    "kubernetes_cluster_ota": frozenset({Omgeving.O, Omgeving.T, Omgeving.A}),
+    "kubernetes_cluster_p": frozenset({Omgeving.P}),
+}
+"""FR-007: de omgevingen die een gekozen cluster moet bedienen."""
+
+
+@dataclass(frozen=True)
+class ProductState:
+    """De productvelden (§6.3.1) als codes, met veldstatus voor de afleidbare velden."""
+
+    productnaam: str
+    product_code: str
+    kavel: str | None
+    tenant_ap: Veld[str]
+    tenant_ot: Veld[str]
+    kubernetes_cluster_ota: str | None
+    kubernetes_cluster_p: str | None
+
+    @classmethod
+    def from_input(  # noqa: PLR0913 - de zes invoervelden van het productformulier.
+        cls,
+        *,
+        productnaam: str,
+        product_code: str,
+        kavel: str | None,
+        tenant_ap: str | None,
+        kubernetes_cluster_ota: str | None,
+        kubernetes_cluster_p: str | None,
+    ) -> "ProductState":
+        """Maak een stand uit formulierinvoer; Tenant_AP is de keuze, Tenant_OT nog leeg.
+
+        Args:
+            productnaam: Productnaam (getrimd).
+            product_code: Product_code (genormaliseerd).
+            kavel: Kavelcode.
+            tenant_ap: Gekozen tenant-ID.
+            kubernetes_cluster_ota: Clustercode voor O, T en A.
+            kubernetes_cluster_p: Clustercode voor P.
+
+        Returns:
+            De stand.
+        """
+        return cls(
+            productnaam,
+            product_code,
+            kavel,
+            Veld(waarde=tenant_ap),
+            Veld(),
+            kubernetes_cluster_ota,
+            kubernetes_cluster_p,
+        )
+
+
+def load_state(session: Session, product: Product, ids: ProductRefIds) -> ProductState:
+    """Laad de stand van een opgeslagen product.
+
+    Args:
+        session: Open sessie.
+        product: Het product.
+        ids: Koppeling code ↔ sleutel van de referentiewaarden.
+
+    Returns:
+        De stand.
+    """
+    tenant_ap = ids.tenants.code(product.tenant_ap_id)
+    tenant_ot = ids.tenants.code(product.tenant_ot_id)
+    return ProductState(
+        productnaam=product.productnaam,
+        product_code=product.product_code,
+        kavel=ids.kavels.code(product.kavel_id),
+        tenant_ap=load_field(session, ENTITEIT, product.id, "tenant_ap", tenant_ap),
+        tenant_ot=load_field(session, ENTITEIT, product.id, "tenant_ot", tenant_ot),
+        kubernetes_cluster_ota=ids.kubernetes_clusters.code(product.kubernetes_cluster_ota_id),
+        kubernetes_cluster_p=ids.kubernetes_clusters.code(product.kubernetes_cluster_p_id),
+    )
+
+
+def apply_input(
+    oud: ProductState | None, invoer: ProductState, refdata: ReferenceData
+) -> ProductState:
+    """Verwerk invoer en leid Tenant_AP (DR-002, FR-009) en Tenant_OT (DR-003) af.
+
+    Args:
+        oud: De huidige stand, of None bij een nieuw product.
+        invoer: De invoer (`ProductState.from_input`).
+        refdata: Actuele referentiedata.
+
+    Returns:
+        De nieuwe stand.
+    """
+    tenant_ap = resolve_tenant_ap(
+        oud.tenant_ap if oud else Veld(),
+        invoer.tenant_ap.waarde,
+        derive_tenant_ap(invoer.kavel, refdata),
+    )
+    tenant_ot = apply_derivation(
+        oud.tenant_ot if oud else Veld(), derive_tenant_ot(tenant_ap.waarde, refdata)
+    )
+    return replace(invoer, tenant_ap=tenant_ap, tenant_ot=tenant_ot)
+
+
+def _existing_codes(session: Session, product_id: int | None) -> list[str]:
+    statement = select(Product.product_code)
+    if product_id is not None:
+        statement = statement.where(Product.id != product_id)
+    return list(session.scalars(statement))
+
+
+def _check_productnaam(productnaam: str) -> Bevinding | None:
+    if not productnaam:
+        return fout("FR-001", "Productnaam is verplicht.", "productnaam")
+    if len(productnaam) > MAX_PRODUCTNAAM:
+        return fout("FR-001", f"Productnaam is langer dan {MAX_PRODUCTNAAM} tekens.", "productnaam")
+    return None
+
+
+def _check_clusters(state: ProductState, refdata: ReferenceData) -> list[Bevinding]:
+    bevindingen = []
+    for veld, omgevingen in CLUSTER_OMGEVINGEN.items():
+        code = getattr(state, veld)
+        cluster = refdata.kubernetes_clusters.get(code) if code else None
+        if code and (cluster is None or not omgevingen <= cluster.omgevingen):
+            letters = ", ".join(sorted(o.value for o in omgevingen))
+            melding = f"Kubernetes-cluster {code} bedient niet de omgevingen {letters}."
+            bevindingen.append(fout("FR-007", melding, veld))
+    return bevindingen
+
+
+def input_findings(
+    session: Session,
+    refdata: ReferenceData,
+    nieuw: ProductState,
+    oud: ProductState | None,
+    product_id: int | None,
+) -> list[Bevinding]:
+    """Controleer de invoer van het productformulier; Fouten blokkeren opslaan (AR-10).
+
+    Args:
+        session: Open sessie (voor de uniciteit van Product_code).
+        refdata: Actuele referentiedata.
+        nieuw: De nieuwe stand.
+        oud: De huidige stand, of None bij een nieuw product.
+        product_id: Het product zelf (uitgesloten bij de uniciteitscontrole).
+
+    Returns:
+        De bevindingen van de invoer.
+    """
+    # FR-009: blijft Tenant_AP ongewijzigd na een kavelwissel, dan is VR-003 Onvolledig.
+    tenant_ongewijzigd = oud is not None and oud.tenant_ap.waarde == nieuw.tenant_ap.waarde
+    losse = (
+        _check_productnaam(nieuw.productnaam),
+        check_kavel(nieuw.kavel, refdata),
+        check_tenant_ap(
+            nieuw.tenant_ap.waarde, nieuw.kavel, refdata, na_kavelwissel=tenant_ongewijzigd
+        ),
+    )
+    return [
+        *check_product_code(nieuw.product_code, _existing_codes(session, product_id)),
+        *(b for b in losse if b is not None),
+        *_check_clusters(nieuw, refdata),
+    ]
+
+
+def state_findings(refdata: ReferenceData, state: ProductState) -> list[Bevinding]:
+    """De bevindingen van een opgeslagen product (VR-002, VR-003, VR-015, VR-016).
+
+    Args:
+        refdata: Actuele referentiedata.
+        state: De stand.
+
+    Returns:
+        De bevindingen.
+    """
+
+    def tenant(code: object) -> str:
+        gevonden = refdata.tenants.get(str(code))
+        return gevonden.label if gevonden else str(code)
+
+    losse = (
+        check_kavel(state.kavel, refdata),
+        check_tenant_ap(state.tenant_ap.waarde, state.kavel, refdata, na_kavelwissel=True),
+        check_override_drift(state.tenant_ap, tenant),
+        check_override_drift(state.tenant_ot, tenant),
+    )
+    verplicht = {
+        "productnaam": state.productnaam,
+        "product_code": state.product_code,
+        "kavel": state.kavel,
+        "tenant_ap": state.tenant_ap.waarde,
+    }
+    return [*(b for b in losse if b is not None), *check_required(ENTITEIT, verplicht)]
+
+
+AUDIT_VELDEN = (
+    "productnaam",
+    "product_code",
+    "kavel",
+    "tenant_ap",
+    "tenant_ot",
+    "kubernetes_cluster_ota",
+    "kubernetes_cluster_p",
+)
+"""Velden die in de audit trail met hun code worden vastgelegd (FR-134)."""
+
+
+def _value(state: ProductState, veld: str) -> str | None:
+    waarde = getattr(state, veld)
+    return waarde.waarde if isinstance(waarde, Veld) else waarde
+
+
+def _automatisch(state: ProductState, veld: str) -> bool:
+    waarde = getattr(state, veld)
+    return isinstance(waarde, Veld) and waarde.status is VeldStatusCode.AUTOMATISCH
+
+
+@dataclass
+class ProductWriter:
+    """Schrijft een productstand weg met veldstatus en auditregels (AR-1 stap 4 en 5)."""
+
+    session: Session
+    audit: AuditWriter
+    ids: ProductRefIds
+    tenant_gekozen: bool = False
+    """True als de gebruiker Tenant_AP zelf koos; dan is die wijziging niet automatisch."""
+
+    @staticmethod
+    def new_product(state: ProductState, ids: ProductRefIds) -> NewProduct:
+        """Zet een afgeleide stand om naar de gegevens voor een nieuw product.
+
+        Args:
+            state: De afgeleide stand (invoer is al gecontroleerd).
+            ids: Koppeling code ↔ sleutel.
+
+        Returns:
+            De gegevens voor `create_product` van de repository.
+        """
+        kavel_id = ids.kavels.id(state.kavel)
+        if kavel_id is None:  # pragma: no cover - VR-002 heeft dit al geweigerd.
+            raise ValueError("Kavel ontbreekt na controle.")
+        return NewProduct(
+            productnaam=state.productnaam,
+            product_code=state.product_code,
+            kavel_id=kavel_id,
+            tenant_ap_id=ids.tenants.id(state.tenant_ap.waarde),
+            tenant_ot_id=ids.tenants.id(state.tenant_ot.waarde),
+            kubernetes_cluster_ota_id=ids.kubernetes_clusters.id(state.kubernetes_cluster_ota),
+            kubernetes_cluster_p_id=ids.kubernetes_clusters.id(state.kubernetes_cluster_p),
+        )
+
+    def _doel(self, product: Product) -> AuditDoel:
+        label = f"{product.product_code} — {product.productnaam}"
+        return AuditDoel(ENTITEIT, product.id, label, product.id, product.product_code)
+
+    def _columns(self, product: Product, state: ProductState) -> None:
+        product.productnaam = state.productnaam
+        product.product_code = state.product_code
+        product.kavel_id = self.ids.kavels.id(state.kavel) or product.kavel_id
+        product.tenant_ap_id = self.ids.tenants.id(state.tenant_ap.waarde)
+        product.tenant_ot_id = self.ids.tenants.id(state.tenant_ot.waarde)
+        product.kubernetes_cluster_ota_id = self.ids.kubernetes_clusters.id(
+            state.kubernetes_cluster_ota
+        )
+        product.kubernetes_cluster_p_id = self.ids.kubernetes_clusters.id(
+            state.kubernetes_cluster_p
+        )
+        product.gewijzigd_door = self.audit.actor.gebruiker_id
+
+    def _fields(self, product: Product, state: ProductState) -> None:
+        for veld in ("tenant_ap", "tenant_ot"):
+            store_field(
+                self.session,
+                ENTITEIT,
+                product.id,
+                veld,
+                getattr(state, veld),
+                gebruiker_id=self.audit.actor.gebruiker_id,
+            )
+
+    def create(self, product: Product, state: ProductState) -> None:
+        """Leg de veldstatus van een nieuw product vast en het aanmaken in de audit trail.
+
+        Args:
+            product: Het zojuist ingevoegde product (met alle kolommen, zie `new_product`).
+            state: De afgeleide stand.
+        """
+        self._fields(product, state)
+        doel = self._doel(product)
+        self.audit.record(AuditActie.AANMAKEN, doel, nieuwe_waarde=product.product_code)
+        leeg = ProductState("", "", None, Veld(), Veld(), None, None)
+        self._audit_changes(doel, leeg, state, alleen_afgeleid=True)
+
+    def update(self, product: Product, oud: ProductState, nieuw: ProductState) -> None:
+        """Schrijf de gewijzigde velden en leg elke wijziging vast (FR-134, FR-136).
+
+        Args:
+            product: Het product.
+            oud: De stand vóór de wijziging.
+            nieuw: De nieuwe stand.
+        """
+        self._columns(product, nieuw)
+        self.session.flush()
+        self._fields(product, nieuw)
+        self._audit_changes(self._doel(product), oud, nieuw, alleen_afgeleid=False)
+
+    def _audit_changes(
+        self, doel: AuditDoel, oud: ProductState, nieuw: ProductState, *, alleen_afgeleid: bool
+    ) -> None:
+        for veld in AUDIT_VELDEN:
+            voor, na = _value(oud, veld), _value(nieuw, veld)
+            gekozen = veld == "tenant_ap" and self.tenant_gekozen
+            automatisch = _automatisch(nieuw, veld) and not gekozen
+            if voor == na or (alleen_afgeleid and not automatisch):
+                continue
+            self.audit.record(
+                AuditActie.WIJZIGEN,
+                doel,
+                veld=veld,
+                oude_waarde=voor,
+                nieuwe_waarde=na,
+                automatisch=automatisch,
+            )

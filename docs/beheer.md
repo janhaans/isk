@@ -49,3 +49,21 @@ uv run isk seed         # beginwaarden uit PRD §8 toevoegen
 - De database dwingt een aantal regels zelf af (triggers, zie [`datamodel.md`](datamodel.md)): bij elk product hoort precies één ISK, en versies van conventies en koppeltabellen kunnen niet worden gewijzigd of verwijderd.
 
 **Voor ontwikkelaars:** een nieuwe migratie maken met `uv run alembic revision --autogenerate --rev-id 0002 -m "voeg_x_toe"` (beschrijvende naam, volgnummer als revisie-ID). `alembic` gebruikt dezelfde configuratie als de applicatie (`ISK_CONFIG` of `config.toml`). Controleren of modellen en migraties gelijklopen: `uv run alembic check` (ook als test in `tests/integration/test_migrations.py`).
+
+## Gebruikers en aanmelden (stap 1.3)
+
+- **Rollen** (§2.2): Lezer, Invoerder, Beheerder; een hogere rol heeft alle rechten van de lagere. Alleen een Beheerder mag een product verwijderen (A-19).
+- **Eerste beheerder** (FR-132): `uv run isk create-user "DOMEIN\beheerder" --rol beheerder --naam "Naam Beheerder"`. Dezelfde opdracht geeft een bestaande gebruiker een andere rol of naam en maakt een gedeactiveerde gebruiker weer actief. De wijziging komt in de audit trail, op naam van die gebruiker zelf (de CLI heeft geen aangemelde gebruiker). Het beheerscherm voor gebruikers volgt in stap 2.3.
+- **Onbekende gebruikers** die via IIS binnenkomen, worden automatisch aangemaakt met de rol Lezer (A-17). Een gedeactiveerde gebruiker krijgt HTTP 403.
+- **`auth.mode = "header"`** (productie): de gebruikersnaam komt uit `auth.header` en wordt alleen geaccepteerd van een adres in `auth.trusted_proxies`; anders HTTP 403 (NFR-015).
+- **`auth.mode = "dev"`**: aanmelden door een naam te kiezen, zonder wachtwoord; alleen voor ontwikkeling en geweigerd bij `app.env = "production"` (FR-131).
+
+## Applicatie starten
+
+- `uv run isk serve` start Waitress op `server.host`:`server.port` met `server.threads` threads (NFR-022). De service-installatie (NSSM, IIS) volgt in stap 4.3.
+- `uv run isk serve --dev` start de ontwikkelserver van Flask; niet toegestaan bij `app.env = "production"`.
+- De applicatie start niet als de migraties niet actueel zijn (NFR-033): draai dan eerst `uv run isk db upgrade`.
+
+## Applicatielog (NFR-035, NFR-036)
+
+Het log staat in `logging.dir/isk.log` en roteert bij 10 MB (10 bestanden). Elke regel bevat tijdstip, niveau, request-ID, gebruikersnaam, route en voor verzoeken de methode, statuscode en duur. Onverwachte fouten staan er met stacktrace in; de gebruiker ziet een foutpagina met het request-ID (ook in de response-header `X-Request-ID`), zodat de regel in het log terug te vinden is. Request-bodies worden niet gelogd.

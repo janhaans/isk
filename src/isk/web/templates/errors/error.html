@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ titel }}{% endblock %}
+{% block content %}
+<h1>{{ titel }}</h1>
+<p>{{ melding }}</p>
+<p class="toelichting">Foutcode {{ status }}; request-ID {{ g.request_id }}. Vermeld dit ID als u de fout meldt.</p>
+<p><a href="{{ url_for('products.index') }}">Naar het productoverzicht</a></p>
+{% endblock %}

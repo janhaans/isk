@@ -67,6 +67,11 @@ warn_redundant_casts = true
 module = ["isk.domain", "isk.domain.*", "isk.services", "isk.services.*"]
 strict = true
 
+# Flask-WTF en Waitress leveren geen type-informatie mee.
+[[tool.mypy.overrides]]
+module = ["flask_wtf", "flask_wtf.*", "waitress", "waitress.*"]
+ignore_missing_imports = true
+
 # --- pytest en dekking (NFR-053) --------------------------------------------
 [tool.pytest.ini_options]
 testpaths = ["tests"]

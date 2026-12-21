@@ -120,3 +120,17 @@ def test_nfr050_relatieve_import_in_pakket_wordt_goed_opgelost() -> None:
     modules = imported_modules("from ..web import app", "isk.domain", is_package=True)
     assert "isk.web" in modules
     assert forbidden_imports(modules) == {"isk.web", "isk.web.app"}
+
+
+WEB_DIR = DOMAIN_DIR.parent / "web"
+
+
+@pytest.mark.parametrize(
+    "path", sorted(WEB_DIR.rglob("*.py")), ids=lambda p: p.relative_to(WEB_DIR).as_posix()
+)
+def test_nfr050_weblaag_gaat_via_services_en_niet_naar_persistentie(path: Path) -> None:
+    # CLAUDE.md regel 1: web → services → persistence; routes bevatten geen databasecode.
+    modules = imported_modules(path.read_text(encoding="utf-8"), "isk.web.x")
+    assert {
+        m for m in modules if m == "isk.persistence" or m.startswith("isk.persistence.")
+    } == set()

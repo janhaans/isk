@@ -13,6 +13,8 @@ from isk.persistence.migrate import upgrade
 from isk.persistence.models import Gebruiker
 from isk.persistence.repositories.gebruiker import add_user
 from isk.persistence.seed.seeder import seed
+from isk.services.context import Actor
+from isk.services.users import create_or_update_user
 
 
 @pytest.fixture
@@ -54,3 +56,24 @@ def gebruiker(session: Session) -> Gebruiker:
     user = add_user(session, "DOMEIN\\tester", "Tester", Rol.BEHEERDER)
     session.commit()
     return user
+
+
+def make_actor(factory: sessionmaker[Session], rol: Rol, naam: str | None = None) -> Actor:
+    """Maak (of hergebruik) een gebruiker met een rol, zoals `isk create-user`."""
+    gebruikersnaam = naam or f"DOMEIN\\{rol.value.lower()}"
+    return create_or_update_user(factory, gebruikersnaam, rol, None).actor
+
+
+@pytest.fixture
+def invoerder(seeded: sessionmaker[Session]) -> Actor:
+    return make_actor(seeded, Rol.INVOERDER)
+
+
+@pytest.fixture
+def beheerder(seeded: sessionmaker[Session]) -> Actor:
+    return make_actor(seeded, Rol.BEHEERDER)
+
+
+@pytest.fixture
+def lezer(seeded: sessionmaker[Session]) -> Actor:
+    return make_actor(seeded, Rol.LEZER)

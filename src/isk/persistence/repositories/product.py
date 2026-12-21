@@ -16,13 +16,15 @@ EERSTE_VERSIE_TELLER = 1
 class NewProduct:
     """De gegevens waarmee een product wordt aangemaakt (§6.3.1).
 
-    Afgeleide velden (Tenant_OT) zet de servicelaag na het aanmaken.
+    De servicelaag levert ook de afgeleide waarde van Tenant_OT, zodat het product in één keer
+    wordt ingevoegd en `versie_teller` op 1 begint.
     """
 
     productnaam: str
     product_code: str
     kavel_id: int
     tenant_ap_id: int | None = None
+    tenant_ot_id: int | None = None
     kubernetes_cluster_ota_id: int | None = None
     kubernetes_cluster_p_id: int | None = None
 
@@ -46,6 +48,7 @@ def create_product(session: Session, nieuw: NewProduct, gebruiker_id: int) -> Pr
         product_code=nieuw.product_code,
         kavel_id=nieuw.kavel_id,
         tenant_ap_id=nieuw.tenant_ap_id,
+        tenant_ot_id=nieuw.tenant_ot_id,
         kubernetes_cluster_ota_id=nieuw.kubernetes_cluster_ota_id,
         kubernetes_cluster_p_id=nieuw.kubernetes_cluster_p_id,
         versie_teller=EERSTE_VERSIE_TELLER,

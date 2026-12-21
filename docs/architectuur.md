@@ -22,16 +22,16 @@ flowchart TB
 
 | Pakket | Verantwoordelijkheid | Mag gebruiken |
 |-|-|-|
-| `isk.web` | Flask-app, routes, formulieren, templates; parsen, service aanroepen, renderen | `isk.services` |
+| `isk.web` | Flask-app, routes, formulieren, templates; parsen, service aanroepen, renderen | `isk.services`; uit `isk.domain` alleen codes en weergavefuncties |
 | `isk.services` | Use cases, transacties, autorisatie, audit | `isk.domain`, `isk.persistence`, `isk.pdf`, `isk.integrations` |
 | `isk.domain` | Afleidingsregels, conventie-engine, validatie, versienummering, snapshot, diff; zuivere functies en onveranderlijke dataclasses | alleen de standaardbibliotheek |
 | `isk.persistence` | SQLAlchemy-modellen, repositories, migraties, seed | `isk.domain` |
 | `isk.pdf` | PDF-opbouw met ReportLab | `isk.domain` |
 | `isk.integrations` | Import- en live-bronnen achter interfaces | `isk.domain` |
 | `isk.config` | Configuratie laden en valideren (ADR-010) | standaardbibliotheek |
-| `isk.cli` | Opdrachtregel `isk` | `isk.config` (later ook services) |
+| `isk.cli` | Opdrachtregel `isk` | `isk.config`, `isk.services`, `isk.web` (app factory) |
 
-**Bewaking.** `tests/unit/test_layering.py` controleert met de AST dat geen module in `isk.domain` iets importeert uit `flask`, `sqlalchemy`, `isk.web`, `isk.persistence`, `isk.pdf` of `isk.services` (NFR-050); relatieve imports worden daarbij volledig uitgeschreven.
+**Bewaking.** `tests/unit/test_layering.py` controleert met de AST dat geen module in `isk.domain` iets importeert uit `flask`, `sqlalchemy`, `isk.web`, `isk.persistence`, `isk.pdf` of `isk.services` (NFR-050); relatieve imports worden daarbij volledig uitgeschreven. Dezelfde test controleert dat `isk.web` niets uit `isk.persistence` importeert: de weblaag opent de database via `isk.services.database`.
 
 ## Domeinmodule (`isk.domain`)
 
@@ -71,7 +71,26 @@ Repositories doen alleen `flush`; de transactie hoort bij de aanroeper in `isk.s
 
 ## Verzoekafhandeling
 
-Zie PRD §12.3: IIS authenticeert → `isk.web` bepaalt gebruiker en rol, controleert CSRF en formulier → de service opent een transactie, controleert rol en `versie_teller` en laadt het aggregaat → het domein valideert en herberekent in het geheugen → de service schrijft wijzigingen, veldstatussen en audit weg en commit → `isk.web` rendert het (HTMX-)antwoord. Wordt gebouwd vanaf stap 1.3.
+Zie PRD §12.3: IIS authenticeert → `isk.web` bepaalt gebruiker en rol, controleert CSRF en formulier → de service opent een transactie, controleert rol en `versie_teller` en laadt het aggregaat → het domein valideert en herberekent in het geheugen → de service schrijft wijzigingen, veldstatussen en audit weg en commit → `isk.web` rendert het (HTMX-)antwoord.
+
+## Weblaag en services (stap 1.3)
+
+| Module | Inhoud |
+|-|-|
+| `web/app.py` | `create_app(config)`: controleert de migraties (NFR-033), CSRF voor alle POST-routes (NFR-011), beveiligingsheaders (NFR-016), request-ID, roterend log met gebruiker, route en duur (NFR-035), Nederlandse foutpagina's met request-ID (NFR-036) |
+| `web/auth.py` | Gebruiker per verzoek (`g.actor`): `header`-modus alleen van `auth.trusted_proxies` (FR-130, NFR-015), `dev`-modus met keuze van een naam (FR-131); decorator `requires_role` (NFR-012) |
+| `web/blueprints/products.py` | S-01 overzicht, S-02 aanmaken, S-03 tabblad Algemeen en wijzigen met impactoverzicht, S-12 verwijderen |
+| `web/templates/`, `web/static/css/` | Jinja2 (autoescape, NFR-014) en eigen CSS; geen externe bronnen (NFR-043) |
+| `services/context.py`, `services/errors.py` | `Actor` met cumulatieve rollen (§2.2), `require_role` (FR-133); fouten voor de weblaag |
+| `services/audit.py` | `AuditWriter`: één `correlatie_id` per gebruikershandeling, ook voor de afgeleide wijzigingen (FR-134, FR-136) |
+| `services/users.py` | Onbekende gebruiker wordt Lezer (A-17), gedeactiveerd → geen toegang, `isk create-user` (FR-132) |
+| `services/products.py`, `services/product_state.py` | Product aanmaken en wijzigen: DR-001 t/m DR-003, VR-001 t/m VR-003, FR-007, impactoverzicht (FR-008), FR-009, optimistic locking (NFR-021), veldstatus van Tenant_AP en Tenant_OT |
+| `services/product_deletion.py` | Overzicht en verwijderen in één transactie met één auditregel (FR-100, FR-101, FR-105) |
+| `services/database.py` | Database openen met migratiecontrole, migreren en seeden |
+
+Rollen worden twee keer gecontroleerd: de route weigert met HTTP 403 (`requires_role`) en de service met `NotAuthorizedError` (FR-133). Templates tonen knoppen alleen bij de juiste rol. Tijden worden in Europe/Amsterdam getoond met `isk.domain.tijd` ([ADR-011](adr/0011-tijdzone-zonder-tzdata.md)).
+
+**Tenant_AP en veldstatus.** Tenant_AP is een keuze met voorselectie (DR-002). `resolve_tenant_ap` in het domein bepaalt de status: een keuze gelijk aan de voorselectie blijft `automatisch`, een andere keuze is `overschreven`, leegmaken zet terug naar de voorselectie. Een ongewijzigde keuze blijft na een kavelwissel staan (FR-009). In de audit trail en het impactoverzicht geldt een door de gebruiker gekozen Tenant_AP niet als automatische wijziging.
 
 ## Configuratie
 

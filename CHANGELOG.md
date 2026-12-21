@@ -4,6 +4,38 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 ## [Unreleased]
 
+### Toegevoegd — Stap 1.3: web-basis
+
+- App factory `create_app` met CSRF op alle POST-routes (NFR-011), Jinja2-autoescape (NFR-014), beveiligingsheaders en `X-Request-ID` (NFR-016), roterend applicatielog met request-ID, gebruiker, route en duur (NFR-035), Nederlandse foutpagina's met request-ID en stacktrace in het log (NFR-036); de app start niet op een verouderd schema (NFR-033).
+- Aanmelden: `header`-modus met de gebruikersnaam van IIS, alleen van een vertrouwd proxyadres (FR-130, NFR-015); `dev`-modus met keuze van een naam (FR-131). Onbekende gebruikers worden Lezer, gedeactiveerde krijgen geen toegang (A-17).
+- Rollen Lezer, Invoerder en Beheerder, cumulatief (§2.2): controle per route (`requires_role`, HTTP 403) én in de service; knoppen alleen bij de juiste rol (FR-132, FR-133, NFR-012).
+- Audit trail schrijven: `AuditWriter` met één `correlatie_id` per gebruikershandeling; afgeleide wijzigingen met automatisch = ja op naam van dezelfde gebruiker (FR-134, FR-136).
+- Productoverzicht S-01 (basis): Product_code, Productnaam, Kavel, Tenant_AP, laatste versie, aantallen waarschuwingen en fouten/onvolledig, paginering per 50.
+- Product aanmaken (S-02) en wijzigen (S-03, tabblad Algemeen): Product_code genormaliseerd en uniek (FR-003, DR-001, VR-001), alleen actieve productkavels (FR-004, VR-002), Tenant_AP uit de tenants van de kavel met voorselectie (FR-005, DR-002, VR-003), Tenant_OT afgeleid (FR-006, DR-003), Kubernetes-clusters per omgeving (FR-007), veldstatus met markering A/H, bevindingen, aangemaakt/gewijzigd op en door (FR-011).
+- Impactoverzicht vóór opslaan bij een wijziging van Product_code, Kavel of Tenant_AP: afgeleide waarden die wijzigen, overschreven waarden die blijven, bevindingen die ontstaan (FR-008, A-36); na een kavelwissel blijft Tenant_AP staan met VR-003 Onvolledig (FR-009); optimistic locking met melding (NFR-021).
+- Product verwijderen (S-12, basis): overzicht met aantallen en ISK-versies, bevestigen met de Product_code, alleen Beheerder, één transactie voor product, ISK, ISK-versies met PDF's, regelset en veldstatussen, één auditregel met de aantallen (FR-100, FR-101, FR-104, FR-105, A-19).
+- CLI: `isk create-user` (FR-132) en `isk serve` (Waitress; `--dev` voor de ontwikkelserver, niet in productie).
+- Domein: `resolve_tenant_ap` (DR-002 met FR-009), `AuditActie`, en `isk.domain.tijd` voor weergave in Europe/Amsterdam zonder `tzdata` (NFR-041, ADR-011).
+- Tests: services (product, verwijderen, gebruikers), webroutes via de Flask-testclient (o.a. NFR-012: een Lezer krijgt 403 op elke wijzigende route; FR-104: tabellen vóór en na verwijderen vergeleken), CLI, tijdzone; importgrenstest uitgebreid: `isk.web` importeert niets uit `isk.persistence`.
+- Documentatie: weblaag en services in `docs/architectuur.md`, gebruikers, aanmelden, starten en log in `docs/beheer.md`, gebruik van `veldstatus` in `docs/datamodel.md`, ADR-011, README.
+
+### Opmerkingen — Stap 1.3
+
+- Zonder JavaScript ververst de knop "Tenants van deze kavel tonen" de keuzelijst Tenant_AP (§9.1: basisfuncties werken zonder JavaScript). De afhankelijke keuzelijsten met HTMX en het live tonen van de genormaliseerde Product_code volgen in stap 1.4, waar de roadmap HTMX noemt.
+- Een Tenant_AP die gelijk is aan de voorselectie blijft `automatisch`; een andere keuze is `overschreven`; leegmaken zet terug naar de voorselectie. Een door de gebruiker gekozen Tenant_AP telt in audit en impactoverzicht niet als automatische wijziging.
+- Het impactoverzicht bevat in deze stap alleen Tenant_AP en Tenant_OT; endpoints, namen en VM-tenants komen erbij met hun objecten (stappen 1.4 t/m 1.6).
+- `isk create-user` schrijft de auditregel op naam van de gebruiker zelf, omdat de CLI geen aangemelde gebruiker heeft.
+- Productoverzicht: zoeken en filters volgen in stap 3.1 (FR-120); het menu toont alleen "Producten" zolang de andere schermen er niet zijn.
+
+### Handmatige teststappen — Stap 1.3
+
+1. `uv run isk db upgrade`, `uv run isk seed`, `uv run isk create-user "DOMEIN\beheerder" --rol beheerder --naam "Test Beheerder"`.
+2. `uv run isk serve --dev`, naar `http://127.0.0.1:8080/`, aanmelden als `DOMEIN\beheerder`.
+3. "Nieuw product": Productnaam "Test ADA", Product_code `TSTADA`, kavel Algemeen → product `tstada` met Tenant_AP 10000083 VGA (A) en Tenant_OT 10000067 O/T (A).
+4. "Wijzigen", kavel OLAV, opslaan → impactoverzicht met bevinding "Tenant 10000083 VGA hoort niet bij kavel OLAV." → bevestigen → bevinding Onvolledig op het product.
+5. "Product verwijderen" → overzicht → `tstada` typen → "Definitief verwijderen" → het product staat niet meer in het overzicht.
+6. Aanmelden als een nieuwe naam (Lezer): geen knoppen "Nieuw product", "Wijzigen" of "Product verwijderen"; `/producten/nieuw` geeft "Geen toegang".
+
 ### Toegevoegd — Stap 1.2: persistentie
 
 - SQLAlchemy-modellen voor alle 42 tabellen uit PRD §6 en §8 (`isk.persistence.models`), zonder bedrijfslogica; standaardkolommen, vaste constraintnamen, CHECK-constraints op formele waarden en `ON DELETE CASCADE` alleen voor zuivere productonderdelen (§6.5, ADR-002).

@@ -1,6 +1,9 @@
 """Afleidingen rond product en tenant: DR-001 t/m DR-004."""
 
+from dataclasses import replace
+
 from isk.domain.codes import OMGEVINGEN_OT, Omgeving, TenantSoort
+from isk.domain.overrides import Veld, override
 from isk.domain.refdata import ReferenceData
 
 
@@ -69,3 +72,29 @@ def derive_vm_tenant(
     if omgeving is None:
         return None
     return tenant_ot if omgeving in OMGEVINGEN_OT else tenant_ap
+
+
+def resolve_tenant_ap(veld: Veld[str], gekozen: str | None, afgeleid: str | None) -> Veld[str]:
+    """DR-002 met FR-009: verwerk de keuze voor Tenant_AP tegen de voorselectie.
+
+    - Kiest de gebruiker een andere waarde dan er stond, dan is die waarde overschreven, tenzij
+      ze gelijk is aan de voorselectie (dan blijft het veld automatisch); leegmaken zet het
+      veld terug naar de voorselectie.
+    - Blijft de keuze gelijk, dan blijft de waarde staan, ook na een kavelwissel (FR-009); alleen
+      een leeg veld wordt met de voorselectie gevuld (DR-002: "en is Tenant_AP leeg").
+
+    Args:
+        veld: Het huidige veld (leeg `Veld()` bij een nieuw product).
+        gekozen: De tenant die de gebruiker heeft gekozen (of liet staan).
+        afgeleid: De voorselectie volgens DR-002 voor de (nieuwe) kavel.
+
+    Returns:
+        Het nieuwe veld.
+    """
+    if gekozen != veld.waarde:
+        if gekozen is None or gekozen == afgeleid:
+            return Veld(waarde=afgeleid, afgeleide_waarde=afgeleid)
+        return override(replace(veld, afgeleide_waarde=afgeleid), gekozen)
+    if veld.waarde is None:
+        return Veld(waarde=afgeleid, afgeleide_waarde=afgeleid)
+    return replace(veld, afgeleide_waarde=afgeleid)

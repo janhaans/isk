@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Product verwijderen{% endblock %}
+{% block content %}
+<h1>Product verwijderen: {{ overzicht.product_code }} — {{ overzicht.productnaam }}</h1>
+{% if fout %}<p class="melding melding-fout" role="alert">{{ fout }}</p>{% endif %}
+<h2>Wordt verwijderd</h2>
+<ul>
+  <li>Het product {{ overzicht.product_code }}</li>
+  {% for soort, aantal in overzicht.aantallen.items() %}<li>{{ soort }}: {{ aantal }}</li>{% endfor %}
+</ul>
+{% if overzicht.versies %}
+<p>ISK-versies die verdwijnen:
+  {% for v in overzicht.versies %}{{ v.versienummer }} ({{ v.status }}){% if not loop.last %}, {% endif %}{% endfor %}</p>
+{% endif %}
+<p>Andere producten, referentiedata, conventies, gebruikers en de audit trail worden niet gewijzigd.</p>
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="versie_teller" value="{{ overzicht.versie_teller }}">
+  <div class="veld">
+    <label for="bevestiging">Typ de Product_code om te bevestigen</label>
+    <input id="bevestiging" name="bevestiging" autocomplete="off" required>
+  </div>
+  <div class="knoppen">
+    <button type="submit" class="gevaar">Definitief verwijderen</button>
+    <a href="{{ url_for('products.detail', product_code=overzicht.product_code) }}">Annuleren</a>
+  </div>
+</form>
+{% endblock %}

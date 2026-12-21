@@ -1,17 +1,23 @@
 """Opdrachtregel `isk` (§12.4).
 
-Beschikbaar: `isk config`, `isk db upgrade` en `isk seed`. De opdrachten `serve`, `backup`,
-`restore` en `create-user` volgen in de stappen uit PRD §17.
+Beschikbaar: `isk config`, `isk db upgrade`, `isk seed`, `isk create-user` en `isk serve`.
+De opdrachten `backup` en `restore` volgen in de stappen uit PRD §17.
 """
 
 from importlib.metadata import version
 
 import click
+import waitress
 
-from isk.config import Config, ConfigError, load_config
-from isk.persistence.db import create_db_engine
+from isk.config import AppEnv, Config, ConfigError, load_config
+from isk.domain.codes import Rol
 from isk.persistence.migrate import MigrationStateError
-from isk.services.database import seed_database, upgrade_database
+from isk.services.database import connect, open_sessions, seed_database, upgrade_database
+from isk.services.errors import ServiceError
+from isk.services.users import create_or_update_user
+from isk.web.app import create_app
+
+ROLLEN = {rol.value.lower(): rol for rol in Rol}
 
 
 @click.group()
@@ -56,7 +62,7 @@ def db_upgrade() -> None:
         click.ClickException: als de configuratie ongeldig is.
     """
     config = _load_config()
-    engine = create_db_engine(config.database.path)
+    engine = connect(config.database.path)
     revisie = upgrade_database(engine)
     engine.dispose()
     click.echo(f"Database {config.database.path} staat op migratie {revisie}.")
@@ -71,7 +77,7 @@ def seed() -> None:
     Raises:
         click.ClickException: als de configuratie ongeldig is of de migraties niet actueel zijn.
     """
-    engine = create_db_engine(_load_config().database.path)
+    engine = connect(_load_config().database.path)
     try:
         resultaat = seed_database(engine)
     except MigrationStateError as exc:
@@ -108,3 +114,59 @@ def describe_config(config: Config) -> list[str]:
         f"backup = {config.backup.dir} ({config.backup.retention_days} dagen)",
         f"secret_key = {'gezet' if config.secret_key else 'niet gezet'}",
     ]
+
+
+@main.command("create-user")
+@click.argument("gebruikersnaam")
+@click.option(
+    "--rol",
+    type=click.Choice(sorted(ROLLEN), case_sensitive=False),
+    required=True,
+    help="Lezer, Invoerder of Beheerder.",
+)
+@click.option("--naam", "weergavenaam", help="Naam voor weergave (standaard de gebruikersnaam).")
+def create_user(gebruikersnaam: str, rol: str, weergavenaam: str | None) -> None:
+    r"""Maak een gebruiker aan of geef een bestaande gebruiker een rol (FR-132).
+
+    Bijvoorbeeld de eerste beheerder: isk create-user "DOMEIN\beheerder" --rol beheerder.
+
+    Raises:
+        click.ClickException: bij een ongeldige configuratie, database of gebruikersnaam.
+    """
+    engine = connect(_load_config().database.path)
+    try:
+        resultaat = create_or_update_user(
+            open_sessions(engine), gebruikersnaam, ROLLEN[rol.lower()], weergavenaam
+        )
+    except (MigrationStateError, ServiceError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    finally:
+        engine.dispose()
+    actie = "aangemaakt" if resultaat.aangemaakt else "bijgewerkt"
+    actor = resultaat.actor
+    click.echo(f"Gebruiker {actor.gebruikersnaam} {actie} met rol {actor.rol.value}.")
+
+
+@main.command("serve")
+@click.option("--dev", is_flag=True, help="Ontwikkelserver van Flask in plaats van Waitress.")
+def serve(dev: bool) -> None:  # noqa: FBT001 - click levert de vlag als positionele bool.
+    """Start de webapplicatie (Waitress; met --dev de ontwikkelserver van Flask).
+
+    De applicatie start niet als de migraties niet actueel zijn (NFR-033).
+
+    Raises:
+        click.ClickException: bij een ongeldige configuratie of verouderde database.
+    """
+    config = _load_config()
+    if dev and config.env is AppEnv.PRODUCTION:
+        raise click.ClickException("--dev is niet toegestaan als app.env = production.")
+    try:
+        app = create_app(config)
+    except MigrationStateError as exc:
+        raise click.ClickException(str(exc)) from exc
+    host, port = config.server.host, config.server.port
+    click.echo(f"ISK draait op http://{host}:{port}/ (stoppen met Ctrl+C).")
+    if dev:
+        app.run(host=host, port=port, debug=False, use_reloader=False)
+        return
+    waitress.serve(app, host=host, port=port, threads=config.server.threads)

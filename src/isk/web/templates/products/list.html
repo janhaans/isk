@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Producten{% endblock %}
+{% block content %}
+<div class="paginakop">
+  <h1>Producten</h1>
+  {% if g.actor.has_role(rollen.INVOERDER) %}
+  <a class="knop" href="{{ url_for('products.new') }}">+ Nieuw product</a>
+  {% endif %}
+</div>
+{% if pagina.rijen %}
+<table>
+  <caption class="visueel-verborgen">Alle producten</caption>
+  <thead>
+    <tr>
+      <th scope="col">Code</th><th scope="col">Productnaam</th><th scope="col">Kavel</th>
+      <th scope="col">Tenant_AP</th><th scope="col">Versie</th>
+      <th scope="col"><abbr title="Waarschuwingen">!</abbr></th>
+      <th scope="col"><abbr title="Fouten en onvolledig">X</abbr></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for r in pagina.rijen %}
+    <tr>
+      <td><a href="{{ url_for('products.detail', product_code=r.product_code) }}">{{ r.product_code }}</a></td>
+      <td>{{ r.productnaam }}</td><td>{{ r.kavel }}</td><td>{{ r.tenant_ap }}</td>
+      <td>{{ r.versie }}</td><td>{{ r.waarschuwingen }}</td><td>{{ r.blokkerend }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="toelichting">! = waarschuwingen, X = fouten en onvolledig</p>
+{% if pagina.paginas > 1 %}
+<nav aria-label="Paginering" class="paginering">
+  {% if pagina.pagina > 1 %}<a href="{{ url_for('products.index', pagina=pagina.pagina - 1) }}">Vorige</a>{% endif %}
+  <span>Pagina {{ pagina.pagina }} van {{ pagina.paginas }}</span>
+  {% if pagina.pagina < pagina.paginas %}<a href="{{ url_for('products.index', pagina=pagina.pagina + 1) }}">Volgende</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<p>Er zijn nog geen producten.</p>
+{% endif %}
+{% endblock %}

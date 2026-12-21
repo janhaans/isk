@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Aanmelden (ontwikkelmodus){% endblock %}
+{% block content %}
+<h1>Aanmelden (ontwikkelmodus)</h1>
+<p class="melding melding-waarschuwing">Alleen voor lokaal ontwikkelen: aanmelden zonder wachtwoord (FR-131).
+  Een nieuwe naam krijgt de rol Lezer; rollen toekennen kan met <code>uv run isk create-user</code>.</p>
+{% if fout %}<p class="melding melding-fout" role="alert">{{ fout }}</p>{% endif %}
+<form method="post" class="formulier">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if volgende %}<input type="hidden" name="volgende" value="{{ volgende }}">{% endif %}
+  <div class="veld">
+    <label for="gebruikersnaam">Gebruikersnaam</label>
+    <input id="gebruikersnaam" name="gebruikersnaam" list="bekende-gebruikers" required>
+    <datalist id="bekende-gebruikers">
+      {% for gebruiker in gebruikers %}<option value="{{ gebruiker.gebruikersnaam }}">{{ gebruiker.rol.value }}</option>{% endfor %}
+    </datalist>
+  </div>
+  {% if gebruikers %}
+  <p>Bekende gebruikers:</p>
+  <ul>{% for gebruiker in gebruikers %}<li>{{ gebruiker.gebruikersnaam }} ({{ gebruiker.rol.value }})</li>{% endfor %}</ul>
+  {% endif %}
+  <div class="knoppen"><button type="submit">Aanmelden</button></div>
+</form>
+{% endblock %}

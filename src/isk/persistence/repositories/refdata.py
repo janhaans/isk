@@ -1,6 +1,8 @@
 """Referentiedata laden als domeinobjecten (PRD §8.1)."""
 
 from collections import defaultdict
+from collections.abc import Mapping
+from dataclasses import dataclass
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -131,3 +133,62 @@ def _keuzelijsten(
         if waarde.standaard and waarde.lijst in lijsten:
             standaard[Keuzelijst(waarde.lijst)] = waarde.code
     return dict(labels), standaard
+
+
+@dataclass(frozen=True)
+class CodeIds:
+    """Koppeling tussen stabiele code en databasesleutel van een referentielijst."""
+
+    ids: Mapping[str, int]
+
+    @property
+    def codes(self) -> dict[int, str]:
+        """Code per databasesleutel."""
+        return {v: k for k, v in self.ids.items()}
+
+    def code(self, sleutel: int | None) -> str | None:
+        """Geef de code bij een databasesleutel.
+
+        Args:
+            sleutel: De sleutel, of None.
+
+        Returns:
+            De code, of None.
+        """
+        return None if sleutel is None else self.codes.get(sleutel)
+
+    def id(self, code: str | None) -> int | None:
+        """Geef de databasesleutel bij een code.
+
+        Args:
+            code: De code, of None.
+
+        Returns:
+            De sleutel, of None als de code leeg of onbekend is.
+        """
+        return None if code is None else self.ids.get(code)
+
+
+@dataclass(frozen=True)
+class ProductRefIds:
+    """Sleutels van de referentiewaarden waarnaar een product verwijst (§6.3.1)."""
+
+    kavels: CodeIds
+    tenants: CodeIds
+    kubernetes_clusters: CodeIds
+
+
+def load_product_ref_ids(session: Session) -> ProductRefIds:
+    """Laad de sleutels van kavels, tenants en Kubernetes-clusters.
+
+    Args:
+        session: Open sessie.
+
+    Returns:
+        De koppelingen code ↔ sleutel.
+    """
+    return ProductRefIds(
+        kavels=CodeIds({k.code: k.id for k in _all(session, orm.Kavel)}),
+        tenants=CodeIds({t.tenant_id: t.id for t in _all(session, orm.Tenant)}),
+        kubernetes_clusters=CodeIds({c.code: c.id for c in _all(session, orm.KubernetesCluster)}),
+    )

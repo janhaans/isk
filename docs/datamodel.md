@@ -46,6 +46,12 @@ Modellen: `src/isk/persistence/models/` (`base.py`, `refdata.py`, `system.py`, `
 8. **`naamgevingsregel_versie`** heeft alleen `aangemaakt_op` en `aangemaakt_door` (onveranderlijk). `audit_log` heeft geen standaardkolommen en geen FK naar `product` (A-21).
 9. **Geen cascade** op `vm.eigenaar_product_id`, `file_share.eigenaar_product_id` en `availability_group.database_id`: de servicelaag regelt eigenaarsoverdracht (FR-103) en verwijdert een AG vóór zijn database (FR-030, FR-100).
 
+## Gebruik van het schema vanaf stap 1.3 (geen migratie)
+
+- `veldstatus` bevat voor elk product rijen voor `tenant_ap` (DR-002) en `tenant_ot` (DR-003), met `entiteit_type = "product"`. De afgeleide waarden staan erin als tenant-ID (de stabiele code), niet als databasesleutel.
+- Een product wordt in één keer ingevoegd met alle kolommen, inclusief de afgeleide Tenant_OT, zodat `versie_teller` op 1 begint.
+- "Product verwijderen" verwijdert eerst de veldstatussen van het product en daarna de productrij; ISK, ISK-versies, PDF's en regelset gaan via de cascade (zie punt 4 hierboven). De auditregel van het verwijderen bevat de aantallen in `oude_waarde`.
+
 ## Seed (stap 1.2)
 
 `uv run isk seed` voegt de beginwaarden uit `src/isk/persistence/seed/beginwaarden.json` toe (FR-093): 125 rijen, waaronder versie 1 van NC-01 t/m NC-09 en KT-01 t/m KT-04. Een waarde wordt herkend aan haar stabiele code (`code`, `tenant_id`, `alias`, of `lijst` + `code`) en alleen toegevoegd als ze ontbreekt; bestaande, gewijzigde of gedeactiveerde waarden blijven ongemoeid. Van een bestaande naamgevingsregel voegt de seed nooit een versie toe. De conventies worden vóór het opslaan met de domeinparser gecontroleerd. Systeemwaarden: de lijsten `omgeving`, `beheer`, `database_rol`, `portaal_type` en `ja_nee`, `type_lb` F5, kavel en tenant O&T, de aliassen DBS en DBE, beide RDBMS'en en het authenticatiemiddel Geen.

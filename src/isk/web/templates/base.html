@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ISK{% endblock %} – Infrastamkaart</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/isk.css') }}">
+</head>
+<body>
+  <a class="skiplink" href="#inhoud">Naar de inhoud</a>
+  <header class="kopbalk">
+    <a class="appnaam" href="{{ url_for('products.index') }}">ISK</a>
+    <nav aria-label="Hoofdmenu">
+      <ul>
+        <li><a href="{{ url_for('products.index') }}">Producten</a></li>
+      </ul>
+    </nav>
+    {% if g.actor %}
+    <div class="gebruiker">
+      <span>{{ g.actor.weergavenaam }} ({{ g.actor.rol.value }})</span>
+      {% if config_auth_dev %}
+      <form method="post" action="{{ url_for('auth.dev_logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="link">Afmelden</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </header>
+  <main id="inhoud">
+    {% with berichten = get_flashed_messages(with_categories=true) %}
+    {% for categorie, bericht in berichten %}
+    <p class="melding melding-{{ categorie }}" role="status">{{ bericht }}</p>
+    {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

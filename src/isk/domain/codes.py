@@ -155,3 +155,11 @@ class Rol(StrEnum):
     LEZER = "Lezer"
     INVOERDER = "Invoerder"
     BEHEERDER = "Beheerder"
+
+
+class AuditActie(StrEnum):
+    """Actie in de audit trail (FR-134, besluit 1.4)."""
+
+    AANMAKEN = "aanmaken"
+    WIJZIGEN = "wijzigen"
+    VERWIJDEREN = "verwijderen"
