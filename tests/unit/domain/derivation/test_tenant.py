@@ -1,0 +1,85 @@
+"""DR-001 t/m DR-004: Product_code en tenants (PRD §7.2, §15.1)."""
+
+from dataclasses import replace
+
+import pytest
+
+from isk.domain.codes import Omgeving
+from isk.domain.derivation.tenant import (
+    derive_tenant_ap,
+    derive_tenant_ot,
+    derive_vm_tenant,
+    normalize_product_code,
+)
+from isk.domain.refdata import ReferenceData
+
+
+@pytest.mark.parametrize(("invoer", "verwacht"), [("CISZa ", "cisza"), (" ada", "ada")])
+def test_dr001_product_code_wordt_genormaliseerd(invoer: str, verwacht: str) -> None:
+    assert normalize_product_code(invoer) == verwacht
+
+
+def test_dr001_lege_product_code_blijft_leeg() -> None:
+    assert normalize_product_code("   ") == ""
+
+
+@pytest.mark.parametrize(
+    ("kavel", "verwacht"),
+    [("OLAV", "10000141"), ("UZI", "10000111"), ("KOPPELVLAK", "10000081")],
+)
+def test_dr002_kavel_met_een_tenant_wordt_voorgeselecteerd(
+    kavel: str, verwacht: str, refdata: ReferenceData
+) -> None:
+    assert derive_tenant_ap(kavel, refdata) == verwacht
+
+
+@pytest.mark.parametrize("kavel", ["ADR", "OT", "ONBEKEND", None])
+def test_dr002_geen_of_meerdere_tenants_geeft_geen_voorselectie(
+    kavel: str | None, refdata: ReferenceData
+) -> None:
+    assert derive_tenant_ap(kavel, refdata) is None
+
+
+@pytest.mark.parametrize(
+    ("tenant_ap", "verwacht"),
+    [("10000083", "10000067"), ("10000111", "10000111"), ("10000141", "10000141")],
+)
+def test_dr003_tenant_ot_landingzone_naar_ot_greenfield_naar_zichzelf(
+    tenant_ap: str, verwacht: str, refdata: ReferenceData
+) -> None:
+    assert derive_tenant_ot(tenant_ap, refdata) == verwacht
+
+
+@pytest.mark.parametrize("tenant_ap", [None, "99999999", "10000067"])
+def test_dr003_lege_onbekende_of_ot_tenant_geeft_geen_tenant_ot(
+    tenant_ap: str | None, refdata: ReferenceData
+) -> None:
+    assert derive_tenant_ot(tenant_ap, refdata) is None
+
+
+def test_dr003_zonder_ot_tenant_geen_tenant_ot(refdata: ReferenceData) -> None:
+    zonder_ot = replace(
+        refdata, tenants={k: v for k, v in refdata.tenants.items() if k != "10000067"}
+    )
+    assert derive_tenant_ot("10000083", zonder_ot) is None
+
+
+@pytest.mark.parametrize(
+    ("omgeving", "verwacht"),
+    [
+        (Omgeving.O, "10000067"),
+        (Omgeving.T, "10000067"),
+        (Omgeving.A, "10000083"),
+        (Omgeving.P, "10000083"),
+    ],
+)
+def test_dr004_tenant_van_vm_volgt_omgeving(omgeving: Omgeving, verwacht: str) -> None:
+    assert derive_vm_tenant(omgeving, "10000083", "10000067") == verwacht
+
+
+def test_dr004_uzi_product_heeft_ot_in_greenfield_tenant() -> None:
+    assert derive_vm_tenant(Omgeving.T, "10000111", "10000111") == "10000111"
+
+
+def test_dr004_onbekende_omgeving_geeft_geen_tenant() -> None:
+    assert derive_vm_tenant(None, "10000083", "10000067") is None

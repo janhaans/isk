@@ -4,7 +4,7 @@ Interne webapplicatie die per product precies één Infrastamkaart (ISK) bijhoud
 
 De bouwopdracht staat in [`docs/PRD.md`](docs/PRD.md); het leidende datamodel in [`docs/ISK_data_v2.md`](docs/ISK_data_v2.md). Ontwikkelafspraken staan in [`CLAUDE.md`](CLAUDE.md).
 
-> **Status:** fase 0, stap 0.1 (projectskelet). De webapplicatie (`isk serve`) volgt in stap 1.3; zie de roadmap in PRD §17 en [`CHANGELOG.md`](CHANGELOG.md).
+> **Status:** fase 1, stap 1.1 (domeinmodule: conventie-engine, afleidings- en validatieregels). De webapplicatie (`isk serve`) volgt in stap 1.3; zie de roadmap in PRD §17 en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Vereisten
 
@@ -49,6 +49,9 @@ uv run isk config    # configuratie controleren en de werkende instellingen tone
 │   ├── cli.py            # opdrachtregel `isk`
 │   ├── config.py         # laden en valideren van TOML + omgevingsvariabelen (ADR-010)
 │   ├── domain/           # zuivere domeinlogica; geen Flask/SQLAlchemy (NFR-050)
+│   │   ├── conventions/  # conventie-engine, NC-01, regelset (§8.3)
+│   │   ├── derivation/   # afleidingsregels DR-001 t/m DR-033
+│   │   └── validation/   # validatieregels VR-001 t/m VR-024, bevindingen
 │   ├── services/         # use cases, transacties, autorisatie, audit
 │   ├── persistence/      # SQLAlchemy-modellen, repositories, migraties, seed
 │   ├── pdf/              # PDF-opbouw (ReportLab)
@@ -56,6 +59,7 @@ uv run isk config    # configuratie controleren en de werkende instellingen tone
 │   └── web/              # Flask-app, blueprints, templates
 └── tests/
     └── unit/             # o.a. importgrenstest (NFR-050), configuratie, CLI
+        └── domain/       # DR-, NC- en VR-tests met de beginwaarden uit PRD §8 als fixture
 ```
 
 De lagen en hun afhankelijkheden staan in [`docs/architectuur.md`](docs/architectuur.md).

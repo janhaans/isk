@@ -33,6 +33,29 @@ flowchart TB
 
 **Bewaking.** `tests/unit/test_layering.py` controleert met de AST dat geen module in `isk.domain` iets importeert uit `flask`, `sqlalchemy`, `isk.web`, `isk.persistence`, `isk.pdf` of `isk.services` (NFR-050); relatieve imports worden daarbij volledig uitgeschreven.
 
+## Domeinmodule (`isk.domain`)
+
+Zuivere functies en onveranderlijke dataclasses; referentiedata en regelset gaan als parameter mee (PRD §13.2).
+
+| Module | Inhoud |
+|-|-|
+| `codes.py` | Stabiele codes van systeemwaarden als `StrEnum` (Omgeving, Tier, Database_rol, Type, ...) (NFR-055) |
+| `errors.py` | `DomainError`, `ConventionError`, `VersionError` |
+| `refdata.py` | Dataclasses voor de niet-naamgevende referentiedata (RD-01 t/m RD-12) en `ReferenceData` |
+| `model.py` | Dataclasses van het aggregaat zoals de regels ze gebruiken (`Vm`, `Database`, specificaties van afgeleide objecten) en de afleidingssleutels (AR-9) |
+| `conventions/template.py` | Sjabloontaal: placeholders, hoofdletters, invullen, sjabloon → regex (§8.3.1) |
+| `conventions/convention.py` | `Convention` en `Variant`: variantkeuze (context > omgeving > algemeen), omgevings- en tierwaarden |
+| `conventions/server_name.py` | NC-01 met validatieregel: ruim en strikt ontleden, VR-004, VR-020 |
+| `conventions/regelset.py` | `Regelset` (NC-01 t/m NC-09, KT-01 t/m KT-04) |
+| `conventions/registry.py` | Placeholdercatalogus (§8.3.2), controle (FR-082), inlezen van `definitie_json` |
+| `derivation/*.py` | DR-001 t/m DR-033 per onderwerp (tenant, vm, endpoints, loadbalancer, database, cluster, kubernetes) en FR-030 (`objects.py`) |
+| `validation/findings.py` | `Bevinding`, niveaus en de blokkade van opslaan/definitief (FR-060, FR-074) |
+| `validation/rules.py`, `validation/infrastructure.py` | VR-001 t/m VR-024 (VR-019 vervallen) |
+| `overrides.py` | Veldstatus: afleiden, overschrijven, voorstel overnemen, terugzetten, VR-015 (AR-1 t/m AR-6) |
+| `versioning.py` | Versienummering (§10.3) |
+
+De orkestratie `herbereken(product)` (AR-1) volgt met de services in stap 1.4; snapshot (§10.4) in stap 1.8 en diff (§10.5) in stap 3.2.
+
 ## Verzoekafhandeling
 
 Zie PRD §12.3: IIS authenticeert → `isk.web` bepaalt gebruiker en rol, controleert CSRF en formulier → de service opent een transactie, controleert rol en `versie_teller` en laadt het aggregaat → het domein valideert en herberekent in het geheugen → de service schrijft wijzigingen, veldstatussen en audit weg en commit → `isk.web` rendert het (HTMX-)antwoord. Wordt gebouwd vanaf stap 1.3.
