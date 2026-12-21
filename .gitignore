@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ISK: lokale configuratie (bevat echte paden) en lokale data
+config.toml
+!config.example.toml

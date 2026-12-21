@@ -1,0 +1,88 @@
+[project]
+name = "isk"
+version = "0.1.0"
+description = "Infrastamkaart-applicatie: per product één Infrastamkaart (ISK) bijhouden, afleiden en publiceren."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "alembic>=1.20.1",
+    "flask>=3.1.3",
+    "flask-wtf>=1.3.0",
+    "pydantic>=2.14.4",
+    "reportlab>=5.1.3",
+    "sqlalchemy>=2.1.10",
+    "waitress>=3.0.2",
+]
+
+[project.scripts]
+isk = "isk.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<0.15"]
+build-backend = "uv_build"
+
+# --- Ruff (NFR-051, NFR-056, NFR-061) ---------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests"]
+# De documentatie (o.a. het PRD) bevat illustratieve codefragmenten; die worden niet geformatteerd.
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "D", "C901", "PL"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-statements = 40
+
+[tool.ruff.lint.per-file-ignores]
+# Testnamen beschrijven het gedrag (met ID); een docstring per testfunctie voegt niets toe.
+# Vergelijkingswaarden in tests zijn verwachte uitkomsten, geen magische waarden.
+"tests/**" = ["D103", "PLR2004"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["isk"]
+
+# --- mypy (NFR-052): standaard voor alles, strict voor domain en services ----
+[tool.mypy]
+python_version = "3.13"
+files = ["src", "tests"]
+mypy_path = "src"
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+[[tool.mypy.overrides]]
+module = ["isk.domain", "isk.domain.*", "isk.services", "isk.services.*"]
+strict = true
+
+# --- pytest en dekking (NFR-053) --------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--import-mode=importlib"]
+xfail_strict = true
+
+[tool.coverage.run]
+source = ["isk"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 75
+show_missing = true
+skip_covered = true
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "pypdf>=7.4.2",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+]

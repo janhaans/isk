@@ -1,0 +1,28 @@
+# Voorbeeldconfiguratie voor de ISK-applicatie (ADR-010, PRD §14.4).
+# Kopieer naar config.toml (of naar het pad in ISK_CONFIG) en pas de paden aan.
+# Zet hier GEEN geheimen: ISK_SECRET_KEY komt uit een omgevingsvariabele (NFR-013).
+# Zonder config.toml en zonder ISK_CONFIG gelden ontwikkelstandaarden (env = "development").
+
+[app]
+env = "production"                    # "development" of "production"
+
+[server]
+host = "127.0.0.1"                    # alleen lokaal; IIS is de reverse proxy (NFR-010)
+port = 8080
+threads = 8
+
+[database]
+path = "D:/isk/data/isk.sqlite"       # lokale schijf, nooit een netwerkshare (§12.2)
+
+[auth]
+mode = "header"                       # "dev" alleen voor ontwikkeling
+header = "X-ISK-Remote-User"
+trusted_proxies = ["127.0.0.1"]
+
+[logging]
+level = "INFO"
+dir = "D:/isk/logs"
+
+[backup]
+dir = "E:/backup/isk"
+retention_days = 30

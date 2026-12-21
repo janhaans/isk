@@ -87,6 +87,7 @@ Deze regels lopen door het hele PRD; wie ze mist, bouwt het verkeerd.
 ## Stijl en naamgeving
 
 - PEP 8, afgedwongen door Ruff (o.a. `E`, `F`, `W`, `I`, `N`, `UP`, `B`, `C4`, `SIM`, `D`, `C901`, `PL`); regellengte 100; configuratie in `pyproject.toml`.
+- Ruff slaat `docs/` over: de codefragmenten in het PRD zijn illustratief en blijven ongewijzigd.
 - Type hints overal. mypy `strict` voor `isk.domain` en `isk.services`, standaardmodus voor de rest.
 - Velden uit `ISK_data_v2.md` heten in code exact zoals in v2, in kleine letters: `product_code`, `tenant_ap`, `lb_vip_naam`, `server_pool`, `cluster_members`. Domeinbegrippen die geen v2-veld zijn, mogen Nederlands blijven waar dat duidelijker is (`kavel`, `omgeving`, `regelset`, `veldstatus`), consequent toegepast.
 - Klassen `PascalCase`, functies en variabelen `snake_case`, constanten `UPPER_SNAKE_CASE`.
