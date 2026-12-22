@@ -6,8 +6,16 @@
 <h2>Wordt verwijderd</h2>
 <ul>
   <li>Het product {{ overzicht.product_code }}</li>
-  {% for soort, aantal in overzicht.aantallen.items() %}<li>{{ soort }}: {{ aantal }}</li>{% endfor %}
+  {% for soort, aantal in overzicht.aantallen.items() %}<li>{{ soort }}: {{ aantal }}{% if overzicht.verdwijnt[soort] %} ({{ overzicht.verdwijnt[soort] | join(', ') }}){% endif %}</li>{% endfor %}
 </ul>
+{% if overzicht.blijft.values() | sum(start=()) %}
+<h2>Blijft bestaan (ook gebruikt door een ander product)</h2>
+<ul>
+  {% for soort, plannen in overzicht.blijft.items() %}{% for p in plannen %}
+  <li>{{ soort }}: {{ p.naam }} ({{ p.overige_producten | join(', ') }}){% if p.nieuwe_eigenaar %}; nieuwe eigenaar: {{ p.nieuwe_eigenaar }}{% endif %}</li>
+  {% endfor %}{% endfor %}
+</ul>
+{% endif %}
 {% if overzicht.versies %}
 <p>ISK-versies die verdwijnen:
   {% for v in overzicht.versies %}{{ v.versienummer }} ({{ v.status }}){% if not loop.last %}, {% endif %}{% endfor %}</p>

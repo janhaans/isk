@@ -1,11 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ view.state.product_code }}{% endblock %}
-{% macro markering(veld, regel) %}
-  {%- if veld.status.value == 'automatisch' -%}
-  <abbr class="label label-a" title="Automatisch ({{ regel }})">A</abbr>
-  {%- else -%}
-  <abbr class="label label-h" title="Handmatig overschreven; afgeleide waarde: {{ veld.afgeleide_waarde or '(leeg)' }}">H</abbr>
-  {%- endif -%}
+{% from "_product.html" import tabs, markering %}
+{% macro terugzetten(veld) %}
+  {% if g.actor.has_role(rollen.INVOERDER) and view.state[veld].status.value == 'overschreven' %}
+  <a class="uitleg" href="{{ url_for('products.revert', product_code=view.state.product_code, veld=veld) }}">Terugzetten</a>
+  {% endif %}
 {% endmacro %}
 {% block content %}
 <div class="paginakop">
@@ -20,7 +19,7 @@
   <a class="knop gevaar" href="{{ url_for('products.delete', product_code=view.state.product_code) }}">Product verwijderen</a>
   {% endif %}
 </div>
-<nav aria-label="Tabbladen" class="tabs"><ul><li><a aria-current="page" href="#algemeen">Algemeen</a></li></ul></nav>
+{{ tabs(view.state.product_code, 'algemeen') }}
 <section id="algemeen" aria-labelledby="algemeen-kop">
   <h2 id="algemeen-kop">Algemeen</h2>
   <table class="velden">
@@ -28,8 +27,9 @@
       <tr><th scope="row">Productnaam</th><td>{{ view.state.productnaam }}</td></tr>
       <tr><th scope="row">Product_code</th><td>{{ view.state.product_code }}</td></tr>
       <tr><th scope="row">Kavel</th><td>{{ view.kavel }}</td></tr>
-      <tr><th scope="row">Tenant_AP</th><td>{{ view.tenant_ap or '(leeg)' }} {{ markering(view.state.tenant_ap, 'DR-002') }}</td></tr>
-      <tr><th scope="row">Tenant_OT</th><td>{{ view.tenant_ot or '(leeg)' }} {{ markering(view.state.tenant_ot, 'DR-003') }}</td></tr>
+      <tr><th scope="row">Tenant_AP</th><td>{{ view.tenant_ap or '(leeg)' }} {{ markering(view.state.tenant_ap, 'DR-002') }}{{ terugzetten('tenant_ap') }}</td></tr>
+      <tr><th scope="row">Tenant_OT</th><td>{{ view.tenant_ot or '(leeg)' }} {{ markering(view.state.tenant_ot, 'DR-003') }}{{ terugzetten('tenant_ot') }}
+        {% if not view.tenant_ot and not view.tenant_ap %}<span class="uitleg">Wacht op: Tenant_AP</span>{% endif %}</td></tr>
       <tr><th scope="row">Kubernetes_cluster_OTA</th><td>{{ view.kubernetes_cluster_ota or '(geen)' }}</td></tr>
       <tr><th scope="row">Kubernetes_cluster_P</th><td>{{ view.kubernetes_cluster_p or '(geen)' }}</td></tr>
     </tbody>

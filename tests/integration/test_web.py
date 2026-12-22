@@ -136,7 +136,7 @@ def test_nfr012_lezer_krijgt_403_op_elke_wijzigende_route(
     ]
     assert routes, "er zijn wijzigende routes"
     for regel in routes:
-        pad = regel.rule.replace("<product_code>", ada)
+        pad = regel.rule.replace("<product_code>", ada).replace("<int:object_id>", "1")
         antwoord = client.post(pad, data={"csrf_token": token})
         assert antwoord.status_code == 403, regel.rule
 
@@ -238,8 +238,10 @@ def test_fr005_verversen_toont_tenants_van_de_gekozen_kavel(client: FlaskClient)
         {"productnaam": "X", "product_code": "x1", "kavel": "ADR", "actie": "verversen"},
     )
     pagina = antwoord.get_data(as_text=True)  # type: ignore[attr-defined]
-    assert "10000087 VWS" in pagina
-    assert "10000141 OLAV" not in pagina
+    keuzelijst = pagina.split('<select id="tenant_ap"')[1].split("</select>")[0]
+    assert "10000087 VWS" in keuzelijst
+    assert "10000141 OLAV" not in keuzelijst
+    assert 'value="x1"' in pagina
 
 
 def test_s02_fouten_worden_bij_het_formulier_getoond(client: FlaskClient) -> None:

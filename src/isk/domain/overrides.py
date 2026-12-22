@@ -103,6 +103,26 @@ def revert[T](veld: Veld[T]) -> Veld[T]:
     )
 
 
+def apply_choice[T](veld: Veld[T], keuze: T | None) -> Veld[T]:
+    """AR-3, AR-4: verwerk de keuze "automatisch" of een handmatige waarde uit een formulier.
+
+    Een ongewijzigde handmatige waarde is geen nieuwe overschrijving: de afgeleide waarde van
+    het moment van overschrijven blijft de basis voor VR-015.
+
+    Args:
+        veld: Het veld met de actuele afgeleide waarde.
+        keuze: De handmatige waarde, of None voor automatisch.
+
+    Returns:
+        Het nieuwe veld.
+    """
+    if keuze is None:
+        return veld if veld.status is VeldStatusCode.AUTOMATISCH else revert(veld)
+    if veld.status is VeldStatusCode.OVERSCHREVEN and veld.waarde == keuze:
+        return veld
+    return override(veld, keuze)
+
+
 def _format(waarde: object, formatter: Callable[[object], str]) -> str:
     return "(leeg)" if waarde is None else formatter(waarde)
 

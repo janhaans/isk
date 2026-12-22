@@ -70,14 +70,6 @@ portaal_api_authenticatiemiddel = Table(
 )
 """Authenticatiemiddelen van een portaal/API (RD-09, VR-022)."""
 
-product_file_share = Table(
-    "product_file_share",
-    Base.metadata,
-    Column("product_id", ForeignKey(PRODUCT_FK, ondelete="CASCADE"), primary_key=True),
-    Column("file_share_id", ForeignKey("file_share.id"), primary_key=True),
-)
-"""Koppeling product ↔ File Share (gedeeld object, §6.3.5)."""
-
 
 class Vm(EntityMixin, Base):
     """VM (v2 §3.3); gedeeld object met een eigenaar-product (A-06)."""
@@ -136,6 +128,19 @@ class FileShareOmgeving(Base):
         ForeignKey("file_share.id", ondelete="CASCADE"), primary_key=True
     )
     omgeving: Mapped[str] = mapped_column(String(1), primary_key=True)
+
+
+class ProductFileShare(Base):
+    """Koppeling product ↔ File Share met het moment van koppelen (basis voor FR-103)."""
+
+    __tablename__ = "product_file_share"
+
+    product_id: Mapped[int] = mapped_column(
+        ForeignKey(PRODUCT_FK, ondelete="CASCADE"), primary_key=True
+    )
+    file_share_id: Mapped[int] = mapped_column(ForeignKey("file_share.id"), primary_key=True)
+    gekoppeld_op: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    gekoppeld_door: Mapped[int | None] = mapped_column(ForeignKey("gebruiker.id"))
 
 
 class Loadbalancer(EntityMixin, Base):

@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}ISK{% endblock %} – Infrastamkaart</title>
+  {# Geen inline stijl of eval: past bij de Content-Security-Policy (NFR-016). #}
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "historyEnabled": false}'>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/isk.css') }}">
+  <script src="{{ url_for('static', filename='vendor/htmx-2.0.11.min.js') }}" defer></script>
 </head>
 <body>
   <a class="skiplink" href="#inhoud">Naar de inhoud</a>

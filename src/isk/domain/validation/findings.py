@@ -15,12 +15,14 @@ class Bevinding:
         niveau: Fout, Onvolledig of Waarschuwing.
         melding: Nederlandse meldingstekst zoals in PRD §7.3.
         veld: Technische veldnaam waar de bevinding bij hoort, indien van toepassing.
+        onderdeel: Leesbare naam van het object (bijv. een Server_naam); None voor het product.
     """
 
     regel: str
     niveau: Niveau
     melding: str
     veld: str | None = None
+    onderdeel: str | None = None
 
 
 def fout(regel: str, melding: str, veld: str | None = None) -> Bevinding:

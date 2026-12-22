@@ -1,0 +1,409 @@
+"""VM's: toevoegen, overschrijven, terugzetten, delen en herberekenen (FR-020 t/m FR-043)."""
+
+from dataclasses import replace
+
+import pytest
+from sqlalchemy import update
+from tests.integration.vm_helpers import (
+    ADA,
+    DEL,
+    UZI,
+    Fabriek,
+    audit,
+    deel_vm,
+    maak,
+    rij,
+    teller,
+    vm,
+    vm_namen,
+)
+
+from isk.domain.codes import Niveau, VeldStatusCode
+from isk.persistence.db import transaction
+from isk.persistence.models import OsVersie, Vm
+from isk.services.context import Actor
+from isk.services.errors import (
+    ConfirmationError,
+    ConflictError,
+    NotAuthorizedError,
+    NotFoundError,
+    ServiceError,
+    ValidationFailedError,
+)
+from isk.services.products import (
+    ProductInvoer,
+    get_product,
+    list_products,
+    revert_tenant,
+    tenant_revert_preview,
+    update_product,
+)
+from isk.services.sharing import (
+    VM_SOORT,
+    link_object,
+    search_objects,
+    unlink_object,
+    unlink_preview,
+)
+from isk.services.vms import (
+    VmInvoer,
+    add_vm,
+    revert_preview,
+    revert_vm_field,
+    update_vm,
+    vm_form,
+)
+
+HAND, AUTO = VeldStatusCode.OVERSCHREVEN, VeldStatusCode.AUTOMATISCH
+
+
+def test_us0202_dr005_voorstel_telt_door_en_wordt_overgenomen(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    invoer = VmInvoer(platform="MS", alias="APP", gekozen_omgeving="P")
+    formulier = vm_form(seeded, invoerder, "tstada", invoer)
+    assert formulier.voorstel.server_naam == "MS-APPP-A01"
+    assert formulier.invoer.server_naam == ""  # FR-023: niet zonder handeling
+    over = vm_form(seeded, invoerder, "tstada", invoer, overnemen=True)
+    assert over.invoer.server_naam == "MS-APPP-A01"
+    assert vm_namen(seeded) == set()
+    add_vm(seeded, invoerder, "tstada", over.invoer, versie_teller=1)
+    r = rij(seeded, "tstada", "P", "MS-APPP-A01")
+    assert r.state.server_naam.status is VeldStatusCode.VOORSTEL_OVERGENOMEN
+    assert vm_form(seeded, invoerder, "tstada", invoer).voorstel.server_naam == "MS-APPP-A02"
+
+
+@pytest.mark.parametrize(
+    ("naam", "omgeving", "afgeleid"),
+    [("ms-weba-a01", "A", ("10000083", "MSA")), ("MS-WEBT-A01", "T", ("10000067", "MST"))],
+)
+def test_us0301_vm_toevoegen_leidt_velden_af(
+    seeded: Fabriek, invoerder: Actor, naam: str, omgeving: str, afgeleid: tuple[str, str]
+) -> None:
+    maak(seeded, invoerder, ADA)
+    vm(seeded, invoerder, "tstada", naam, os_versie="2022", beheer="MANAGED")
+    r = rij(seeded, "tstada", omgeving, naam.upper())
+    assert (r.state.tenant.waarde, r.state.ad_domain.waarde) == afgeleid
+    assert (r.labels["tier"], r.labels["os"], r.labels["os_versie"]) == ("FE", "Windows", "2022")
+    assert r.labels["tier_block_storage"] == "Tier1"
+    assert r.bevindingen == ()
+
+
+@pytest.mark.parametrize(
+    ("invoer", "regel"),
+    [
+        (VmInvoer("MS-APPB-A01"), "VR-020"),
+        (VmInvoer("MS-WEBOTA-S01"), "VR-020"),
+        (VmInvoer("MS-DEVO-001"), "VR-020"),
+        (VmInvoer(""), "FR-040"),
+        (VmInvoer("X" * 31), "AR-10"),
+        (VmInvoer("MS-APPP-A01", keuzes={"tier": "ONZIN"}), "AR-10"),
+        (VmInvoer("MS-APPP-A01", keuzes={"omgeving": "B"}), "AR-10"),
+        (VmInvoer("MS-APPP-A01", beheer="ONZIN"), "AR-10"),
+        (VmInvoer("LX-APPP-A01", os_versie="2022"), "AR-10"),
+    ],
+)
+def test_fr043_ar10_ongeldige_vm_wordt_geweigerd(
+    seeded: Fabriek, invoerder: Actor, invoer: VmInvoer, regel: str
+) -> None:
+    maak(seeded, invoerder, ADA)
+    with pytest.raises(ValidationFailedError) as exc:
+        add_vm(seeded, invoerder, "tstada", invoer, versie_teller=1)
+    assert regel in {b.regel for b in exc.value.bevindingen}
+    assert vm_namen(seeded) == set()
+
+
+def test_fr040_server_naam_is_globaal_uniek(seeded: Fabriek, invoerder: Actor) -> None:
+    maak(seeded, invoerder, ADA, DEL)
+    vm(seeded, invoerder, "tstada", "MS-APPP-A01")
+    with pytest.raises(ValidationFailedError, match="bestaat al"):
+        vm(seeded, invoerder, "tstdel", "ms-appp-a01")
+
+
+def test_vr007_afwijkende_kavelletter_is_waarschuwing_op_het_product(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    vm(seeded, invoerder, "tstada", "MS-WEBP-X99")
+    bevindingen = get_product(seeded, "tstada").bevindingen
+    assert ("VR-007", Niveau.WAARSCHUWING, "MS-WEBP-X99") in {
+        (b.regel, b.niveau, b.onderdeel) for b in bevindingen
+    }
+    overzicht = list_products(seeded).rijen[0]
+    assert (overzicht.waarschuwingen, overzicht.blokkerend) == (1, 2)
+
+
+def _wijzig(factory: Fabriek, actor: Actor, vm_id: int, **velden: object) -> None:
+    basis = vm_form(factory, actor, "tstada", None, vm_id).invoer
+    keuzes = {**(basis.keuzes or {}), **velden}
+    update_vm(
+        factory,
+        actor,
+        "tstada",
+        vm_id,
+        replace(basis, keuzes=keuzes),  # type: ignore[arg-type]
+        versie_teller=teller(factory, "tstada"),
+    )
+
+
+def test_us0203_us0204_overschrijven_melding_en_terugzetten(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    vm_id = vm(seeded, invoerder, "tstada", "MS-APPP-A01")
+    _wijzig(seeded, invoerder, vm_id, ad_domain="EIGEN")
+    assert rij(seeded, "tstada", "P", "MS-APPP-A01").state.ad_domain.status is HAND
+    # Kavelwissel: de handmatige waarde blijft, de tenant volgt (FR-026, AR-2).
+    invoer = replace(ADA, kavel="UZI", tenant_ap="10000111")
+    update_product(
+        seeded,
+        invoerder,
+        "tstada",
+        invoer,
+        versie_teller=teller(seeded, "tstada"),
+        bevestigd=True,
+    )
+    r = rij(seeded, "tstada", "P", "MS-APPP-A01")
+    assert (r.state.ad_domain.waarde, r.state.tenant.waarde) == ("EIGEN", "10000111")
+    assert "De afgeleide waarde zou nu UZIP zijn (overschreven waarde: EIGEN)." in {
+        b.melding for b in r.bevindingen
+    }
+    voorbeeld = revert_preview(seeded, invoerder, "tstada", vm_id, "ad_domain")
+    assert (voorbeeld.huidig, voorbeeld.afgeleid) == ("EIGEN", "UZIP")
+    revert_vm_field(
+        seeded, invoerder, "tstada", vm_id, "ad_domain", versie_teller=voorbeeld.versie_teller
+    )
+    veld = rij(seeded, "tstada", "P", "MS-APPP-A01").state.ad_domain
+    assert (veld.waarde, veld.status) == ("UZIP", AUTO)
+    regels = [r for r in audit(seeded, "vm") if (r.veld or "").startswith("ad_domain")]
+    assert [(r.veld, r.nieuwe_waarde, r.automatisch) for r in regels] == [
+        ("ad_domain", "MSP", True),
+        ("ad_domain", "EIGEN", False),
+        ("ad_domain.veldstatus", "overschreven", False),
+        ("ad_domain", "UZIP", False),
+        ("ad_domain.veldstatus", "automatisch", False),
+    ]
+
+
+def test_ar4_terugzetten_van_os_wist_een_niet_passende_versie(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    ubuntu = vm_form(seeded, invoerder, "tstada", VmInvoer("LX-APPP-A01"))
+    versie = ubuntu.keuzelijsten["os_versie"][0].code
+    vm_id = vm(
+        seeded, invoerder, "tstada", "MS-APPP-A01", keuzes={"os": "UBUNTU"}, os_versie=versie
+    )
+    assert "VR-006" in {b.regel for b in rij(seeded, "tstada", "P", "MS-APPP-A01").bevindingen}
+    revert_vm_field(
+        seeded, invoerder, "tstada", vm_id, "os", versie_teller=teller(seeded, "tstada")
+    )
+    state = rij(seeded, "tstada", "P", "MS-APPP-A01").state
+    assert (state.os.waarde, state.os_versie) == ("WINDOWS", None)
+
+
+def test_fr027_terugzetten_zonder_afleiding_of_overschrijving_wordt_geweigerd(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    vm_id = vm(seeded, invoerder, "tstada", "AFWIJKEND", gekozen_omgeving="T")
+    assert rij(seeded, "tstada", "T", "AFWIJKEND").state.omgeving.status is HAND
+    with pytest.raises(ServiceError, match="niet uit Server_naam af te leiden"):
+        revert_preview(seeded, invoerder, "tstada", vm_id, "omgeving")
+    with pytest.raises(ServiceError, match="al automatisch"):
+        revert_preview(seeded, invoerder, "tstada", vm_id, "tenant")
+    with pytest.raises(NotFoundError):
+        revert_preview(seeded, invoerder, "tstada", vm_id, "vlan")
+
+
+def test_fr056_fr090_os_versies_horen_bij_het_os_en_gedeactiveerd_blijft_zichtbaar(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    vm_id = vm(seeded, invoerder, "tstada", "MS-APPP-A01", os_versie="2019")
+    with transaction(seeded) as session:
+        session.execute(update(OsVersie).where(OsVersie.code == "2019").values(actief=False))
+    nieuw = vm_form(seeded, invoerder, "tstada", VmInvoer("MS-APPP-A02"))
+    assert [k.code for k in nieuw.keuzelijsten["os_versie"]] == ["2022", "2025"]
+    bestaand = vm_form(seeded, invoerder, "tstada", None, vm_id)
+    assert "2019 (gedeactiveerd)" in [k.label for k in bestaand.keuzelijsten["os_versie"]]
+    _wijzig(seeded, invoerder, vm_id, tier="FE")  # ongewijzigde versie blijft toegestaan
+    with pytest.raises(ValidationFailedError, match="gedeactiveerd"):
+        vm(seeded, invoerder, "tstada", "MS-APPP-A03", os_versie="2019")
+
+
+def test_fr008_ar2_kavelwissel_toont_impact_en_herberekent_alleen_eigen_vms(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA, DEL)
+    vm(seeded, invoerder, "tstada", "MS-APPP-A01")
+    gedeeld = vm(seeded, invoerder, "tstdel", "MS-DBSP-A01")
+    deel_vm(seeded, invoerder, "tstada", gedeeld)
+    invoer = ProductInvoer("Test ADA", "tstada", "UZI", "10000111")
+    stand = teller(seeded, "tstada")
+    uitkomst = update_product(
+        seeded, invoerder, "tstada", invoer, versie_teller=stand, bevestigd=False
+    )
+    assert uitkomst.impact is not None
+    velden = {r.veld: (r.huidig, r.nieuw) for r in uitkomst.impact.afgeleid_wijzigt}
+    assert velden["AD_domain van MS-APPP-A01"] == ("MSP", "UZIP")
+    assert not any("MS-DBSP-A01" in v for v in velden)
+    assert "VR-007" in {b.regel for b in uitkomst.impact.nieuwe_bevindingen}
+    assert rij(seeded, "tstada", "P", "MS-APPP-A01").state.ad_domain.waarde == "MSP"
+    update_product(seeded, invoerder, "tstada", invoer, versie_teller=stand, bevestigd=True)
+    assert rij(seeded, "tstada", "P", "MS-APPP-A01").state.ad_domain.waarde == "UZIP"
+    assert rij(seeded, "tstada", "P", "MS-DBSP-A01").state.ad_domain.waarde == "MSP"
+    regels = audit(seeded, "vm")
+    kavel = next(r for r in audit(seeded, "product") if r.veld == "kavel")
+    domein = next(r for r in regels if r.veld == "ad_domain" and r.nieuwe_waarde == "UZIP")
+    assert (domein.automatisch, domein.correlatie_id) == (True, kavel.correlatie_id)
+
+
+def test_us0302_vm_delen_dupliceert_niet_en_toont_beide_producten(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA, UZI)
+    vm_id = vm(seeded, invoerder, "tstada", "MS-DBSP-A01")
+    gevonden = search_objects(seeded, invoerder, VM_SOORT, "tstuzi", "dbsp")
+    assert [(g.naam, g.producten) for g in gevonden] == [("MS-DBSP-A01", ("tstada",))]
+    assert search_objects(seeded, invoerder, VM_SOORT, "tstuzi", " ") == ()
+    assert search_objects(seeded, invoerder, VM_SOORT, "tstuzi", "%") == ()
+    deel_vm(seeded, invoerder, "tstuzi", vm_id)
+    r = rij(seeded, "tstuzi", "P", "MS-DBSP-A01")
+    assert (r.producten, r.eigenaar) == (("tstada", "tstuzi"), "tstada")
+    # Q-07: tenant en controles volgen het eigenaar-product, ook bij een andere kavel.
+    assert r.state.tenant.waarde == "10000083"
+    assert "VR-007" not in {b.regel for b in r.bevindingen}
+    assert search_objects(seeded, invoerder, VM_SOORT, "tstuzi", "dbsp") == ()
+    with pytest.raises(ServiceError, match="al gekoppeld"):
+        deel_vm(seeded, invoerder, "tstuzi", vm_id)
+    koppelingen = audit(seeded, "product_vm")
+    assert [(k.actie, k.product_code) for k in koppelingen] == [
+        ("aanmaken", "tstada"),
+        ("aanmaken", "tstuzi"),
+    ]
+
+
+def test_fr042_ontkoppelen_van_de_eigenaar_draagt_over_en_herberekent(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA, UZI)
+    vm_id = vm(seeded, invoerder, "tstada", "MS-DBSP-A01")
+    deel_vm(seeded, invoerder, "tstuzi", vm_id)
+    plan = unlink_preview(seeded, invoerder, VM_SOORT, "tstada", vm_id).plan
+    assert (plan.verdwijnt, plan.nieuwe_eigenaar) == (False, "tstuzi")
+    _ontkoppel(seeded, invoerder, "tstada", vm_id, bevestigd=False)
+    r = rij(seeded, "tstuzi", "P", "MS-DBSP-A01")
+    assert (r.eigenaar, r.state.tenant.waarde, r.state.ad_domain.waarde) == (
+        "tstuzi",
+        "10000111",
+        "UZIP",
+    )
+
+
+def _ontkoppel(factory: Fabriek, actor: Actor, code: str, vm_id: int, *, bevestigd: bool) -> None:
+    unlink_object(
+        factory,
+        actor,
+        VM_SOORT,
+        code,
+        vm_id,
+        versie_teller=teller(factory, code),
+        verwijderen_bevestigd=bevestigd,
+    )
+
+
+def test_fr042_laatste_ontkoppeling_verwijdert_alleen_na_bevestiging(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    vm_id = vm(seeded, invoerder, "tstada", "MS-APPP-A01")
+    with pytest.raises(ConfirmationError):
+        _ontkoppel(seeded, invoerder, "tstada", vm_id, bevestigd=False)
+    assert vm_namen(seeded) == {"MS-APPP-A01"}
+    _ontkoppel(seeded, invoerder, "tstada", vm_id, bevestigd=True)
+    assert vm_namen(seeded) == set()
+
+
+def test_nfr021_wijziging_van_gedeelde_vm_geeft_conflict_bij_het_andere_product(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA, DEL)
+    vm_id = vm(seeded, invoerder, "tstada", "MS-DBSP-A01")
+    deel_vm(seeded, invoerder, "tstdel", vm_id)
+    oud = teller(seeded, "tstdel")
+    formulier = vm_form(seeded, invoerder, "tstdel", None, vm_id)
+    _wijzig(seeded, invoerder, vm_id, tier="BE")
+    with pytest.raises(ConflictError):
+        update_vm(seeded, invoerder, "tstdel", vm_id, formulier.invoer, versie_teller=oud)
+
+
+def test_opslaan_zonder_wijziging_verandert_niets(seeded: Fabriek, invoerder: Actor) -> None:
+    maak(seeded, invoerder, ADA)
+    vm_id = vm(seeded, invoerder, "tstada", "MS-APPP-A01")
+    voor, regels = teller(seeded, "tstada"), len(audit(seeded, "vm"))
+    _wijzig(seeded, invoerder, vm_id)
+    assert (teller(seeded, "tstada"), len(audit(seeded, "vm"))) == (voor, regels)
+
+
+def test_fr133_lezer_mag_vms_niet_wijzigen(seeded: Fabriek, invoerder: Actor, lezer: Actor) -> None:
+    maak(seeded, invoerder, ADA)
+    vm_id = vm(seeded, invoerder, "tstada", "MS-APPP-A01")
+    stand = teller(seeded, "tstada")
+    with pytest.raises(NotAuthorizedError):
+        add_vm(seeded, lezer, "tstada", VmInvoer("MS-APPP-A02"), versie_teller=stand)
+    with pytest.raises(NotAuthorizedError):
+        update_vm(seeded, lezer, "tstada", vm_id, VmInvoer("MS-APPP-A02"), versie_teller=stand)
+    with pytest.raises(NotAuthorizedError):
+        link_object(seeded, lezer, VM_SOORT, "tstada", vm_id, versie_teller=stand)
+    with pytest.raises(NotAuthorizedError):
+        _ontkoppel(seeded, lezer, "tstada", vm_id, bevestigd=True)
+
+
+def test_vm_van_ander_product_is_niet_te_wijzigen(seeded: Fabriek, invoerder: Actor) -> None:
+    maak(seeded, invoerder, ADA, DEL)
+    vm_id = vm(seeded, invoerder, "tstada", "MS-APPP-A01")
+    with pytest.raises(NotFoundError):
+        vm_form(seeded, invoerder, "tstdel", None, vm_id)
+    with pytest.raises(NotFoundError):
+        link_object(seeded, invoerder, VM_SOORT, "tstdel", 999, versie_teller=1)
+
+
+def test_fr044_dfw_tag_en_ip_blijven_leeg(seeded: Fabriek, invoerder: Actor) -> None:
+    maak(seeded, invoerder, ADA)
+    vm_id = vm(seeded, invoerder, "tstada", "MS-APPP-A01")
+    with seeded() as session:
+        rij_db = session.get_one(Vm, vm_id)
+        assert (rij_db.dfw_tag, rij_db.ip) == (None, None)
+
+
+def test_dr003_tenant_ot_overschrijven_en_terugzetten_werkt_door_in_vms(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    vm(seeded, invoerder, "tstada", "MS-APPT-A01")
+    update_product(
+        seeded,
+        invoerder,
+        "tstada",
+        replace(ADA, tenant_ot="10000141"),
+        versie_teller=teller(seeded, "tstada"),
+        bevestigd=True,
+    )
+    assert get_product(seeded, "tstada").state.tenant_ot.status is HAND
+    assert rij(seeded, "tstada", "T", "MS-APPT-A01").state.tenant.waarde == "10000141"
+    voorbeeld = tenant_revert_preview(seeded, invoerder, "tstada", "tenant_ot")
+    assert voorbeeld.afgeleid == "10000067 O/T"
+    revert_tenant(seeded, invoerder, "tstada", "tenant_ot", versie_teller=voorbeeld.versie_teller)
+    assert get_product(seeded, "tstada").state.tenant_ot.status is AUTO
+    assert rij(seeded, "tstada", "T", "MS-APPT-A01").state.tenant.waarde == "10000067"
+    with pytest.raises(ServiceError, match="al automatisch"):
+        tenant_revert_preview(seeded, invoerder, "tstada", "tenant_ot")
+    with pytest.raises(NotFoundError):
+        tenant_revert_preview(seeded, invoerder, "tstada", "kavel")
+
+
+def test_dr003_onbekende_tenant_ot_wordt_geweigerd(seeded: Fabriek, invoerder: Actor) -> None:
+    with pytest.raises(ValidationFailedError, match="Tenant_OT 1 bestaat niet"):
+        maak(seeded, invoerder, replace(ADA, tenant_ot="1"))

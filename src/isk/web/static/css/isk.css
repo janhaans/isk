@@ -32,6 +32,8 @@ button.link { background: none; border: none; padding: 0; text-decoration: under
 .melding-waarschuwing { border-color: var(--waarschuwing); background: #fdf5e6; }
 .label { display: inline-block; padding: 0 .35rem; border: 1px solid var(--rand); font-size: .8rem; text-decoration: none; }
 .label-a { background: #f0f0f0; }
+.label-w { background: #fff3b0; border-color: var(--waarschuwing); }
+fieldset { border: 1px solid var(--rand); margin: 0 0 1rem; padding: .75rem; }
 .label-h { background: #fde2c4; border-color: #8a4b00; }
 .bevindingen li { margin-bottom: .25rem; }
 .niveau-F strong { color: var(--gevaar); }

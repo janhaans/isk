@@ -4,7 +4,7 @@ Interne webapplicatie die per product precies één Infrastamkaart (ISK) bijhoud
 
 De bouwopdracht staat in [`docs/PRD.md`](docs/PRD.md); het leidende datamodel in [`docs/ISK_data_v2.md`](docs/ISK_data_v2.md). Ontwikkelafspraken staan in [`CLAUDE.md`](CLAUDE.md).
 
-> **Status:** fase 1, stap 1.3 (web-basis: aanmelden, rollen, producten aanmaken, wijzigen en verwijderen, audit). VM's en File Shares volgen in stap 1.4; zie de roadmap in PRD §17 en [`CHANGELOG.md`](CHANGELOG.md).
+> **Status:** fase 1, stap 1.4 (VM's en File Shares: toevoegen met voorstel, delen, overschrijven en terugzetten). Databases, clusters en loadbalancers volgen in stap 1.5; zie de roadmap in PRD §17 en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Vereisten
 
@@ -81,7 +81,7 @@ In de ontwikkelmodus (`auth.mode = "dev"`, standaard zonder configuratie) meld j
 │   │   └── seed/         # beginwaarden (JSON) en seeder
 │   ├── pdf/              # PDF-opbouw (ReportLab)
 │   ├── integrations/     # import- en live-bronnen
-│   └── web/              # Flask-app (app.py), aanmelden en rollen (auth.py), blueprints, templates, css
+│   └── web/              # Flask-app (app.py), aanmelden en rollen (auth.py), blueprints, templates, css, HTMX (static/vendor)
 └── tests/
     ├── fixtures/         # beginwaarden uit PRD §8 als verwachte domeinobjecten
     ├── integration/      # tijdelijke SQLite-database per test: migraties, seed, repositories, services, web, CLI

@@ -46,6 +46,14 @@ Modellen: `src/isk/persistence/models/` (`base.py`, `refdata.py`, `system.py`, `
 8. **`naamgevingsregel_versie`** heeft alleen `aangemaakt_op` en `aangemaakt_door` (onveranderlijk). `audit_log` heeft geen standaardkolommen en geen FK naar `product` (A-21).
 9. **Geen cascade** op `vm.eigenaar_product_id`, `file_share.eigenaar_product_id` en `availability_group.database_id`: de servicelaag regelt eigenaarsoverdracht (FR-103) en verwijdert een AG vóór zijn database (FR-030, FR-100).
 
+10. **`product_file_share.gekoppeld_op` en `gekoppeld_door`** (migratie `0002`, stap 1.4). PRD §6.3.5 noemt alleen de sleutel, maar FR-103 bepaalt de nieuwe eigenaar van een VM én een File Share op de vroegste `gekoppeld_op`. De koppeltabel krijgt daarom dezelfde kolommen als `product_vm`. Bestaande koppelingen krijgen het aanmaakmoment van de File Share.
+
+## Gebruik van het schema vanaf stap 1.4
+
+- `veldstatus` met `entiteit_type = "vm"` heeft zeven rijen per VM: `server_naam`, `omgeving`, `tier`, `tenant`, `os`, `ad_domain` en `tier_block_storage`. File Shares hebben geen afleidbare velden.
+- `vm.dfw_tag` is toekomstig (B-11) en `vm.ip` wacht op de koppeling met Zabbix (FR-045); beide blijven leeg.
+- Koppelen en ontkoppelen staan in de audit trail met `entiteit_type` `product_vm` of `product_file_share`; een gewijzigde veldstatus heeft een eigen regel met veld `<veld>.veldstatus` (FR-134).
+
 ## Gebruik van het schema vanaf stap 1.3 (geen migratie)
 
 - `veldstatus` bevat voor elk product rijen voor `tenant_ap` (DR-002) en `tenant_ot` (DR-003), met `entiteit_type = "product"`. De afgeleide waarden staan erin als tenant-ID (de stabiele code), niet als databasesleutel.

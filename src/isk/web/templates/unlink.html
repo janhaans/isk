@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ soort.label }} ontkoppelen{% endblock %}
+{% block content %}
+<h1>{{ soort.label }} {{ u.plan.naam }} ontkoppelen van {{ u.product_code }}</h1>
+{% if fout %}<p class="melding melding-fout" role="alert">{{ fout }}</p>{% endif %}
+{% if u.plan.verdwijnt %}
+<p class="melding melding-waarschuwing">Geen ander product gebruikt {{ u.plan.naam }}. Bij ontkoppelen wordt de {{ soort.label }} ook verwijderd.</p>
+{% else %}
+<p>{{ u.plan.naam }} blijft bestaan voor {{ u.plan.overige_producten | join(', ') }}.
+  {% if u.plan.nieuwe_eigenaar %}De nieuwe eigenaar wordt {{ u.plan.nieuwe_eigenaar }}.{% endif %}</p>
+{% endif %}
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="versie_teller" value="{{ u.versie_teller }}">
+  {% if omgeving_tab %}<input type="hidden" name="omgeving_tab" value="{{ omgeving_tab }}">{% endif %}
+  {% if u.plan.verdwijnt %}
+  <p><label><input type="checkbox" name="bevestigd" value="ja" required> Ja, verwijder {{ u.plan.naam }} definitief</label></p>
+  {% endif %}
+  <div class="knoppen">
+    <button type="submit" class="gevaar">{{ 'Ontkoppelen en verwijderen' if u.plan.verdwijnt else 'Ontkoppelen' }}</button>
+    <a href="{{ terug }}">Annuleren</a>
+  </div>
+</form>
+{% endblock %}

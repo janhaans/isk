@@ -58,7 +58,7 @@ def test_nfr033_lege_database_is_niet_actueel(tmp_path: Path) -> None:
 
 def test_nfr033_database_na_upgrade_is_actueel(engine: Engine) -> None:
     check_up_to_date(engine)
-    assert current_revision(engine) == "0001"
+    assert current_revision(engine) == "0002"
 
 
 def test_utc_tijdstip_wordt_in_utc_bewaard_en_teruggegeven() -> None:

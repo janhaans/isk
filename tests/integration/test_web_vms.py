@@ -1,0 +1,187 @@
+"""Schermen voor VM's en File Shares (S-03, S-12; FR-023, FR-027, FR-042, FR-045, FR-056)."""
+
+import re
+from pathlib import Path
+
+import pytest
+from flask.testing import FlaskClient
+from sqlalchemy import Engine
+from tests.integration.conftest import make_actor
+from tests.integration.vm_helpers import ADA, DEL, Fabriek, maak, share, teller, vm
+from tests.integration.web_helpers import csrf, login, make_app
+from werkzeug.test import TestResponse
+
+from isk.domain.codes import Rol
+
+VMS = "/producten/tstada/vms"
+SHARES = "/producten/tstada/file-shares"
+
+
+@pytest.fixture
+def client(engine: Engine, seeded: Fabriek, tmp_path: Path) -> FlaskClient:
+    for rol in Rol:
+        make_actor(seeded, rol)
+    maak(seeded, make_actor(seeded, Rol.INVOERDER), ADA, DEL)
+    client = make_app(engine, tmp_path).test_client()
+    login(client, "DOMEIN\\beheerder")
+    return client
+
+
+def _post(client: FlaskClient, pad: str, **data: object) -> TestResponse:
+    return client.post(pad, data={"csrf_token": csrf(client), **data})
+
+
+def _tekst(antwoord: TestResponse) -> str:
+    return antwoord.get_data(as_text=True)
+
+
+def test_us0202_voorstel_overnemen_en_opslaan(client: FlaskClient) -> None:
+    leeg = _tekst(client.get(f"{VMS}/nieuw?omgeving_tab=P"))
+    assert "— (koppeling Zabbix on hold)" in leeg
+    assert "DFW" not in leeg
+    keuze = {"platform": "MS", "alias": "APP", "omgeving_tab": "P", "versie_teller": 1}
+    pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="verversen", **keuze))
+    assert "<strong>MS-APPP-A01</strong>" in pagina
+    pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="overnemen", **keuze))
+    assert 'name="server_naam" maxlength="30" value="MS-APPP-A01"' in pagina
+    assert "voldoet aan NC-01" in pagina
+    antwoord = _post(client, f"{VMS}/nieuw", actie="opslaan", server_naam="MS-APPP-A01", **keuze)
+    assert antwoord.headers["Location"] == f"{VMS}?omgeving_tab=P"
+    tabel = _tekst(client.get(f"{VMS}?omgeving_tab=P"))
+    assert "VM MS-APPP-A01 is opgeslagen in omgeving P." in tabel
+    assert "10000083 VGA" in tabel
+    assert "OS_versie ontbreekt." in tabel
+
+
+def test_vr020_geweigerde_naam_toont_melding_en_bewaart_invoer(client: FlaskClient) -> None:
+    pagina = _tekst(
+        _post(client, f"{VMS}/nieuw", server_naam="MS-APPB-A01", vlan="v12", versie_teller=1)
+    )
+    assert "Opslaan is niet gelukt" in pagina
+    assert "vallen buiten de ISK" in pagina
+    assert 'value="v12"' in pagina
+
+
+def test_fr056_formulier_heeft_htmx_en_os_versies_volgen_het_os(client: FlaskClient) -> None:
+    pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="verversen", server_naam="LX-APPP-A01"))
+    versies = re.split(r'<select id="os_versie"', pagina)[1].split("</select>")[0]
+    assert "24.04 LTS" in versies
+    assert "2022" not in versies
+    assert f'hx-post="{VMS}/nieuw"' in pagina
+    script = re.search(r'<script src="([^"]+)"', pagina)
+    assert script
+    assert script.group(1).startswith("/static/vendor/htmx-")
+    assert client.get(script.group(1)).status_code == 200
+
+
+def test_us0204_overschrijven_en_terugzetten_via_schermen(
+    client: FlaskClient, seeded: Fabriek
+) -> None:
+    vm_id = vm(seeded, make_actor(seeded, Rol.INVOERDER), "tstada", "MS-APPP-A01")
+    formulier = _tekst(client.get(f"{VMS}/{vm_id}/wijzigen"))
+    assert "— automatisch: BE —" in formulier
+    _post(
+        client,
+        f"{VMS}/{vm_id}/wijzigen",
+        server_naam="MS-APPP-A01",
+        tier="FE",
+        versie_teller=teller(seeded, "tstada"),
+    )
+    tabel = _tekst(client.get(f"{VMS}?omgeving_tab=P"))
+    assert "Handmatig overschreven; afgeleide waarde: BE" in tabel
+    pad = f"{VMS}/{vm_id}/terugzetten"
+    assert f'{pad}?veld=tier"' in tabel
+    assert "Wordt (automatisch)" in _tekst(client.get(f"{pad}?veld=tier"))
+    _post(client, pad, veld="tier", versie_teller=teller(seeded, "tstada"))
+    tabel = _tekst(client.get(f"{VMS}?omgeving_tab=P"))
+    assert "Tier van MS-APPP-A01 is teruggezet." in tabel
+    assert "Handmatig overschreven" not in tabel
+    assert client.get(f"{pad}?veld=tier").status_code == 400
+
+
+def test_fr042_koppelen_en_ontkoppelen_via_schermen(client: FlaskClient, seeded: Fabriek) -> None:
+    vm_id = vm(seeded, make_actor(seeded, Rol.INVOERDER), "tstada", "MS-DBSP-A01")
+    ander = "/producten/tstdel/vms"
+    zoek = _tekst(client.get(f"{ander}/koppelen?q=dbsp&omgeving_tab=P"))
+    assert "MS-DBSP-A01" in zoek
+    antwoord = _post(
+        client, f"{ander}/koppelen", object_id=vm_id, versie_teller=1, omgeving_tab="P"
+    )
+    assert antwoord.status_code == 302
+    assert "tstada, tstdel" in _tekst(client.get(f"{ander}?omgeving_tab=P"))
+    assert "gedeeld door tstada, tstdel" in _tekst(client.get(f"{ander}/{vm_id}/wijzigen"))
+    verwijderen = _tekst(client.get("/producten/tstada/verwijderen"))
+    assert "nieuwe eigenaar: tstdel" in verwijderen
+    los = f"{VMS}/{vm_id}/ontkoppelen"
+    assert "blijft bestaan voor tstdel" in _tekst(client.get(los))
+    _post(client, los, versie_teller=teller(seeded, "tstada"))
+    los = f"{ander}/{vm_id}/ontkoppelen"
+    onbevestigd = _tekst(_post(client, los, versie_teller=teller(seeded, "tstdel")))
+    assert "bevestig dat de VM wordt verwijderd" in onbevestigd
+    _post(client, los, versie_teller=teller(seeded, "tstdel"), bevestigd="ja")
+    assert "ontkoppeld en verwijderd" in _tekst(client.get(ander))
+
+
+def test_fr046_file_share_via_schermen(client: FlaskClient, seeded: Fabriek) -> None:
+    assert "File Share toevoegen" in _tekst(client.get(f"{SHARES}/nieuw"))
+    fout = _tekst(_post(client, f"{SHARES}/nieuw", file_share="x", versie_teller=1))
+    assert "Kies minstens één omgeving." in fout
+    _post(client, f"{SHARES}/nieuw", file_share="\\\\fs\\a", omgevingen=["O", "T"], versie_teller=1)
+    assert "<td>O, T</td>" in _tekst(client.get(SHARES))
+    share_id = share(seeded, make_actor(seeded, Rol.INVOERDER), "tstdel")
+    assert "gedeeld" in _tekst(client.get(f"{SHARES}/koppelen?q=gedeeld"))
+    _post(
+        client,
+        f"{SHARES}/koppelen",
+        object_id=share_id,
+        versie_teller=teller(seeded, "tstada"),
+    )
+    assert "tstada, tstdel" in _tekst(client.get(SHARES))
+    pad = f"{SHARES}/{share_id}"
+    assert "Een wijziging geldt voor al deze producten" in _tekst(client.get(f"{pad}/wijzigen"))
+    _post(
+        client,
+        f"{pad}/wijzigen",
+        file_share="\\\\fs\\b",
+        omgevingen="A",
+        versie_teller=teller(seeded, "tstada"),
+    )
+    assert "\\\\fs\\b" in _tekst(client.get("/producten/tstdel/file-shares"))
+    assert "blijft bestaan voor tstdel" in _tekst(client.get(f"{pad}/ontkoppelen"))
+    _post(client, f"{pad}/ontkoppelen", versie_teller=teller(seeded, "tstada"))
+    assert "\\\\fs\\b" not in _tekst(client.get(SHARES)).split("<table>")[1]
+
+
+def test_fr133_lezer_ziet_vms_zonder_knoppen(client: FlaskClient, seeded: Fabriek) -> None:
+    vm(seeded, make_actor(seeded, Rol.INVOERDER), "tstada", "MS-APPP-A01")
+    login(client, "DOMEIN\\lezer")
+    pagina = _tekst(client.get(f"{VMS}?omgeving_tab=P"))
+    assert "MS-APPP-A01" in pagina
+    for knop in ("VM toevoegen", "Wijzigen", "Ontkoppelen", "koppelen</a>"):
+        assert knop not in pagina
+    assert "toevoegen" not in _tekst(client.get(SHARES))
+    assert client.get(f"{VMS}/nieuw").status_code == 403
+
+
+def test_nfr021_verouderd_vm_formulier_geeft_409(client: FlaskClient) -> None:
+    antwoord = _post(client, f"{VMS}/nieuw", server_naam="MS-APPP-A01", versie_teller=99)
+    assert antwoord.status_code == 409
+
+
+def test_fr027_tenant_ot_terugzetten_via_scherm(client: FlaskClient) -> None:
+    gegevens = {
+        "productnaam": "Test ADA",
+        "product_code": " TSTADA ",
+        "kavel": "ALGEMEEN",
+        "tenant_ap": "10000083",
+        "tenant_ot": "10000141",
+        "versie_teller": 1,
+    }
+    pad = "/producten/tstada"
+    ververst = _tekst(_post(client, f"{pad}/wijzigen", **gegevens, actie="verversen"))
+    assert 'value="tstada"' in ververst  # S-02: genormaliseerd getoond
+    _post(client, f"{pad}/wijzigen", **gegevens)
+    assert "terugzetten?veld=tenant_ot" in _tekst(client.get(pad))
+    assert "10000067 O/T" in _tekst(client.get(f"{pad}/terugzetten?veld=tenant_ot"))
+    _post(client, f"{pad}/terugzetten", veld="tenant_ot", versie_teller=2)
+    assert "Tenant_OT is teruggezet." in _tekst(client.get(pad))

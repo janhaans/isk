@@ -1,0 +1,311 @@
+"""De VM-velden met veldstatus: afleiden (DR-004 t/m DR-010), overschrijven en controleren.
+
+Een `VmState` bevat codes, geen databasesleutels. Afleidingen steunen altijd op het
+eigenaar-product, ook als een ander product de VM deelt (A-06, Q-07).
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+
+from isk.domain.codes import OMGEVINGEN_OT, Omgeving, VeldStatusCode
+from isk.domain.conventions.regelset import Regelset
+from isk.domain.conventions.server_name import check_server_name
+from isk.domain.derivation.tenant import derive_vm_tenant
+from isk.domain.derivation.vm import (
+    check_domein,
+    derive_ad_domain,
+    derive_alias,
+    derive_domein,
+    derive_omgeving,
+    derive_os,
+    derive_platform,
+    derive_tier,
+    derive_tier_block_storage,
+)
+from isk.domain.overrides import (
+    Veld,
+    accept_proposal,
+    apply_choice,
+    apply_derivation,
+    check_override_drift,
+    override,
+)
+from isk.domain.refdata import ReferenceData
+from isk.domain.validation.findings import Bevinding
+from isk.domain.validation.rules import (
+    check_kavel_letter,
+    check_os_platform,
+    check_required,
+    check_tier,
+)
+
+VM_AFGELEID: Mapping[str, str] = {
+    "omgeving": "Omgeving",
+    "tier": "Tier",
+    "os": "OS",
+    "tier_block_storage": "Tier_block_storage",
+    "tenant": "Tenant",
+    "ad_domain": "AD_domain",
+}
+"""Automatisch afgeleide, overschrijfbare VM-velden met hun v2-naam (FR-024)."""
+
+HERKOMST: Mapping[str, str] = {
+    "omgeving": "DR-007",
+    "tier": "DR-006",
+    "os": "DR-008",
+    "tier_block_storage": "DR-010",
+    "tenant": "DR-004",
+    "ad_domain": "DR-009",
+}
+"""De afleidingsregel per veld, voor de markering "A" (§9.1)."""
+
+type Keuzes = Mapping[str, str | None]
+"""Per veld uit `VM_AFGELEID` de handmatige waarde, of None voor "automatisch"."""
+
+
+@dataclass(frozen=True)
+class Eigenaar:
+    """Wat de VM-afleidingen van het eigenaar-product nodig hebben (A-06)."""
+
+    kavel: str | None
+    tenant_ap: str | None
+    tenant_ot: str | None
+    regelset: Regelset
+
+
+@dataclass(frozen=True)
+class VmState:
+    """De velden van een VM (§6.3.4) als codes, met veldstatus voor de afleidbare velden."""
+
+    server_naam: Veld[str] = Veld()
+    omgeving: Veld[str] = Veld()
+    tier: Veld[str] = Veld()
+    tenant: Veld[str] = Veld()
+    os: Veld[str] = Veld()
+    ad_domain: Veld[str] = Veld()
+    tier_block_storage: Veld[str] = Veld()
+    beheer: str | None = None
+    os_versie: str | None = None
+    vlan: str | None = None
+    platform: str | None = None
+    alias: str | None = None
+
+    @property
+    def naam(self) -> str:
+        """De Server_naam als tekst."""
+        return self.server_naam.waarde or ""
+
+    @property
+    def omgeving_code(self) -> Omgeving | None:
+        """De effectieve omgeving als code."""
+        return Omgeving(self.omgeving.waarde) if self.omgeving.waarde else None
+
+
+def resolve_server_naam(huidig: Veld[str], naam: str, voorstel: str | None) -> Veld[str]:
+    """DR-005, FR-025: bepaal de veldstatus van een ingevoerde Server_naam.
+
+    Args:
+        huidig: Het huidige veld (leeg bij een nieuwe VM).
+        naam: De ingevoerde, genormaliseerde naam.
+        voorstel: Het actuele voorstel, of None.
+
+    Returns:
+        Ongewijzigd bij dezelfde naam; anders `voorstel_overgenomen` of `overschreven`.
+    """
+    if huidig.waarde == naam:
+        return huidig
+    if naam == voorstel:
+        return accept_proposal(huidig, naam)
+    return override(replace(huidig, afgeleide_waarde=voorstel), naam)
+
+
+def _resolve_omgeving(
+    veld: Veld[str], afgeleid: Omgeving | None, keuze: str | None, tabblad: str | None
+) -> Veld[str]:
+    nieuw = apply_choice(apply_derivation(veld, afgeleid.value if afgeleid else None), keuze)
+    if nieuw.waarde is None:
+        # DR-007: de naam geeft geen omgeving; die van het tabblad (of de vorige) blijft gelden.
+        return override(nieuw, tabblad or veld.waarde)
+    return nieuw
+
+
+def derive_from_name(
+    state: VmState,
+    keuzes: Keuzes,
+    regelset: Regelset,
+    refdata: ReferenceData,
+    *,
+    tabblad: str | None = None,
+) -> VmState:
+    """Leid Omgeving, Tier, OS, Tier_block_storage, platform en alias af (DR-006/007/008/010).
+
+    Args:
+        state: De VM met de nieuwe Server_naam.
+        keuzes: De handmatige keuzes per veld.
+        regelset: Regelset van het eigenaar-product.
+        refdata: Actuele referentiedata.
+        tabblad: Omgeving die geldt als de naam er geen oplevert (DR-007).
+
+    Returns:
+        De bijgewerkte VM.
+    """
+    platform = derive_platform(state.naam, regelset, refdata)
+
+    def veld(naam: str, afgeleid: str | None) -> Veld[str]:
+        huidig: Veld[str] = getattr(state, naam)
+        return apply_choice(apply_derivation(huidig, afgeleid), keuzes.get(naam))
+
+    return replace(
+        state,
+        platform=platform,
+        alias=derive_alias(state.naam, regelset),
+        omgeving=_resolve_omgeving(
+            state.omgeving, derive_omgeving(state.naam, regelset), keuzes.get("omgeving"), tabblad
+        ),
+        tier=veld("tier", derive_tier(state.naam, regelset, refdata)),
+        os=veld("os", derive_os(platform, refdata)),
+        tier_block_storage=veld("tier_block_storage", derive_tier_block_storage(refdata)),
+    )
+
+
+def derive_from_owner(state: VmState, eigenaar: Eigenaar) -> VmState:
+    """AR-2: leid Tenant (DR-004) en AD_domain (DR-009) af uit het eigenaar-product.
+
+    Args:
+        state: De VM met haar effectieve omgeving (AR-10).
+        eigenaar: Het eigenaar-product.
+
+    Returns:
+        De bijgewerkte VM; overschreven velden blijven staan (FR-026).
+    """
+    omgeving = state.omgeving_code
+    domein = derive_domein(eigenaar.kavel, omgeving, eigenaar.regelset)
+    tenant = derive_vm_tenant(omgeving, eigenaar.tenant_ap, eigenaar.tenant_ot)
+    return replace(
+        state,
+        tenant=apply_derivation(state.tenant, tenant),
+        ad_domain=apply_derivation(state.ad_domain, derive_ad_domain(domein)),
+    )
+
+
+def derive_vm(
+    state: VmState,
+    keuzes: Keuzes,
+    eigenaar: Eigenaar,
+    refdata: ReferenceData,
+    *,
+    tabblad: str | None = None,
+) -> VmState:
+    """AR-1: bereken alle afgeleide velden van één VM en verwerk de handmatige keuzes (AR-3/4).
+
+    Args:
+        state: De VM met de nieuwe Server_naam.
+        keuzes: De handmatige keuzes per veld; None betekent automatisch.
+        eigenaar: Het eigenaar-product.
+        refdata: Actuele referentiedata.
+        tabblad: Omgeving die geldt als de naam er geen oplevert (DR-007).
+
+    Returns:
+        De bijgewerkte VM.
+    """
+    uit_naam = derive_from_name(state, keuzes, eigenaar.regelset, refdata, tabblad=tabblad)
+    # Tenant en AD_domain volgen de effectieve omgeving, ook als die is overschreven (AR-10).
+    nieuw = derive_from_owner(uit_naam, eigenaar)
+    return replace(
+        nieuw,
+        tenant=apply_choice(nieuw.tenant, keuzes.get("tenant")),
+        ad_domain=apply_choice(nieuw.ad_domain, keuzes.get("ad_domain")),
+    )
+
+
+def current_choices(state: VmState) -> dict[str, str | None]:
+    """Geef de handmatige keuzes die bij een VM horen (de overschreven waarden).
+
+    Args:
+        state: De VM.
+
+    Returns:
+        Per veld de overschreven waarde, of None als het veld automatisch is.
+    """
+    velden: dict[str, Veld[str]] = {naam: getattr(state, naam) for naam in VM_AFGELEID}
+    return {
+        naam: None if veld.status is VeldStatusCode.AUTOMATISCH else veld.waarde
+        for naam, veld in velden.items()
+    }
+
+
+def vm_waits_for(state: VmState, eigenaar: Eigenaar) -> dict[str, str]:
+    """FR-022, AR-6: welke invoer ontbreekt er voor de lege automatische velden?
+
+    Args:
+        state: De VM.
+        eigenaar: Het eigenaar-product.
+
+    Returns:
+        Per leeg veld een tekst, bijv. `Wacht op: Tenant_AP`.
+    """
+    teksten: dict[str, str] = {}
+    if state.tenant.waarde is None:
+        in_ot = state.omgeving_code in OMGEVINGEN_OT and eigenaar.tenant_ap is not None
+        teksten["tenant"] = f"Wacht op: {'Tenant_OT' if in_ot else 'Tenant_AP'}"
+    if state.tier.waarde is None:
+        teksten["tier"] = "Niet uit Server_naam af te leiden; kies handmatig"
+    if state.os.waarde is None:
+        teksten["os"] = "Niet uit Server_naam af te leiden; kies handmatig"
+    if state.ad_domain.waarde is None:
+        teksten["ad_domain"] = "Geen domein voor deze kavel en omgeving"
+    return teksten
+
+
+def check_vm(
+    state: VmState,
+    eigenaar: Eigenaar,
+    refdata: ReferenceData,
+    labels: Mapping[str, Mapping[str, str]],
+) -> tuple[Bevinding, ...]:
+    """Alle bevindingen van een VM: VR-004 t/m VR-007, VR-015, VR-016, VR-020 en DR-009.
+
+    Args:
+        state: De VM.
+        eigenaar: Het eigenaar-product (kavel en regelset, VR-007).
+        refdata: Actuele referentiedata.
+        labels: Per veld het label per code, voor de meldingen van VR-015.
+
+    Returns:
+        De bevindingen, met de Server_naam als onderdeel.
+    """
+    regelset = eigenaar.regelset
+    losse = [
+        check_os_platform(state.platform, state.os.waarde, refdata),
+        check_kavel_letter(state.naam, eigenaar.kavel, regelset, refdata),
+    ]
+    if state.ad_domain.waarde is None:
+        losse.append(check_domein(eigenaar.kavel, state.omgeving_code, regelset, refdata))
+    velden = {
+        veld: waarde.waarde if isinstance(waarde, Veld) else waarde
+        for veld, waarde in vars(state).items()
+    }
+    bevindingen = (
+        *check_server_name(state.naam, state.omgeving_code, regelset.server_naam),
+        *check_tier(state.alias, state.tier.waarde, refdata),
+        *(b for b in losse if b is not None),
+        *check_required("vm", velden),
+    )
+    return (
+        *(replace(b, onderdeel=state.naam) for b in bevindingen),
+        *_drift(state, labels),
+    )
+
+
+def _drift(state: VmState, labels: Mapping[str, Mapping[str, str]]) -> list[Bevinding]:
+    gevonden = []
+    for veld, naam in VM_AFGELEID.items():
+        veld_labels = labels.get(veld, {})
+
+        def label(code: object, tabel: Mapping[str, str] = veld_labels) -> str:
+            return tabel.get(str(code), str(code))
+
+        bevinding = check_override_drift(getattr(state, veld), label)
+        if bevinding is not None:
+            gevonden.append(replace(bevinding, veld=veld, onderdeel=f"{state.naam}, {naam}"))
+    return gevonden

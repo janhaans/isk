@@ -68,6 +68,8 @@ def test_fr101_overzicht_toont_aantallen_en_versies(
     _publiceer_versie(seeded, invoerder)
     overzicht = deletion_overview(seeded, beheerder, "tstada")
     assert overzicht.aantallen == {
+        "VM's": 0,
+        "File Shares": 0,
         "ISK": 1,
         "ISK-versies (met PDF)": 1,
         "Regels in de regelset": 13,

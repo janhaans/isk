@@ -5,11 +5,13 @@ volgen, delen die id en staan op naam van dezelfde gebruiker (FR-136).
 """
 
 import uuid
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
 
-from isk.domain.codes import AuditActie
+from isk.domain.codes import AuditActie, VeldStatusCode
+from isk.domain.overrides import Veld
 from isk.persistence.models import AuditLog
 from isk.services.context import Actor
 
@@ -77,3 +79,61 @@ class AuditWriter:
                 correlatie_id=self.correlatie_id,
             )
         )
+
+    def record_changes(
+        self,
+        doel: AuditDoel,
+        velden: Iterable[str],
+        oud: object,
+        nieuw: object,
+        *,
+        gekozen: Collection[str] = (),
+    ) -> None:
+        """Leg per gewijzigd veld de oude en nieuwe waarde vast, en een gewijzigde veldstatus.
+
+        Overschrijven en terugzetten zijn wijzigingen van een veld inclusief zijn veldstatus
+        (FR-134); de status staat in een eigen regel met veld `<veld>.veldstatus`.
+
+        Args:
+            doel: Het object.
+            velden: De velden die worden vergeleken.
+            oud: De stand vóór de wijziging (dataclass met waarden of `Veld`-en).
+            nieuw: De nieuwe stand.
+            gekozen: Velden die de gebruiker zelf zette of terugzette; niet automatisch.
+        """
+        for veld in velden:
+            voor, na = getattr(oud, veld), getattr(nieuw, veld)
+            automatisch = (
+                isinstance(na, Veld)
+                and na.status is VeldStatusCode.AUTOMATISCH
+                and veld not in gekozen
+            )
+            if field_value(voor) != field_value(na):
+                self.record(
+                    AuditActie.WIJZIGEN,
+                    doel,
+                    veld=veld,
+                    oude_waarde=field_value(voor),
+                    nieuwe_waarde=field_value(na),
+                    automatisch=automatisch,
+                )
+            if isinstance(voor, Veld) and isinstance(na, Veld) and voor.status != na.status:
+                self.record(
+                    AuditActie.WIJZIGEN,
+                    doel,
+                    veld=f"{veld}.veldstatus",
+                    oude_waarde=voor.status.value,
+                    nieuwe_waarde=na.status.value,
+                )
+
+
+def field_value(waarde: Veld[str] | str | None) -> str | None:
+    """Geef de effectieve waarde van een veld met of zonder veldstatus.
+
+    Args:
+        waarde: Een `Veld` of een gewone waarde.
+
+    Returns:
+        De waarde.
+    """
+    return waarde.waarde if isinstance(waarde, Veld) else waarde

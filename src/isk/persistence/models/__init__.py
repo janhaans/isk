@@ -14,13 +14,13 @@ from isk.persistence.models.infrastructure import (
     Loadbalancer,
     PortaalApi,
     PortaalApiOmgeving,
+    ProductFileShare,
     ProductVm,
     Vm,
     ag_cluster_member,
     innodb_cluster_member,
     loadbalancer_server,
     portaal_api_authenticatiemiddel,
-    product_file_share,
 )
 from isk.persistence.models.product import Isk, IskVersie, IskVersiePdf, Product
 from isk.persistence.models.refdata import (
@@ -79,6 +79,7 @@ __all__ = [
     "PortaalApiOmgeving",
     "Product",
     "ProductRegelversie",
+    "ProductFileShare",
     "ProductVm",
     "Rdbms",
     "RdbmsLicentie",
@@ -93,5 +94,4 @@ __all__ = [
     "kavel_tenant",
     "loadbalancer_server",
     "portaal_api_authenticatiemiddel",
-    "product_file_share",
 ]

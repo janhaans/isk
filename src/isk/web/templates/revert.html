@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Terugzetten{% endblock %}
+{% block content %}
+<h1>{{ r.veldnaam }} van {{ r.naam }} terugzetten naar afgeleide waarde</h1>
+<table class="velden"><tbody>
+  <tr><th scope="row">Nu (handmatig)</th><td>{{ r.huidig or '(leeg)' }}</td></tr>
+  <tr><th scope="row">Wordt (automatisch)</th><td>{{ r.afgeleid or '(leeg)' }}</td></tr>
+</tbody></table>
+<p>Het veld wordt daarna weer automatisch bijgewerkt.</p>
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="versie_teller" value="{{ r.versie_teller }}">
+  <input type="hidden" name="veld" value="{{ r.veld }}">
+  <div class="knoppen"><button type="submit">Terugzetten</button> <a href="{{ terug }}">Annuleren</a></div>
+</form>
+{% endblock %}

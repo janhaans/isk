@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_product.html" import tabs %}
+{% block title %}Bestaande {{ soort.label }} koppelen{% endblock %}
+{% block content %}
+<h1>{{ pagina.product_code }} — bestaande {{ soort.label }} koppelen</h1>
+{{ tabs(pagina.product_code, actief) }}
+<form method="get" class="formulier" role="search">
+  {% if omgeving_tab %}<input type="hidden" name="omgeving_tab" value="{{ omgeving_tab }}">{% endif %}
+  <div class="veld">
+    <label for="q">Zoek op (een deel van) de naam</label>
+    <input id="q" name="q" value="{{ zoekterm }}" required>
+  </div>
+  <div class="knoppen"><button type="submit">Zoeken</button> <a href="{{ terug }}">Terug</a></div>
+</form>
+{% if gevonden %}
+<table>
+  <caption class="visueel-verborgen">Zoekresultaten</caption>
+  <thead><tr><th scope="col">Naam</th><th scope="col">In gebruik bij</th><th scope="col">Actie</th></tr></thead>
+  <tbody>
+    {% for o in gevonden %}
+    <tr><th scope="row">{{ o.naam }}</th><td>{{ o.producten | join(', ') }}</td>
+      <td><form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="versie_teller" value="{{ pagina.versie_teller }}">
+        <input type="hidden" name="object_id" value="{{ o.id }}">
+        {% if omgeving_tab %}<input type="hidden" name="omgeving_tab" value="{{ omgeving_tab }}">{% endif %}
+        <button type="submit">Koppelen<span class="visueel-verborgen"> {{ o.naam }}</span></button>
+      </form></td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% elif zoekterm %}<p>Niets gevonden dat nog niet aan {{ pagina.product_code }} is gekoppeld.</p>{% endif %}
+{% endblock %}

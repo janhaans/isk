@@ -1,22 +1,21 @@
 """Producten aanmaken, wijzigen en raadplegen (FR-001 t/m FR-009, FR-011, S-01 t/m S-03).
 
-In stap 1.3 bestaan alleen de productvelden; de herberekening van VM's, endpoints en andere
-objecten (AR-2) en het impactoverzicht daarvan volgen in de stappen 1.4 t/m 1.6.
+Een wijziging van Kavel of een tenant werkt door in de VM's van het product (AR-2); endpoints
+en andere objecten volgen in de stappen 1.5 en 1.6.
 """
 
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, replace
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from isk.domain.codes import Niveau, Omgeving, Rol, VeldStatusCode
-from isk.domain.derivation.tenant import (
-    normalize_product_code,
-)
+from isk.domain.derivation.tenant import normalize_product_code
 from isk.domain.overrides import Veld
 from isk.domain.refdata import ReferenceData
 from isk.domain.validation.findings import Bevinding, can_save, count_by_level
-from isk.persistence.db import transaction
+from isk.domain.vm_state import VM_AFGELEID, derive_from_owner
 from isk.persistence.models import Gebruiker, IskVersie, Product
 from isk.persistence.repositories import product as product_repo
 from isk.persistence.repositories.refdata import (
@@ -24,9 +23,13 @@ from isk.persistence.repositories.refdata import (
     load_product_ref_ids,
     load_reference_data,
 )
+from isk.persistence.repositories.sharing import linked_vms
+from isk.persistence.repositories.vm import load_vm_states
+from isk.services.aggregate import change_transaction, find_product, open_for_change
 from isk.services.audit import AuditWriter
+from isk.services.choices import Keuze
 from isk.services.context import Actor, require_role
-from isk.services.errors import ConflictError, NotFoundError, ValidationFailedError
+from isk.services.errors import NotFoundError, ServiceError, ValidationFailedError
 from isk.services.product_state import (
     ProductState,
     ProductWriter,
@@ -35,12 +38,15 @@ from isk.services.product_state import (
     load_state,
     state_findings,
 )
+from isk.services.vm_aggregate import VmContext, owned_vms, recompute_vms, vm_findings
 
 PAGINA_GROOTTE = 50
 """S-01: paginering per 50."""
 GEEN_VERSIE = "—"
 OTA = frozenset({Omgeving.O, Omgeving.T, Omgeving.A})
 P = frozenset({Omgeving.P})
+TENANTVELDEN = {"tenant_ap": "Tenant_AP", "tenant_ot": "Tenant_OT"}
+"""Afgeleide productvelden die zijn terug te zetten (FR-027), met hun v2-naam."""
 
 
 @dataclass(frozen=True)
@@ -53,14 +59,8 @@ class ProductInvoer:
     tenant_ap: str | None = None
     kubernetes_cluster_ota: str | None = None
     kubernetes_cluster_p: str | None = None
-
-
-@dataclass(frozen=True)
-class Keuze:
-    """Een waarde in een keuzelijst."""
-
-    code: str
-    label: str
+    tenant_ot: str | None = None
+    """Alleen gevuld bij een handmatige keuze; None is automatisch (DR-003)."""
 
 
 @dataclass(frozen=True)
@@ -69,6 +69,7 @@ class FormOptions:
 
     kavels: tuple[Keuze, ...]
     tenants: tuple[Keuze, ...]
+    tenants_ot: tuple[Keuze, ...]
     kubernetes_clusters_ota: tuple[Keuze, ...]
     kubernetes_clusters_p: tuple[Keuze, ...]
 
@@ -178,6 +179,7 @@ def form_options(
     return FormOptions(
         kavels=kavels,
         tenants=tuple(tenants),
+        tenants_ot=tuple(Keuze(t.tenant_id, t.label) for t in refdata.tenants.values() if t.actief),
         kubernetes_clusters_ota=tuple(
             Keuze(c.code, c.naam) for c in clusters if c.omgevingen >= OTA
         ),
@@ -218,16 +220,34 @@ def list_products(factory: sessionmaker[Session], pagina: int = 1) -> ProductPag
             .order_by(Product.product_code)
             .offset((pagina - 1) * PAGINA_GROOTTE)
             .limit(PAGINA_GROOTTE)
-        )
-        rijen = tuple(_row(session, refdata, ids, p) for p in producten)
+        ).all()
+        per_product = _object_findings(VmContext.load(session), [p.id for p in producten])
+        rijen = tuple(_row(session, refdata, ids, p, per_product.get(p.id, ())) for p in producten)
     return ProductPage(rijen, pagina, paginas)
 
 
+def _object_findings(
+    context: VmContext, product_ids: list[int]
+) -> dict[int, tuple[Bevinding, ...]]:
+    """De bevindingen van de VM's per product; een gedeelde VM telt bij elk product mee."""
+    vms = linked_vms(context.session, product_ids)
+    uniek = {vm.id: vm for lijst in vms.values() for vm in lijst}
+    per_vm = vm_findings(context, uniek.values())
+    return {
+        product_id: tuple(b for vm in lijst for b in per_vm[vm.id])
+        for product_id, lijst in vms.items()
+    }
+
+
 def _row(
-    session: Session, refdata: ReferenceData, ids: ProductRefIds, product: Product
+    session: Session,
+    refdata: ReferenceData,
+    ids: ProductRefIds,
+    product: Product,
+    van_objecten: tuple[Bevinding, ...],
 ) -> ProductRow:
     state = load_state(session, product, ids)
-    bevindingen = state_findings(refdata, state)
+    bevindingen = [*state_findings(refdata, state), *van_objecten]
     return ProductRow(
         product_code=state.product_code,
         productnaam=state.productnaam,
@@ -238,13 +258,6 @@ def _row(
         blokkerend=count_by_level(bevindingen, Niveau.FOUT)
         + count_by_level(bevindingen, Niveau.ONVOLLEDIG),
     )
-
-
-def _get(session: Session, product_code: str) -> Product:
-    product = product_repo.get_by_code(session, normalize_product_code(product_code))
-    if product is None:
-        raise NotFoundError(f"Product {product_code} bestaat niet.")
-    return product
 
 
 def _user_name(session: Session, gebruiker_id: int | None) -> str:
@@ -267,8 +280,9 @@ def get_product(factory: sessionmaker[Session], product_code: str) -> ProductVie
     """
     with factory() as session:
         refdata, ids = load_reference_data(session), load_product_ref_ids(session)
-        product = _get(session, product_code)
+        product = find_product(session, product_code)
         state = load_state(session, product, ids)
+        van_objecten = _object_findings(VmContext.load(session), [product.id])
         return ProductView(
             state=state,
             kavel=_label(refdata, "kavel", state.kavel),
@@ -280,7 +294,7 @@ def get_product(factory: sessionmaker[Session], product_code: str) -> ProductVie
             aangemaakt_door=_user_name(session, product.aangemaakt_door),
             gewijzigd_door=_user_name(session, product.gewijzigd_door),
             product=product,
-            bevindingen=tuple(state_findings(refdata, state)),
+            bevindingen=(*state_findings(refdata, state), *van_objecten.get(product.id, ())),
         )
 
 
@@ -300,15 +314,15 @@ def create_product(factory: sessionmaker[Session], actor: Actor, invoer: Product
         ValidationFailedError: bij bevindingen van niveau Fout (FR-060).
     """
     require_role(actor, Rol.INVOERDER)
-    with transaction(factory) as session:
+    with change_transaction(factory) as session:
         refdata, ids = load_reference_data(session), load_product_ref_ids(session)
         nieuw = apply_input(None, invoer_to_state(invoer), refdata)
         _refuse_errors(input_findings(session, refdata, nieuw, None, None))
         product = product_repo.create_product(
             session, ProductWriter.new_product(nieuw, ids), actor.gebruiker_id
         )
-        gekozen = invoer.tenant_ap is not None
-        writer = ProductWriter(session, AuditWriter(session, actor), ids, tenant_gekozen=gekozen)
+        gekozen = {"tenant_ap"} if invoer.tenant_ap is not None else set()
+        writer = ProductWriter(session, AuditWriter(session, actor), ids, gekozen=gekozen)
         writer.create(product, nieuw)
         return nieuw.product_code
 
@@ -320,13 +334,14 @@ def invoer_to_state(invoer: ProductInvoer) -> ProductState:
         invoer: De invoer.
 
     Returns:
-        De stand met de gekozen waarden; Tenant_OT wordt later afgeleid.
+        De stand met de gekozen waarden; `apply_input` leidt daarna af.
     """
     return ProductState.from_input(
         productnaam=invoer.productnaam.strip(),
         product_code=normalize_product_code(invoer.product_code),
         kavel=invoer.kavel or None,
         tenant_ap=invoer.tenant_ap or None,
+        tenant_ot=invoer.tenant_ot or None,
         kubernetes_cluster_ota=invoer.kubernetes_cluster_ota or None,
         kubernetes_cluster_p=invoer.kubernetes_cluster_p or None,
     )
@@ -337,22 +352,80 @@ def _refuse_errors(bevindingen: list[Bevinding]) -> None:
         raise ValidationFailedError([b for b in bevindingen if b.niveau is Niveau.FOUT])
 
 
+def normalize_input(invoer: ProductInvoer) -> ProductInvoer:
+    """S-02: toon de Product_code zoals hij wordt opgeslagen (DR-001).
+
+    Args:
+        invoer: De invoer tot nu toe.
+
+    Returns:
+        De invoer met genormaliseerde Product_code.
+    """
+    return replace(invoer, product_code=normalize_product_code(invoer.product_code))
+
+
+type Label = Callable[[str | None], str]
+
+
 def _field_impact(
-    refdata: ReferenceData, naam: str, voor: Veld[str], na: Veld[str]
+    label: Label, naam: str, voor: Veld[str], na: Veld[str]
 ) -> tuple[ImpactRegel | None, ImpactRegel | None]:
-    huidig = _label(refdata, "tenant", voor.waarde)
+    huidig = label(voor.waarde)
     if na.status is VeldStatusCode.AUTOMATISCH:
         if na.waarde == voor.waarde:
             return None, None
-        return ImpactRegel(naam, huidig, _label(refdata, "tenant", na.waarde)), None
+        return ImpactRegel(naam, huidig, label(na.waarde)), None
     if na.afgeleide_waarde in {voor.afgeleide_waarde, na.waarde}:
         return None, None
-    nieuw_afgeleid = _label(refdata, "tenant", na.afgeleide_waarde) or "(leeg)"
+    nieuw_afgeleid = label(na.afgeleide_waarde) or "(leeg)"
     return None, ImpactRegel(naam, huidig, f"afgeleid wordt {nieuw_afgeleid}")
 
 
+@dataclass(frozen=True)
+class VmImpact:
+    """Gevolgen van een productwijziging voor de eigen VM's (AR-2)."""
+
+    regels: tuple[tuple[ImpactRegel | None, ImpactRegel | None], ...]
+    oude_bevindingen: tuple[Bevinding, ...]
+    nieuwe_bevindingen: tuple[Bevinding, ...]
+
+
+def _vm_impact(context: VmContext, product: Product, nieuw: ProductState) -> VmImpact:
+    """Bereken in het geheugen wat Tenant en AD_domain van de eigen VM's worden (FR-008)."""
+    eigenaar_oud = context.eigenaar(product.id)
+    eigenaar_nieuw = replace(
+        eigenaar_oud,
+        kavel=nieuw.kavel,
+        tenant_ap=nieuw.tenant_ap.waarde,
+        tenant_ot=nieuw.tenant_ot.waarde,
+    )
+    standen = load_vm_states(context.session, owned_vms(context.session, product.id), context.refs)
+    labels = context.refs.labels()
+    regels: list[tuple[ImpactRegel | None, ImpactRegel | None]] = []
+    oude: list[Bevinding] = []
+    nieuwe: list[Bevinding] = []
+    for voor in standen.values():
+        na = derive_from_owner(voor, eigenaar_nieuw)
+        for veld in ("tenant", "ad_domain"):
+            naam = f"{VM_AFGELEID[veld]} van {voor.naam}"
+            label = _vm_label(labels.get(veld, {}))
+            regels.append(_field_impact(label, naam, getattr(voor, veld), getattr(na, veld)))
+        oude.extend(context.check(voor, eigenaar_oud))
+        nieuwe.extend(context.check(na, eigenaar_nieuw))
+    return VmImpact(tuple(regels), tuple(oude), tuple(nieuwe))
+
+
+def _vm_label(labels: Mapping[str, str]) -> Label:
+    return lambda code: labels.get(code, code) if code else ""
+
+
 def _impact(
-    refdata: ReferenceData, oud: ProductState, nieuw: ProductState, *, tenant_gekozen: bool
+    refdata: ReferenceData,
+    oud: ProductState,
+    nieuw: ProductState,
+    vms: VmImpact,
+    *,
+    tenant_gekozen: bool,
 ) -> Impact | None:
     gewijzigd = (oud.product_code, oud.kavel, oud.tenant_ap.waarde) != (
         nieuw.product_code,
@@ -361,18 +434,33 @@ def _impact(
     )
     if not gewijzigd:
         return None
+
     # Een Tenant_AP die de gebruiker zelf koos, is de wijziging zelf en geen gevolg ervan.
-    regels = [_field_impact(refdata, "Tenant_OT", oud.tenant_ot, nieuw.tenant_ot)]
+    def tenant(code: str | None) -> str:
+        return _label(refdata, "tenant", code)
+
+    regels = [_field_impact(tenant, "Tenant_OT", oud.tenant_ot, nieuw.tenant_ot), *vms.regels]
     if not tenant_gekozen:
-        regels.insert(0, _field_impact(refdata, "Tenant_AP", oud.tenant_ap, nieuw.tenant_ap))
-    oude = {b.melding for b in state_findings(refdata, oud)}
+        regels.insert(0, _field_impact(tenant, "Tenant_AP", oud.tenant_ap, nieuw.tenant_ap))
+    oude = {
+        (b.onderdeel, b.melding) for b in (*state_findings(refdata, oud), *vms.oude_bevindingen)
+    }
+    alle_nieuwe = (*state_findings(refdata, nieuw), *vms.nieuwe_bevindingen)
     return Impact(
         afgeleid_wijzigt=tuple(a for a, _ in regels if a is not None),
         overschreven_blijft=tuple(b for _, b in regels if b is not None),
-        nieuwe_bevindingen=tuple(
-            b for b in state_findings(refdata, nieuw) if b.melding not in oude
-        ),
+        nieuwe_bevindingen=tuple(b for b in alle_nieuwe if (b.onderdeel, b.melding) not in oude),
     )
+
+
+def _chosen_tenants(invoer: ProductInvoer, oud: ProductState, nieuw: ProductState) -> set[str]:
+    """Welke tenantvelden heeft de gebruiker zelf gezet of teruggezet?"""
+    gekozen = set()
+    if (invoer.tenant_ap or None) != oud.tenant_ap.waarde:
+        gekozen.add("tenant_ap")
+    if oud.tenant_ot.status != nieuw.tenant_ot.status:
+        gekozen.add("tenant_ot")
+    return gekozen
 
 
 def update_product(  # noqa: PLR0913 - versie_teller en bevestiging horen bij de handeling.
@@ -407,18 +495,128 @@ def update_product(  # noqa: PLR0913 - versie_teller en bevestiging horen bij de
         ValidationFailedError: bij bevindingen van niveau Fout.
     """
     require_role(actor, Rol.INVOERDER)
-    with transaction(factory) as session:
+    with change_transaction(factory) as session:
         refdata, ids = load_reference_data(session), load_product_ref_ids(session)
-        product = _get(session, product_code)
-        if product.versie_teller != versie_teller:
-            raise ConflictError
+        product = open_for_change(session, product_code, versie_teller)
         oud = load_state(session, product, ids)
         nieuw = apply_input(oud, invoer_to_state(invoer), refdata)
         _refuse_errors(input_findings(session, refdata, nieuw, oud, product.id))
-        gekozen = (invoer.tenant_ap or None) != oud.tenant_ap.waarde
-        impact = _impact(refdata, oud, nieuw, tenant_gekozen=gekozen)
+        gekozen = _chosen_tenants(invoer, oud, nieuw)
+        vms = _vm_impact(VmContext.load(session), product, nieuw)
+        impact = _impact(refdata, oud, nieuw, vms, tenant_gekozen="tenant_ap" in gekozen)
         if impact is not None and not bevestigd:
             return UpdateResult(oud.product_code, opgeslagen=False, impact=impact)
-        writer = ProductWriter(session, AuditWriter(session, actor), ids, tenant_gekozen=gekozen)
-        writer.update(product, oud, nieuw)
+        audit = AuditWriter(session, actor)
+        ProductWriter(session, audit, ids, gekozen=gekozen).update(product, oud, nieuw)
+        # AR-1: herbereken in dezelfde transactie; alleen eigen VM's (A-06).
+        recompute_vms(VmContext.load(session), audit, product, owned_vms(session, product.id))
         return UpdateResult(nieuw.product_code, opgeslagen=True, impact=impact)
+
+
+def current_input(state: ProductState) -> ProductInvoer:
+    """Geef de opgeslagen productgegevens als formulierinvoer.
+
+    Args:
+        state: De productstand.
+
+    Returns:
+        De invoer; Tenant_OT alleen als die handmatig is overschreven.
+    """
+    automatisch = state.tenant_ot.status is VeldStatusCode.AUTOMATISCH
+    return ProductInvoer(
+        productnaam=state.productnaam,
+        product_code=state.product_code,
+        kavel=state.kavel,
+        tenant_ap=state.tenant_ap.waarde,
+        kubernetes_cluster_ota=state.kubernetes_cluster_ota,
+        kubernetes_cluster_p=state.kubernetes_cluster_p,
+        tenant_ot=None if automatisch else state.tenant_ot.waarde,
+    )
+
+
+@dataclass(frozen=True)
+class TenantRevert:
+    """Gegevens voor de bevestiging van het terugzetten van een tenantveld (US-02.04)."""
+
+    naam: str
+    veld: str
+    veldnaam: str
+    huidig: str
+    afgeleid: str
+    versie_teller: int
+
+
+def _reverted_input(state: ProductState, veld: str) -> ProductInvoer:
+    invoer = current_input(state)
+    if veld == "tenant_ap":
+        return replace(invoer, tenant_ap=None)
+    return replace(invoer, tenant_ot=None)
+
+
+def tenant_revert_preview(
+    factory: sessionmaker[Session], actor: Actor, product_code: str, veld: str
+) -> TenantRevert:
+    """FR-027: toon de huidige en de afgeleide waarde van een overschreven tenantveld.
+
+    Args:
+        factory: Sessiefabriek.
+        actor: De gebruiker (minstens Invoerder).
+        product_code: Het product.
+        veld: `tenant_ap` of `tenant_ot`.
+
+    Returns:
+        De gegevens voor de bevestiging.
+
+    Raises:
+        NotFoundError: als het product niet bestaat of het veld niet is af te leiden.
+        ServiceError: als het veld al automatisch is.
+    """
+    require_role(actor, Rol.INVOERDER)
+    if veld not in TENANTVELDEN:
+        raise NotFoundError("Dit veld heeft geen afgeleide waarde.")
+    with factory() as session:
+        refdata, ids = load_reference_data(session), load_product_ref_ids(session)
+        product = find_product(session, product_code)
+        state = load_state(session, product, ids)
+        huidig: Veld[str] = getattr(state, veld)
+        if huidig.status is VeldStatusCode.AUTOMATISCH:
+            raise ServiceError(f"{TENANTVELDEN[veld]} is al automatisch.")
+        nieuw = apply_input(state, invoer_to_state(_reverted_input(state, veld)), refdata)
+        return TenantRevert(
+            product.product_code,
+            veld,
+            TENANTVELDEN[veld],
+            _label(refdata, "tenant", huidig.waarde),
+            _label(refdata, "tenant", getattr(nieuw, veld).waarde),
+            product.versie_teller,
+        )
+
+
+def revert_tenant(
+    factory: sessionmaker[Session],
+    actor: Actor,
+    product_code: str,
+    veld: str,
+    *,
+    versie_teller: int,
+) -> None:
+    """FR-027, AR-4: zet Tenant_AP of Tenant_OT terug en herbereken wat ervan afhangt.
+
+    Args:
+        factory: Sessiefabriek.
+        actor: De gebruiker (minstens Invoerder).
+        product_code: Het product.
+        veld: `tenant_ap` of `tenant_ot`.
+        versie_teller: De stand van het product op het scherm (NFR-021).
+
+    Raises:
+        NotFoundError: als het product niet bestaat of het veld niet is af te leiden.
+        ServiceError: als het veld al automatisch is.
+        ConflictError: als het product intussen is gewijzigd.
+    """
+    tenant_revert_preview(factory, actor, product_code, veld)
+    # `update_product` controleert de versie_teller, dus een tussentijdse wijziging valt op.
+    invoer = _reverted_input(get_product(factory, product_code).state, veld)
+    update_product(
+        factory, actor, product_code, invoer, versie_teller=versie_teller, bevestigd=True
+    )

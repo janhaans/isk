@@ -20,9 +20,9 @@ from isk.config import AppEnv, AuthMode, Config
 from isk.domain.codes import Rol
 from isk.domain.tijd import format_datum_tijd
 from isk.services.database import connect, open_sessions
-from isk.services.errors import ConflictError, NotAuthorizedError, NotFoundError
+from isk.services.errors import ConflictError, NotAuthorizedError, NotFoundError, ServiceError
 from isk.web import auth
-from isk.web.blueprints import products
+from isk.web.blueprints import file_shares, products, vms
 
 LOGGER_NAME = "isk"
 LOG_MAX_BYTES = 10 * 1024 * 1024
@@ -115,6 +115,8 @@ def create_app(config: Config, engine: Engine | None = None) -> Flask:
     _register_errors(app)
     app.register_blueprint(auth.bp)
     app.register_blueprint(products.bp)
+    app.register_blueprint(vms.bp)
+    app.register_blueprint(file_shares.bp)
     app.add_url_rule("/", "index", lambda: redirect(url_for("products.index")))
     return app
 
@@ -154,6 +156,10 @@ def _register_errors(app: Flask) -> None:
     @app.errorhandler(ConflictError)
     def conflict(exc: ConflictError) -> tuple[str, int]:
         return _error_page(409, "Gelijktijdige wijziging", str(exc))
+
+    @app.errorhandler(ServiceError)
+    def service_error(exc: ServiceError) -> tuple[str, int]:
+        return _error_page(400, "Niet mogelijk", str(exc))
 
     @app.errorhandler(HTTPException)
     def http_error(exc: HTTPException) -> tuple[str, int]:

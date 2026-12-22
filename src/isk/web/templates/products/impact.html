@@ -23,7 +23,7 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="versie_teller" value="{{ versie_teller }}">
   <input type="hidden" name="bevestigd" value="ja">
-  {% for naam in ['productnaam', 'product_code', 'kavel', 'tenant_ap', 'kubernetes_cluster_ota', 'kubernetes_cluster_p'] %}
+  {% for naam in ['productnaam', 'product_code', 'kavel', 'tenant_ap', 'tenant_ot', 'kubernetes_cluster_ota', 'kubernetes_cluster_p'] %}
   <input type="hidden" name="{{ naam }}" value="{{ invoer[naam] or '' }}">
   {% endfor %}
   <div class="knoppen">

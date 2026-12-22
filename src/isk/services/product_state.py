@@ -4,14 +4,15 @@ Een `ProductState` bevat de productvelden als codes (kavelcode, tenant-ID, clust
 de veldstatus van de afleidbare velden Tenant_AP (DR-002) en Tenant_OT (DR-003).
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass, replace
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from isk.domain.codes import AuditActie, Omgeving, VeldStatusCode
+from isk.domain.codes import AuditActie, Omgeving
 from isk.domain.derivation.tenant import derive_tenant_ap, derive_tenant_ot, resolve_tenant_ap
-from isk.domain.overrides import Veld, apply_derivation, check_override_drift
+from isk.domain.overrides import Veld, apply_choice, apply_derivation, check_override_drift
 from isk.domain.refdata import ReferenceData
 from isk.domain.validation.findings import Bevinding, fout
 from isk.domain.validation.rules import (
@@ -48,23 +49,25 @@ class ProductState:
     kubernetes_cluster_p: str | None
 
     @classmethod
-    def from_input(  # noqa: PLR0913 - de zes invoervelden van het productformulier.
+    def from_input(  # noqa: PLR0913 - de zeven invoervelden van het productformulier.
         cls,
         *,
         productnaam: str,
         product_code: str,
         kavel: str | None,
         tenant_ap: str | None,
+        tenant_ot: str | None,
         kubernetes_cluster_ota: str | None,
         kubernetes_cluster_p: str | None,
     ) -> "ProductState":
-        """Maak een stand uit formulierinvoer; Tenant_AP is de keuze, Tenant_OT nog leeg.
+        """Maak een stand uit formulierinvoer; de tenants zijn de handmatige keuzes.
 
         Args:
             productnaam: Productnaam (getrimd).
             product_code: Product_code (genormaliseerd).
             kavel: Kavelcode.
             tenant_ap: Gekozen tenant-ID.
+            tenant_ot: Handmatig gekozen Tenant_OT, of None voor automatisch (DR-003).
             kubernetes_cluster_ota: Clustercode voor O, T en A.
             kubernetes_cluster_p: Clustercode voor P.
 
@@ -76,7 +79,7 @@ class ProductState:
             product_code,
             kavel,
             Veld(waarde=tenant_ap),
-            Veld(),
+            Veld(waarde=tenant_ot),
             kubernetes_cluster_ota,
             kubernetes_cluster_p,
         )
@@ -124,8 +127,11 @@ def apply_input(
         invoer.tenant_ap.waarde,
         derive_tenant_ap(invoer.kavel, refdata),
     )
-    tenant_ot = apply_derivation(
-        oud.tenant_ot if oud else Veld(), derive_tenant_ot(tenant_ap.waarde, refdata)
+    tenant_ot = apply_choice(
+        apply_derivation(
+            oud.tenant_ot if oud else Veld(), derive_tenant_ot(tenant_ap.waarde, refdata)
+        ),
+        invoer.tenant_ot.waarde,
     )
     return replace(invoer, tenant_ap=tenant_ap, tenant_ot=tenant_ot)
 
@@ -157,6 +163,19 @@ def _check_clusters(state: ProductState, refdata: ReferenceData) -> list[Bevindi
     return bevindingen
 
 
+def _check_tenant_ot(
+    nieuw: ProductState, oud: ProductState | None, refdata: ReferenceData
+) -> Bevinding | None:
+    """DR-003, AR-10: Tenant_OT is te kiezen uit alle actieve tenants."""
+    code = nieuw.tenant_ot.waarde
+    if code is None or (oud is not None and code == oud.tenant_ot.waarde):
+        return None
+    tenant = refdata.tenants.get(code)
+    if tenant is not None and tenant.actief:
+        return None
+    return fout("AR-10", f"Tenant_OT {code} bestaat niet of is gedeactiveerd.", "tenant_ot")
+
+
 def input_findings(
     session: Session,
     refdata: ReferenceData,
@@ -184,6 +203,7 @@ def input_findings(
         check_tenant_ap(
             nieuw.tenant_ap.waarde, nieuw.kavel, refdata, na_kavelwissel=tenant_ongewijzigd
         ),
+        _check_tenant_ot(nieuw, oud, refdata),
     )
     return [
         *check_product_code(nieuw.product_code, _existing_codes(session, product_id)),
@@ -207,11 +227,14 @@ def state_findings(refdata: ReferenceData, state: ProductState) -> list[Bevindin
         gevonden = refdata.tenants.get(str(code))
         return gevonden.label if gevonden else str(code)
 
+    drift = (
+        (naam, check_override_drift(veld, tenant))
+        for naam, veld in (("Tenant_AP", state.tenant_ap), ("Tenant_OT", state.tenant_ot))
+    )
     losse = (
         check_kavel(state.kavel, refdata),
         check_tenant_ap(state.tenant_ap.waarde, state.kavel, refdata, na_kavelwissel=True),
-        check_override_drift(state.tenant_ap, tenant),
-        check_override_drift(state.tenant_ot, tenant),
+        *(replace(b, veld=naam.lower(), onderdeel=naam) for naam, b in drift if b is not None),
     )
     verplicht = {
         "productnaam": state.productnaam,
@@ -234,16 +257,6 @@ AUDIT_VELDEN = (
 """Velden die in de audit trail met hun code worden vastgelegd (FR-134)."""
 
 
-def _value(state: ProductState, veld: str) -> str | None:
-    waarde = getattr(state, veld)
-    return waarde.waarde if isinstance(waarde, Veld) else waarde
-
-
-def _automatisch(state: ProductState, veld: str) -> bool:
-    waarde = getattr(state, veld)
-    return isinstance(waarde, Veld) and waarde.status is VeldStatusCode.AUTOMATISCH
-
-
 @dataclass
 class ProductWriter:
     """Schrijft een productstand weg met veldstatus en auditregels (AR-1 stap 4 en 5)."""
@@ -251,8 +264,8 @@ class ProductWriter:
     session: Session
     audit: AuditWriter
     ids: ProductRefIds
-    tenant_gekozen: bool = False
-    """True als de gebruiker Tenant_AP zelf koos; dan is die wijziging niet automatisch."""
+    gekozen: Collection[str] = ()
+    """Tenantvelden die de gebruiker zelf koos of terugzette; die zijn niet automatisch."""
 
     @staticmethod
     def new_product(state: ProductState, ids: ProductRefIds) -> NewProduct:
@@ -318,7 +331,9 @@ class ProductWriter:
         doel = self._doel(product)
         self.audit.record(AuditActie.AANMAKEN, doel, nieuwe_waarde=product.product_code)
         leeg = ProductState("", "", None, Veld(), Veld(), None, None)
-        self._audit_changes(doel, leeg, state, alleen_afgeleid=True)
+        # Alleen de afleidbare velden: de overige invoer hoort bij het aanmaken zelf.
+        velden = [v for v in ("tenant_ap", "tenant_ot") if v not in self.gekozen]
+        self.audit.record_changes(doel, velden, leeg, state)
 
     def update(self, product: Product, oud: ProductState, nieuw: ProductState) -> None:
         """Schrijf de gewijzigde velden en leg elke wijziging vast (FR-134, FR-136).
@@ -331,22 +346,6 @@ class ProductWriter:
         self._columns(product, nieuw)
         self.session.flush()
         self._fields(product, nieuw)
-        self._audit_changes(self._doel(product), oud, nieuw, alleen_afgeleid=False)
-
-    def _audit_changes(
-        self, doel: AuditDoel, oud: ProductState, nieuw: ProductState, *, alleen_afgeleid: bool
-    ) -> None:
-        for veld in AUDIT_VELDEN:
-            voor, na = _value(oud, veld), _value(nieuw, veld)
-            gekozen = veld == "tenant_ap" and self.tenant_gekozen
-            automatisch = _automatisch(nieuw, veld) and not gekozen
-            if voor == na or (alleen_afgeleid and not automatisch):
-                continue
-            self.audit.record(
-                AuditActie.WIJZIGEN,
-                doel,
-                veld=veld,
-                oude_waarde=voor,
-                nieuwe_waarde=na,
-                automatisch=automatisch,
-            )
+        self.audit.record_changes(
+            self._doel(product), AUDIT_VELDEN, oud, nieuw, gekozen=self.gekozen
+        )

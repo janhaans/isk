@@ -52,9 +52,10 @@ Zuivere functies en onveranderlijke dataclasses; referentiedata en regelset gaan
 | `validation/findings.py` | `Bevinding`, niveaus en de blokkade van opslaan/definitief (FR-060, FR-074) |
 | `validation/rules.py`, `validation/infrastructure.py` | VR-001 t/m VR-024 (VR-019 vervallen) |
 | `overrides.py` | Veldstatus: afleiden, overschrijven, voorstel overnemen, terugzetten, VR-015 (AR-1 t/m AR-6) |
+| `vm_state.py` | De VM-velden met veldstatus: afleiden uit naam en eigenaar-product, keuzes verwerken, bevindingen, "Wacht op" (DR-004 t/m DR-010, AR-1 t/m AR-6, AR-10) |
 | `versioning.py` | Versienummering (§10.3) |
 
-De orkestratie `herbereken(product)` (AR-1) volgt met de services in stap 1.4; snapshot (§10.4) in stap 1.8 en diff (§10.5) in stap 3.2.
+De orkestratie van AR-1 staat in `services/vm_aggregate.py` (zie hieronder); snapshot (§10.4) in stap 1.8 en diff (§10.5) in stap 3.2.
 
 ## Persistentie (`isk.persistence`)
 
@@ -91,6 +92,21 @@ Zie PRD §12.3: IIS authenticeert → `isk.web` bepaalt gebruiker en rol, contro
 Rollen worden twee keer gecontroleerd: de route weigert met HTTP 403 (`requires_role`) en de service met `NotAuthorizedError` (FR-133). Templates tonen knoppen alleen bij de juiste rol. Tijden worden in Europe/Amsterdam getoond met `isk.domain.tijd` ([ADR-011](adr/0011-tijdzone-zonder-tzdata.md)).
 
 **Tenant_AP en veldstatus.** Tenant_AP is een keuze met voorselectie (DR-002). `resolve_tenant_ap` in het domein bepaalt de status: een keuze gelijk aan de voorselectie blijft `automatisch`, een andere keuze is `overschreven`, leegmaken zet terug naar de voorselectie. Een ongewijzigde keuze blijft na een kavelwissel staan (FR-009). In de audit trail en het impactoverzicht geldt een door de gebruiker gekozen Tenant_AP niet als automatische wijziging.
+
+## VM's en File Shares (stap 1.4)
+
+| Module | Inhoud |
+|-|-|
+| `services/aggregate.py` | Product openen met controle op `versie_teller`, alle gekoppelde producten "aanraken" bij een wijziging, gelijktijdige wijziging → `ConflictError` (NFR-021) |
+| `services/vm_aggregate.py` | `VmContext` (referentiedata en eigenaar-producten met hun eigen regelset), VM wegschrijven met veldstatus en audit, `recompute_vms` (AR-1, AR-2) |
+| `services/vms.py` | Tabblad en formulier, toevoegen, wijzigen en terugzetten (FR-020 t/m FR-028, FR-040 t/m FR-045) |
+| `services/file_shares.py` | File Shares (FR-046) |
+| `services/sharing.py`, `repositories/sharing.py` | Koppelen, ontkoppelen, verwijderen en eigenaarsoverdracht, één implementatie voor VM en File Share; ook gebruikt door "Product verwijderen" (FR-042, FR-102, FR-103) |
+| `web/blueprints/vms.py`, `file_shares.py` | De tabbladen van S-03 |
+
+**Eigenaar.** Tenant, AD_domain en de controle op de kavel-letter volgen altijd het eigenaar-product en diens regelset, ook als de VM vanuit een ander product wordt gewijzigd (A-06, Q-07). Wijzigt een product van kavel of tenant, dan worden alleen de VM's herberekend waarvan het eigenaar is, en alleen Tenant en AD_domain; gewijzigde referentiedata werkt niet vanzelf door (A-13).
+
+**HTMX.** Een formulier wordt bij een keuze opnieuw opgebouwd door dezelfde route met `actie=verversen`; HTMX vervangt alleen `#formulier` (`hx-select`). Zonder JavaScript doet een knop hetzelfde. Er zijn dus geen aparte fragmentroutes. HTMX staat als `static/vendor/htmx-2.0.11.min.js` in de repository; inline stijl en `eval` staan uit vanwege de Content-Security-Policy.
 
 ## Configuratie
 

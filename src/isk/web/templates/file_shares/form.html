@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ 'File Share wijzigen' if object_id else 'File Share toevoegen' }}{% endblock %}
+{% block content %}
+<h1>{{ pagina.product_code }} — {{ 'File Share wijzigen' if object_id else 'File Share toevoegen' }}</h1>
+{% for r in pagina.rijen if r.id == object_id and r.producten | length > 1 %}
+<p class="melding melding-waarschuwing">Deze File Share wordt gedeeld door {{ r.producten | join(', ') }}. Een wijziging geldt voor al deze producten.</p>
+{% endfor %}
+{% with kop='Opslaan is niet gelukt' %}{% include "_bevindingen.html" %}{% endwith %}
+<form method="post" class="formulier">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="versie_teller" value="{{ versie_teller }}">
+  <div class="veld">
+    <label for="file_share">File_Share</label>
+    <input id="file_share" name="file_share" maxlength="260" required value="{{ invoer.file_share }}">
+  </div>
+  <fieldset>
+    <legend>Omgeving (één of meer)</legend>
+    {% for o in omgevingen %}
+    <label><input type="checkbox" name="omgevingen" value="{{ o.value }}"{% if o.value in invoer.omgevingen %} checked{% endif %}> {{ o.value }}</label>
+    {% endfor %}
+  </fieldset>
+  <div class="knoppen">
+    <button type="submit">Opslaan</button>
+    <a href="{{ url_for('file_shares.index', product_code=pagina.product_code) }}">Annuleren</a>
+  </div>
+</form>
+{% endblock %}

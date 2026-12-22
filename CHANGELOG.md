@@ -4,6 +4,41 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 ## [Unreleased]
 
+### Toegevoegd — Stap 1.4: VM's en File Shares
+
+- Tabblad VM's (S-03) met sub-tabbladen O/T/A/P: toevoegen met Server_naam-voorstel en "Overnemen" (FR-023, FR-041, DR-005), controle tegen NC-01 (VR-004 t/m VR-007, VR-020), afgeleide Tier, Omgeving, OS, Tenant, AD_domain en Tier_block_storage (FR-021, DR-004, DR-006 t/m DR-010), IP als "koppeling Zabbix on hold" (FR-045), DFW_tag verborgen (FR-044).
+- Overschrijven van elk afgeleid VM-veld en van Tenant_OT, markering A/H, "Terugzetten" met bevestiging, melding bij een gewijzigde afleiding (FR-024 t/m FR-027, VR-015) en "Wacht op: ..." bij ontbrekende invoer (FR-022).
+- Tabblad File Shares: toevoegen en wijzigen, naam uniek zonder onderscheid in hoofdletters (FR-046, A-07).
+- Bestaande VM's en File Shares zoeken, koppelen en ontkoppelen; verwijderen alleen als niemand het object nog gebruikt en na bevestiging (FR-042).
+- Herberekening van Tenant en AD_domain van de eigen VM's bij een wijziging van kavel of tenant, met automatische auditregels en in het impactoverzicht (FR-008, FR-028, FR-136, AR-1, AR-2).
+- Product verwijderen met VM's en File Shares: overzicht van wat verdwijnt en wat blijft, behoud van gedeelde objecten, eigenaarsoverdracht met herberekening (FR-101 t/m FR-103).
+- Formulieren passen zich aan zonder volledige paginaherlaad met het lokaal meegeleverde HTMX 2.0.11: OS_versie na OS, Tenant_AP na Kavel, genormaliseerde Product_code (FR-056, NFR-043). Zonder JavaScript werkt een knop.
+- Migratie `0002_voeg_gekoppeld_op_toe_aan_product_file_share` (nodig voor FR-103; zie `docs/datamodel.md`).
+
+### Gewijzigd — Stap 1.4
+
+- Bevindingen noemen het onderdeel (bijv. de Server_naam); productoverzicht en product tellen de bevindingen van VM's mee.
+- De audit trail legt een gewijzigde veldstatus vast als aparte regel (`<veld>.veldstatus`, FR-134).
+- Een gelijktijdige wijziging tussen lezen en schrijven geeft HTTP 409 in plaats van een onverwachte fout (NFR-021).
+
+### Opmerkingen — Stap 1.4
+
+- Omgeving volgt uit Server_naam (DR-007). De omgeving op het toevoegformulier dient voor het voorstel en geldt alleen als de naam er geen oplevert; bewust afwijken kan bij "Afgeleide velden".
+- Het voorstel bij een bestaande VM wordt niet opnieuw bewaard als er andere VM's bijkomen; anders zou elke vrije naam VR-015 geven. VR-007 meldt een kavel-letter die niet (meer) past.
+- Een VM is te wijzigen vanuit elk gekoppeld product; alle gekoppelde producten krijgen dan een nieuwe `versie_teller`.
+- Bij "Product verwijderen" staat de eigenaarsoverdracht in de ene auditregel van FR-105; aparte (automatische) regels ontstaan alleen als Tenant of AD_domain echt wijzigt (FR-136).
+- RDBMS_versie en RDBMS_licentie na RDBMS (FR-056) volgen met de databases in stap 1.5.
+
+### Handmatige teststappen — Stap 1.4
+
+1. `uv run isk db upgrade`, `uv run isk serve --dev`, aanmelden als beheerder, product `tstada` (Algemeen, 10000083 VGA) en `tstuzi` (ZorgTSP (UZI), 10000111) aanmaken.
+2. `tstada` → VM's → P → "VM toevoegen": platform MS, rol DBS → voorstel → "Overnemen" → OS_versie 2022, Beheer Managed → Opslaan → DB, MSP, 10000083 (A).
+3. "Wijzigen", Tier FE → markering H → "Terugzetten" → bevestigen → DB (A).
+4. Naam `MS-APPB-A01` toevoegen → geweigerd met de beheerdomein-melding.
+5. `tstuzi` → "Bestaande VM koppelen" → zoeken op `DBS` → Koppelen → kolom Gedeeld toont beide producten.
+6. File Share `\\test-fs01\gedeeld` (O, P) toevoegen bij `tstada`.
+7. `tstada` verwijderen → overzicht noemt de gedeelde VM met nieuwe eigenaar `tstuzi` → bevestigen → de VM staat bij `tstuzi` met AD_domain UZIP.
+
 ### Toegevoegd — Stap 1.3: web-basis
 
 - App factory `create_app` met CSRF op alle POST-routes (NFR-011), Jinja2-autoescape (NFR-014), beveiligingsheaders en `X-Request-ID` (NFR-016), roterend applicatielog met request-ID, gebruiker, route en duur (NFR-035), Nederlandse foutpagina's met request-ID en stacktrace in het log (NFR-036); de app start niet op een verouderd schema (NFR-033).

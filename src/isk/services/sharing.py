@@ -1,0 +1,323 @@
+"""Koppelen en ontkoppelen van VM's en File Shares, met eigenaarsoverdracht.
+
+FR-042, FR-046, FR-102, FR-103, A-06. Ontkoppelen en "Product verwijderen" gebruiken dezelfde
+functie `release_object`.
+"""
+
+from dataclasses import dataclass
+
+from sqlalchemy.orm import Session, sessionmaker
+
+from isk.domain.codes import AuditActie, Rol
+from isk.persistence.models import Product, Vm
+from isk.persistence.repositories import sharing as repo
+from isk.persistence.repositories.sharing import GedeeldObject, Soort
+from isk.services.aggregate import (
+    change_transaction,
+    find_product,
+    open_for_change,
+    touch_products,
+)
+from isk.services.audit import AuditDoel, AuditWriter
+from isk.services.context import Actor, require_role
+from isk.services.errors import ConfirmationError, NotFoundError, ServiceError
+from isk.services.vm_aggregate import VmContext, recompute_vms
+
+# De weblaag kent de persistentielaag niet; zij krijgt de soorten van deze service.
+VM_SOORT = repo.VM
+FILE_SHARE_SOORT = repo.FILE_SHARE
+
+ZOEK_LIMIET = 50
+"""Maximaal aantal zoekresultaten bij "Bestaande koppelen"."""
+
+
+@dataclass(frozen=True)
+class Gevonden:
+    """Een zoekresultaat bij "Bestaande VM/File Share koppelen" (FR-042)."""
+
+    id: int
+    naam: str
+    producten: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ReleasePlan:
+    """Wat er gebeurt als een product een object loslaat (FR-101, FR-102, FR-103).
+
+    Attributes:
+        id: Het object.
+        naam: Server_naam of File_Share.
+        overige_producten: Product_codes die het object blijven gebruiken; leeg = verwijderen.
+        nieuwe_eigenaar: Product_code van de nieuwe eigenaar, of None als die niet wijzigt.
+    """
+
+    id: int
+    naam: str
+    overige_producten: tuple[str, ...]
+    nieuwe_eigenaar: str | None
+
+    @property
+    def verdwijnt(self) -> bool:
+        """True als geen ander product het object gebruikt."""
+        return not self.overige_producten
+
+
+@dataclass(frozen=True)
+class UnlinkPreview:
+    """Gegevens voor de bevestigingspagina van ontkoppelen."""
+
+    product_code: str
+    versie_teller: int
+    plan: ReleasePlan
+
+
+def release_plans(
+    session: Session, soort: Soort, product: Product, objecten: list[GedeeldObject]
+) -> list[ReleasePlan]:
+    """Bepaal per object wat er gebeurt als het product het loslaat.
+
+    Args:
+        session: Open sessie.
+        soort: VM of File Share.
+        product: Het product.
+        objecten: Gekoppelde objecten.
+
+    Returns:
+        De plannen, in dezelfde volgorde.
+    """
+    gekoppeld = repo.linked_products(session, soort, [o.id for o in objecten])
+    plannen = []
+    for obj in objecten:
+        overige = [p.product_code for p in gekoppeld.get(obj.id, []) if p.id != product.id]
+        wisselt = bool(overige) and obj.eigenaar_product_id == product.id
+        plannen.append(
+            ReleasePlan(obj.id, soort.naam(obj), tuple(overige), overige[0] if wisselt else None)
+        )
+    return plannen
+
+
+def release_object(
+    context: VmContext, audit: AuditWriter, soort: Soort, product: Product, obj: GedeeldObject
+) -> None:
+    """FR-102, FR-103: verwijder de koppeling en daarna het object, of draag het over.
+
+    De aanroeper legt de handeling zelf vast in de audit trail; alleen de herberekening van een
+    overgedragen VM schrijft hier (automatische) auditregels.
+
+    Args:
+        context: Referentiedata en eigenaren.
+        audit: De auditschrijver van de handeling.
+        soort: VM of File Share.
+        product: Het product dat het object loslaat.
+        obj: Het object.
+    """
+    session = context.session
+    repo.remove_link(session, soort, product.id, obj.id)
+    overige = repo.linked_products(session, soort, [obj.id]).get(obj.id, [])
+    if not overige:
+        repo.delete_object(session, soort, obj.id)
+        return
+    if obj.eigenaar_product_id != product.id:
+        return
+    # A-06: het langst gekoppelde product wordt eigenaar (`linked_products` sorteert daarop).
+    obj.eigenaar_product_id = overige[0].id
+    session.flush()
+    if isinstance(obj, Vm):
+        recompute_vms(context, audit, overige[0], [obj])
+
+
+def linked_object(
+    session: Session, soort: Soort, product: Product, object_id: int
+) -> GedeeldObject:
+    """Geef een object dat aan het product is gekoppeld.
+
+    Args:
+        session: Open sessie.
+        soort: VM of File Share.
+        product: Het product.
+        object_id: Het object.
+
+    Returns:
+        Het object.
+
+    Raises:
+        NotFoundError: als het object niet bestaat of niet bij het product hoort.
+    """
+    obj = repo.get_object(session, soort, object_id)
+    if obj is None or not repo.is_linked(session, soort, product.id, object_id):
+        raise NotFoundError(f"Deze {soort.label} hoort niet bij product {product.product_code}.")
+    return obj
+
+
+def link_doel(soort: Soort, naam: str, object_id: int, product: Product) -> AuditDoel:
+    """FR-134: (ont)koppelen is het aanmaken of verwijderen van een koppeling.
+
+    Args:
+        soort: VM of File Share.
+        naam: Naam van het object.
+        object_id: Het object.
+        product: Het product.
+
+    Returns:
+        Het auditdoel met de koppeltabel als entiteittype.
+    """
+    label = f"{product.product_code} ↔ {naam}"
+    return AuditDoel(
+        soort.koppeling.__tablename__, object_id, label, product.id, product.product_code
+    )
+
+
+def search_objects(
+    factory: sessionmaker[Session], actor: Actor, soort: Soort, product_code: str, zoekterm: str
+) -> tuple[Gevonden, ...]:
+    """FR-042: zoek bestaande objecten die nog niet aan het product zijn gekoppeld.
+
+    Args:
+        factory: Sessiefabriek.
+        actor: De gebruiker (minstens Invoerder).
+        soort: VM of File Share.
+        product_code: Het product.
+        zoekterm: Deel van de naam; leeg geeft geen resultaten.
+
+    Returns:
+        Maximaal `ZOEK_LIMIET` resultaten.
+    """
+    require_role(actor, Rol.INVOERDER)
+    zoekterm = zoekterm.strip()
+    with factory() as session:
+        product = find_product(session, product_code)
+        if not zoekterm:
+            return ()
+        objecten = repo.search_unlinked(session, soort, product.id, zoekterm, ZOEK_LIMIET)
+        gekoppeld = repo.linked_products(session, soort, [o.id for o in objecten])
+        return tuple(
+            Gevonden(o.id, soort.naam(o), tuple(p.product_code for p in gekoppeld.get(o.id, [])))
+            for o in objecten
+        )
+
+
+def link_object(  # noqa: PLR0913 - product, object en versie_teller horen bij de handeling.
+    factory: sessionmaker[Session],
+    actor: Actor,
+    soort: Soort,
+    product_code: str,
+    object_id: int,
+    *,
+    versie_teller: int,
+) -> str:
+    """FR-042, FR-046: koppel een bestaande VM of File Share; de eigenaar blijft gelijk (A-06).
+
+    Args:
+        factory: Sessiefabriek.
+        actor: De gebruiker (minstens Invoerder).
+        soort: VM of File Share.
+        product_code: Het product.
+        object_id: Het object.
+        versie_teller: De stand van het product op het scherm (NFR-021).
+
+    Returns:
+        De naam van het object.
+
+    Raises:
+        NotFoundError: als het product of object niet bestaat.
+        ServiceError: als het object al is gekoppeld.
+    """
+    require_role(actor, Rol.INVOERDER)
+    with change_transaction(factory) as session:
+        product = open_for_change(session, product_code, versie_teller)
+        obj = repo.get_object(session, soort, object_id)
+        if obj is None:
+            raise NotFoundError(f"Deze {soort.label} bestaat niet.")
+        naam = soort.naam(obj)
+        if repo.is_linked(session, soort, product.id, object_id):
+            raise ServiceError(f"{naam} is al gekoppeld aan {product.product_code}.")
+        repo.add_link(session, soort, product.id, object_id, actor.gebruiker_id)
+        doel = link_doel(soort, naam, object_id, product)
+        AuditWriter(session, actor).record(AuditActie.AANMAKEN, doel, nieuwe_waarde=naam)
+        touch_products(session, [product], actor.gebruiker_id)
+        return naam
+
+
+def unlink_preview(
+    factory: sessionmaker[Session], actor: Actor, soort: Soort, product_code: str, object_id: int
+) -> UnlinkPreview:
+    """FR-042: laat zien wat ontkoppelen doet, vóór de bevestiging.
+
+    Args:
+        factory: Sessiefabriek.
+        actor: De gebruiker (minstens Invoerder).
+        soort: VM of File Share.
+        product_code: Het product.
+        object_id: Het object.
+
+    Returns:
+        De gegevens voor de bevestigingspagina.
+    """
+    require_role(actor, Rol.INVOERDER)
+    with factory() as session:
+        product = find_product(session, product_code)
+        obj = linked_object(session, soort, product, object_id)
+        plan = release_plans(session, soort, product, [obj])[0]
+        return UnlinkPreview(product.product_code, product.versie_teller, plan)
+
+
+def unlink_object(  # noqa: PLR0913 - bevestiging en versie_teller horen bij de handeling.
+    factory: sessionmaker[Session],
+    actor: Actor,
+    soort: Soort,
+    product_code: str,
+    object_id: int,
+    *,
+    versie_teller: int,
+    verwijderen_bevestigd: bool,
+) -> ReleasePlan:
+    """FR-042: ontkoppel; verwijder het object alleen als niemand het nog gebruikt.
+
+    Args:
+        factory: Sessiefabriek.
+        actor: De gebruiker (minstens Invoerder).
+        soort: VM of File Share.
+        product_code: Het product.
+        object_id: Het object.
+        versie_teller: De stand van het product op het scherm (NFR-021).
+        verwijderen_bevestigd: True als de gebruiker het verwijderen van het object bevestigde.
+
+    Returns:
+        Wat er is gebeurd.
+
+    Raises:
+        ConfirmationError: als het object zou verdwijnen zonder bevestiging.
+    """
+    require_role(actor, Rol.INVOERDER)
+    with change_transaction(factory) as session:
+        product = open_for_change(session, product_code, versie_teller)
+        obj = linked_object(session, soort, product, object_id)
+        plan = release_plans(session, soort, product, [obj])[0]
+        if plan.verdwijnt and not verwijderen_bevestigd:
+            raise ConfirmationError(
+                f"Geen ander product gebruikt {plan.naam}; bevestig dat de {soort.label} "
+                "wordt verwijderd."
+            )
+        audit = AuditWriter(session, actor)
+        audit.record(
+            AuditActie.VERWIJDEREN,
+            link_doel(soort, plan.naam, object_id, product),
+            oude_waarde=plan.naam,
+        )
+        object_doel = AuditDoel(
+            soort.entiteit, object_id, plan.naam, product.id, product.product_code
+        )
+        if plan.verdwijnt:
+            audit.record(AuditActie.VERWIJDEREN, object_doel, oude_waarde=plan.naam)
+        elif plan.nieuwe_eigenaar:
+            audit.record(
+                AuditActie.WIJZIGEN,
+                object_doel,
+                veld="eigenaar_product",
+                oude_waarde=product.product_code,
+                nieuwe_waarde=plan.nieuwe_eigenaar,
+                automatisch=True,
+            )
+        release_object(VmContext.load(session), audit, soort, product, obj)
+        touch_products(session, [product], actor.gebruiker_id)
+        return plan

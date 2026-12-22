@@ -48,7 +48,7 @@ uv run isk seed         # beginwaarden uit PRD §8 toevoegen
 - **`isk seed`** is idempotent: het voegt alleen ontbrekende beginwaarden toe en toont per tabel wat er is toegevoegd. Waarden die een beheerder heeft gewijzigd of gedeactiveerd, blijven zoals ze zijn; van een bestaande conventie wordt geen nieuwe versie gemaakt (FR-093, ADR-007). Na een update met nieuwe beginwaarden opnieuw draaien is veilig.
 - De database dwingt een aantal regels zelf af (triggers, zie [`datamodel.md`](datamodel.md)): bij elk product hoort precies één ISK, en versies van conventies en koppeltabellen kunnen niet worden gewijzigd of verwijderd.
 
-**Voor ontwikkelaars:** een nieuwe migratie maken met `uv run alembic revision --autogenerate --rev-id 0002 -m "voeg_x_toe"` (beschrijvende naam, volgnummer als revisie-ID). `alembic` gebruikt dezelfde configuratie als de applicatie (`ISK_CONFIG` of `config.toml`). Controleren of modellen en migraties gelijklopen: `uv run alembic check` (ook als test in `tests/integration/test_migrations.py`).
+**Voor ontwikkelaars:** een nieuwe migratie maken met `uv run alembic revision --autogenerate --rev-id 0003 -m "voeg_x_toe"` (beschrijvende naam, volgnummer als revisie-ID). `alembic` gebruikt dezelfde configuratie als de applicatie (`ISK_CONFIG` of `config.toml`). Controleren of modellen en migraties gelijklopen: `uv run alembic check` (ook als test in `tests/integration/test_migrations.py`).
 
 ## Gebruikers en aanmelden (stap 1.3)
 
@@ -57,6 +57,12 @@ uv run isk seed         # beginwaarden uit PRD §8 toevoegen
 - **Onbekende gebruikers** die via IIS binnenkomen, worden automatisch aangemaakt met de rol Lezer (A-17). Een gedeactiveerde gebruiker krijgt HTTP 403.
 - **`auth.mode = "header"`** (productie): de gebruikersnaam komt uit `auth.header` en wordt alleen geaccepteerd van een adres in `auth.trusted_proxies`; anders HTTP 403 (NFR-015).
 - **`auth.mode = "dev"`**: aanmelden door een naam te kiezen, zonder wachtwoord; alleen voor ontwikkeling en geweigerd bij `app.env = "production"` (FR-131).
+
+## VM's en File Shares (stap 1.4)
+
+- **Update naar stap 1.4:** draai `uv run isk db upgrade` (migratie `0002`) vóór het starten.
+- **Delen:** een VM of File Share heeft één eigenaar-product. Ontkoppelt de eigenaar, of wordt hij verwijderd, dan gaat het eigenaarschap naar het langst gekoppelde product en worden Tenant en AD_domain van de VM herberekend (FR-103).
+- **Verwijderen:** een VM of File Share verdwijnt alleen als geen enkel product hem meer gebruikt. Bij "Product verwijderen" toont het overzicht vooraf wat verdwijnt en wat blijft; de namen van wat blijft staan ook in de auditregel.
 
 ## Applicatie starten
 

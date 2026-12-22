@@ -1,36 +1,33 @@
 """Productschermen: overzicht (S-01), aanmaken (S-02), bewerken (S-03), verwijderen (S-12).
 
 Zonder JavaScript werkt alles met formulier-POST (§9.1): na het kiezen van een andere kavel
-ververst de knop "Tenants tonen" de keuzelijst Tenant_AP (FR-005). HTMX volgt in stap 1.4.
+ververst de knop "Tenants van deze kavel tonen" de keuzelijst Tenant_AP (FR-005). Met HTMX
+gebeurt dat vanzelf en wordt alleen het formulier vervangen (FR-056).
 """
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
-from sqlalchemy.orm import Session, sessionmaker
+from flask import Blueprint, flash, redirect, render_template, request, url_for
 from werkzeug.wrappers import Response
 
 from isk.domain.codes import Rol
 from isk.services.errors import ConfirmationError, ValidationFailedError
 from isk.services.product_deletion import delete_product, deletion_overview
 from isk.services.products import (
+    TENANTVELDEN,
     ProductInvoer,
-    ProductView,
     create_product,
+    current_input,
     form_options,
     get_product,
     list_products,
+    normalize_input,
+    revert_tenant,
+    tenant_revert_preview,
     update_product,
 )
 from isk.web.auth import current_actor, requires_role
+from isk.web.common import ACTIE_VERVERSEN, int_value, sessions
 
 bp = Blueprint("products", __name__, url_prefix="/producten")
-
-ACTIE_VERVERSEN = "verversen"
-"""Waarde van de knop die alleen de keuzelijsten ververst (geen opslaan)."""
-
-
-def _sessions() -> sessionmaker[Session]:
-    factory: sessionmaker[Session] = current_app.extensions["isk.sessions"]
-    return factory
 
 
 def _invoer() -> ProductInvoer:
@@ -42,14 +39,8 @@ def _invoer() -> ProductInvoer:
         tenant_ap=form.get("tenant_ap") or None,
         kubernetes_cluster_ota=form.get("kubernetes_cluster_ota") or None,
         kubernetes_cluster_p=form.get("kubernetes_cluster_p") or None,
+        tenant_ot=form.get("tenant_ot") or None,
     )
-
-
-def _int(naam: str) -> int:
-    try:
-        return int(request.values.get(naam, ""))
-    except ValueError:
-        return 0
 
 
 @bp.get("")
@@ -60,14 +51,14 @@ def index() -> str:
     Returns:
         De pagina.
     """
-    pagina = list_products(_sessions(), max(1, _int("pagina")))
+    pagina = list_products(sessions(), max(1, int_value("pagina")))
     return render_template("products/list.html", pagina=pagina)
 
 
 def _render_form(
     invoer: ProductInvoer, huidige_tenant: str | None = None, **context: object
 ) -> str:
-    opties = form_options(_sessions(), invoer.kavel, huidige_tenant)
+    opties = form_options(sessions(), invoer.kavel, huidige_tenant)
     return render_template("products/form.html", invoer=invoer, opties=opties, **context)
 
 
@@ -83,9 +74,9 @@ def new() -> Response | str:
         return _render_form(ProductInvoer("", "", None), nieuw=True)
     invoer = _invoer()
     if request.form.get("actie") == ACTIE_VERVERSEN:
-        return _render_form(invoer, nieuw=True)
+        return _render_form(normalize_input(invoer), nieuw=True)
     try:
-        code = create_product(_sessions(), current_actor(), invoer)
+        code = create_product(sessions(), current_actor(), invoer)
     except ValidationFailedError as exc:
         return _render_form(invoer, nieuw=True, bevindingen=exc.bevindingen)
     flash(f"Product {code} is aangemaakt.", "succes")
@@ -103,7 +94,7 @@ def detail(product_code: str) -> str:
     Returns:
         De pagina.
     """
-    return render_template("products/detail.html", view=get_product(_sessions(), product_code))
+    return render_template("products/detail.html", view=get_product(sessions(), product_code))
 
 
 @bp.route("/<product_code>/wijzigen", methods=["GET", "POST"])
@@ -117,7 +108,7 @@ def edit(product_code: str) -> Response | str:
     Returns:
         Het formulier, het impactoverzicht of een doorverwijzing.
     """
-    view = get_product(_sessions(), product_code)
+    view = get_product(sessions(), product_code)
     huidig = view.state.tenant_ap.waarde
     context: dict[str, object] = {
         "nieuw": False,
@@ -125,18 +116,18 @@ def edit(product_code: str) -> Response | str:
         "versie_teller": view.product.versie_teller,
     }
     if request.method == "GET":
-        return _render_form(_from_view(view), huidig, **context)
+        return _render_form(current_input(view.state), huidig, **context)
     invoer = _invoer()
-    context["versie_teller"] = _int("versie_teller")
+    context["versie_teller"] = int_value("versie_teller")
     if request.form.get("actie") == ACTIE_VERVERSEN:
-        return _render_form(invoer, huidig, **context)
+        return _render_form(normalize_input(invoer), huidig, **context)
     try:
         uitkomst = update_product(
-            _sessions(),
+            sessions(),
             current_actor(),
             product_code,
             invoer,
-            versie_teller=_int("versie_teller"),
+            versie_teller=int_value("versie_teller"),
             bevestigd=request.form.get("bevestigd") == "ja",
         )
     except ValidationFailedError as exc:
@@ -149,16 +140,27 @@ def edit(product_code: str) -> Response | str:
     return redirect(url_for("products.detail", product_code=uitkomst.product_code))
 
 
-def _from_view(view: ProductView) -> ProductInvoer:
-    state = view.state
-    return ProductInvoer(
-        productnaam=state.productnaam,
-        product_code=state.product_code,
-        kavel=state.kavel,
-        tenant_ap=state.tenant_ap.waarde,
-        kubernetes_cluster_ota=state.kubernetes_cluster_ota,
-        kubernetes_cluster_p=state.kubernetes_cluster_p,
+@bp.route("/<product_code>/terugzetten", methods=["GET", "POST"])
+@requires_role(Rol.INVOERDER)
+def revert(product_code: str) -> Response | str:
+    """FR-027: Tenant_AP of Tenant_OT terugzetten naar de afgeleide waarde, na bevestiging.
+
+    Args:
+        product_code: Het product.
+
+    Returns:
+        De bevestigingspagina of een doorverwijzing naar het product.
+    """
+    veld = request.values.get("veld", "")
+    terug = url_for("products.detail", product_code=product_code)
+    if request.method == "GET":
+        voorbeeld = tenant_revert_preview(sessions(), current_actor(), product_code, veld)
+        return render_template("revert.html", r=voorbeeld, terug=terug)
+    revert_tenant(
+        sessions(), current_actor(), product_code, veld, versie_teller=int_value("versie_teller")
     )
+    flash(f"{TENANTVELDEN[veld]} is teruggezet.", "succes")
+    return redirect(terug)
 
 
 @bp.route("/<product_code>/verwijderen", methods=["GET", "POST"])
@@ -173,18 +175,18 @@ def delete(product_code: str) -> Response | str:
         Het overzicht of een doorverwijzing naar het productoverzicht.
     """
     if request.method == "GET":
-        overzicht = deletion_overview(_sessions(), current_actor(), product_code)
+        overzicht = deletion_overview(sessions(), current_actor(), product_code)
         return render_template("products/delete.html", overzicht=overzicht)
     try:
         overzicht = delete_product(
-            _sessions(),
+            sessions(),
             current_actor(),
             product_code,
             bevestiging=request.form.get("bevestiging", ""),
-            versie_teller=_int("versie_teller"),
+            versie_teller=int_value("versie_teller"),
         )
     except ConfirmationError as exc:
-        overzicht = deletion_overview(_sessions(), current_actor(), product_code)
+        overzicht = deletion_overview(sessions(), current_actor(), product_code)
         return render_template("products/delete.html", overzicht=overzicht, fout=str(exc))
     flash(f"Product {overzicht.product_code} en al zijn gegevens zijn verwijderd.", "succes")
     return redirect(url_for("products.index"))

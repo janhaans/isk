@@ -1,13 +1,18 @@
 {# Bevindingen met niveau als tekst, niet alleen als kleur (NFR-040). #}
 {% set niveaus = {'F': 'Fout', 'O': 'Onvolledig', 'W': 'Waarschuwing'} %}
-{% if bevindingen %}
-<section class="bevindingen" aria-labelledby="bevindingen-kop">
-  <h2 id="bevindingen-kop">{{ kop or 'Bevindingen' }}</h2>
+{% macro lijst(bevindingen) %}
   <ul>
     {% for b in bevindingen %}
     <li class="niveau-{{ b.niveau.value }}"><strong>{{ niveaus[b.niveau.value] }}</strong>
-      ({{ b.regel }}): {{ b.melding }}</li>
+      ({{ b.regel }}): {% if b.onderdeel %}{{ b.onderdeel }} — {% endif %}{{ b.melding }}</li>
     {% endfor %}
   </ul>
+{% endmacro %}
+{% if bevindingen and zonder_kop %}
+{{ lijst(bevindingen) }}
+{% elif bevindingen %}
+<section class="bevindingen" aria-labelledby="bevindingen-kop">
+  <h2 id="bevindingen-kop">{{ kop or 'Bevindingen' }}</h2>
+  {{ lijst(bevindingen) }}
 </section>
 {% endif %}

@@ -4,6 +4,8 @@ De effectieve waarde staat in de kolom van het veld zelf; deze tabel bewaart de 
 afgeleide waarden. Ontbreekt een rij, dan geldt status `automatisch` (§6.4).
 """
 
+from collections.abc import Collection
+
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -30,7 +32,40 @@ def load_field(
     Returns:
         Het veld; zonder rij in `veldstatus` met status `automatisch`.
     """
-    rij = _find(session, entiteit_type, entiteit_id, veldnaam)
+    return to_field(_find(session, entiteit_type, entiteit_id, veldnaam), waarde)
+
+
+def load_rows(
+    session: Session, entiteit_type: str, entiteit_ids: Collection[int]
+) -> dict[tuple[int, str], Veldstatus]:
+    """Laad de veldstatussen van veel objecten in één query (NFR-001).
+
+    Args:
+        session: Open sessie.
+        entiteit_type: Tabel van de objecten, bijv. `vm`.
+        entiteit_ids: De objecten.
+
+    Returns:
+        De rij per (entiteit-ID, veldnaam).
+    """
+    rijen = session.scalars(
+        select(Veldstatus).where(
+            Veldstatus.entiteit_type == entiteit_type, Veldstatus.entiteit_id.in_(entiteit_ids)
+        )
+    )
+    return {(r.entiteit_id, r.veldnaam): r for r in rijen}
+
+
+def to_field(rij: Veldstatus | None, waarde: str | None) -> Veld[str]:
+    """Combineer een kolomwaarde met een (mogelijk ontbrekende) veldstatusrij.
+
+    Args:
+        rij: De rij, of None.
+        waarde: De effectieve waarde (uit de kolom).
+
+    Returns:
+        Het veld; zonder rij met status `automatisch` (§6.4).
+    """
     if rij is None:
         return Veld(waarde=waarde, afgeleide_waarde=waarde)
     return Veld(

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_product.html" import tabs, markering %}
+{% block title %}{{ pagina.product_code }} – VM's{% endblock %}
+{% set mag_wijzigen = g.actor.has_role(rollen.INVOERDER) %}
+{% macro cel(r, veld, regel) %}
+{% set v = r.state[veld] %}
+<td>{{ r.labels[veld] or '(leeg)' }} {{ markering(v, regel) }}
+  {% if r.wacht_op[veld] %}<span class="uitleg">{{ r.wacht_op[veld] }}</span>{% endif %}
+  {% if mag_wijzigen and v.status.value == 'overschreven' and v.afgeleide_waarde %}
+  <a class="uitleg" href="{{ url_for('vms.revert', product_code=pagina.product_code, object_id=r.id, veld=veld) }}">Terugzetten</a>
+  {% endif %}
+</td>
+{% endmacro %}
+{% block content %}
+<h1>{{ pagina.product_code }} — {{ pagina.productnaam }}</h1>
+{{ tabs(pagina.product_code, 'vms') }}
+<nav aria-label="Omgevingen" class="tabs"><ul>
+  {% for code, aantal in pagina.aantallen.items() %}
+  <li><a{% if code == pagina.omgeving.value %} aria-current="page"{% endif %} href="{{ url_for('vms.index', product_code=pagina.product_code, omgeving_tab=code) }}">{{ code }} ({{ aantal }})</a></li>
+  {% endfor %}
+</ul></nav>
+{% if mag_wijzigen %}
+<div class="knoppen">
+  <a class="knop" href="{{ url_for('vms.new', product_code=pagina.product_code, omgeving_tab=pagina.omgeving.value) }}">+ VM toevoegen</a>
+  <a class="knop" href="{{ url_for('vms.link', product_code=pagina.product_code, omgeving_tab=pagina.omgeving.value) }}">Bestaande VM koppelen</a>
+</div>
+{% endif %}
+{% if pagina.rijen %}
+<table>
+  <caption class="visueel-verborgen">VM's in omgeving {{ pagina.omgeving.value }}</caption>
+  <thead><tr>
+    <th scope="col">Server_naam</th><th scope="col">Omgeving</th><th scope="col">Tier</th><th scope="col">Beheer</th><th scope="col">OS</th>
+    <th scope="col">OS_versie</th><th scope="col">AD_domain</th><th scope="col">Tenant</th>
+    <th scope="col">Tier_block_storage</th><th scope="col">VLAN</th><th scope="col">IP</th><th scope="col">Gedeeld</th>
+    {% if mag_wijzigen %}<th scope="col">Acties</th>{% endif %}
+  </tr></thead>
+  <tbody>
+    {% for r in pagina.rijen %}
+    <tr>
+      <th scope="row">{{ r.state.naam }}{% if r.bevindingen %} <abbr class="label label-w" title="{{ r.bevindingen | map(attribute='melding') | join(' ') }}">!</abbr>{% endif %}</th>
+      {{ cel(r, 'omgeving', 'DR-007') }}
+      {{ cel(r, 'tier', 'DR-006') }}
+      <td>{{ r.labels.beheer or '(leeg)' }}</td>
+      {{ cel(r, 'os', 'DR-008') }}
+      <td>{{ r.labels.os_versie or '(leeg)' }}</td>
+      {{ cel(r, 'ad_domain', 'DR-009') }}
+      {{ cel(r, 'tenant', 'DR-004') }}
+      {{ cel(r, 'tier_block_storage', 'DR-010') }}
+      <td>{{ r.state.vlan or '' }}</td>
+      <td>— (koppeling Zabbix on hold)</td>
+      <td>{% if r.producten | length > 1 %}{{ r.producten | join(', ') }}<br><span class="uitleg">eigenaar: {{ r.eigenaar }}</span>{% endif %}</td>
+      {% if mag_wijzigen %}
+      <td><a href="{{ url_for('vms.edit', product_code=pagina.product_code, object_id=r.id) }}">Wijzigen<span class="visueel-verborgen"> {{ r.state.naam }}</span></a>
+        <a href="{{ url_for('vms.unlink', product_code=pagina.product_code, object_id=r.id, omgeving_tab=pagina.omgeving.value) }}">Ontkoppelen<span class="visueel-verborgen"> {{ r.state.naam }}</span></a></td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="toelichting">A = automatisch afgeleid, H = handmatig overschreven, ! = zie de bevindingen hieronder.</p>
+{% for r in pagina.rijen if r.bevindingen %}{% if loop.first %}
+<section class="bevindingen" aria-labelledby="bevindingen-kop"><h2 id="bevindingen-kop">Bevindingen</h2>{% endif %}
+  {% with bevindingen=r.bevindingen, zonder_kop=true %}{% include "_bevindingen.html" %}{% endwith %}
+{% if loop.last %}</section>{% endif %}{% endfor %}
+{% else %}
+<p>Er zijn nog geen VM's in deze omgeving.</p>
+{% endif %}
+{% endblock %}
