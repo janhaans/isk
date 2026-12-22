@@ -51,10 +51,10 @@ def test_vr011_passende_server_van_het_product(refdata: ReferenceData) -> None:
     assert check_database_server(ADA_TST, None, {1}, refdata) == ()
 
 
-def test_vr011_server_van_ander_product_is_fout(refdata: ReferenceData) -> None:
+def test_vr011_server_van_ander_product_geeft_waarschuwing(refdata: ReferenceData) -> None:
     bevindingen = check_database_server(ADA_TST, DBST, {2}, refdata)
     assert [(b.niveau, b.melding) for b in bevindingen] == [
-        (Niveau.FOUT, "Database_server moet een server van dit product zijn.")
+        (Niveau.WAARSCHUWING, "Server MS-DBST-A01 hoort niet bij dit product.")
     ]
 
 

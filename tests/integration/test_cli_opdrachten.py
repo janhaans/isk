@@ -34,7 +34,7 @@ def test_db_upgrade_en_seed_vullen_een_nieuwe_database(runner: CliRunner) -> Non
     assert "staat op migratie 0002" in upgrade.output
     seed = runner.invoke(main, ["seed"])
     assert seed.exit_code == 0, seed.output
-    assert "Seed: 125 waarden toegevoegd." in seed.output
+    assert "Seed: 121 waarden toegevoegd." in seed.output
     assert "naamgevingsregel_versie: 13" in seed.output
 
 

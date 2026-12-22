@@ -23,19 +23,19 @@
       {% if f.voorstel.melding %}<span class="uitleg">{{ f.voorstel.melding }}</span>{% endif %}
       {% if f.voorstel.server_naam %}
       <button type="submit" class="secundair" name="actie" value="overnemen" formnovalidate
-              hx-post="{{ request.path }}" hx-vals='{"actie": "overnemen"}'>Overnemen</button>
+              hx-post="{{ request.path | urlencode }}" hx-vals='{"actie": "overnemen"}'>Overnemen</button>
       {% endif %}</p>
   </fieldset>
   <div class="veld">
     <label for="server_naam">Server_naam</label>
     <input id="server_naam" name="server_naam" maxlength="30" value="{{ f.invoer.server_naam }}"
-           aria-describedby="server_naam-uitleg" hx-post="{{ request.path }}" hx-trigger="change">
+           aria-describedby="server_naam-uitleg" hx-post="{{ request.path | urlencode }}" hx-trigger="change">
     <p class="uitleg" id="server_naam-uitleg">Omgeving, Tier en OS volgen uit de naam. Een afwijkende naam mag, met een waarschuwing.</p>
   </div>
   {% with bevindingen=f.bevindingen, kop='Controle van deze VM' %}{% include "_bevindingen.html" %}{% endwith %}
   {% if f.invoer.server_naam and not f.bevindingen %}<p class="uitleg">✓ voldoet aan NC-01</p>{% endif %}
   <p><button type="submit" name="actie" value="verversen" class="secundair" formnovalidate
-             hx-post="{{ request.path }}">Formulier bijwerken</button></p>
+             hx-post="{{ request.path | urlencode }}">Formulier bijwerken</button></p>
   <fieldset>
     <legend>Afgeleide velden (automatisch of handmatig)</legend>
     {{ afleidbaar('omgeving', 'Omgeving') }}

@@ -14,14 +14,14 @@
   <div class="veld">
     <label for="product_code">Product_code</label>
     <input id="product_code" name="product_code" maxlength="20" required value="{{ invoer.product_code }}"
-           aria-describedby="product_code-uitleg" hx-post="{{ request.path }}" hx-trigger="change">
-    <p class="uitleg" id="product_code-uitleg">2 tot 15 letters en cijfers, beginnend met een letter;
-      wordt opgeslagen in kleine letters.</p>
+           aria-describedby="product_code-uitleg" hx-post="{{ request.path | urlencode }}" hx-trigger="change">
+    <p class="uitleg" id="product_code-uitleg">Bij voorkeur 2 tot 15 letters en cijfers, beginnend met een
+      letter; anders volgt een waarschuwing. Wordt opgeslagen in kleine letters.</p>
   </div>
   {{ select('kavel', 'Kavel', opties.kavels, invoer.kavel, '— kies een kavel —', bijwerken=True) }}
-  <p><button type="submit" name="actie" value="verversen" class="secundair" formnovalidate hx-post="{{ request.path }}">Tenants van deze kavel tonen</button></p>
+  <p><button type="submit" name="actie" value="verversen" class="secundair" formnovalidate hx-post="{{ request.path | urlencode }}">Tenants van deze kavel tonen</button></p>
   {{ select('tenant_ap', 'Tenant_AP', opties.tenants, invoer.tenant_ap, '— automatisch / nog niet gekozen —',
-            'Alleen tenants van de gekozen kavel. Heeft de kavel één tenant, dan wordt die automatisch gekozen.') }}
+            'De tenants van de gekozen kavel staan bovenaan; een andere tenant geeft een waarschuwing. Heeft de kavel één tenant, dan wordt die automatisch gekozen.') }}
   {{ select('tenant_ot', 'Tenant_OT', opties.tenants_ot, invoer.tenant_ot, '— automatisch (DR-003) —',
             'Volgt uit Tenant_AP; kies alleen een tenant om daarvan af te wijken.') }}
   {{ select('kubernetes_cluster_ota', 'Kubernetes_cluster_OTA', opties.kubernetes_clusters_ota, invoer.kubernetes_cluster_ota) }}

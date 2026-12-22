@@ -96,6 +96,16 @@ def test_fr022_vm_in_test_wacht_op_tenant_ot_als_alleen_die_ontbreekt(
     assert vm_waits_for(vm, zonder_ot) == {"tenant": "Wacht op: Tenant_OT"}
 
 
+@pytest.mark.parametrize("platform", ["LB", "VA", "NS", "PD"])
+def test_vr004_platform_dat_geen_vm_is_geeft_waarschuwing(
+    ada: Eigenaar, refdata: ReferenceData, platform: str
+) -> None:
+    vm = derive_vm(_vm(f"{platform}-APPP-A01"), {}, ada, refdata)
+    vr004 = [b.niveau for b in check_vm(vm, ada, refdata, {}) if b.regel == "VR-004"]
+    assert vr004 == [Niveau.WAARSCHUWING]
+    assert (vm.platform, vm.os.waarde) == (None, None)
+
+
 def test_ar4_keuze_automatisch_zet_terug_en_ongewijzigd_blijft_ongewijzigd() -> None:
     veld = Veld("B", HAND, "C", "A")
     assert apply_choice(veld, "B") == veld

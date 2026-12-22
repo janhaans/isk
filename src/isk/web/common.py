@@ -19,6 +19,21 @@ def sessions() -> sessionmaker[Session]:
     return factory
 
 
+def request_value(naam: str) -> str:
+    """Lees een waarde uit het formulier, of anders uit de URL.
+
+    Het formulier gaat voor: `request.values` geeft de URL voorrang, waardoor een keuze in het
+    formulier verloren gaat als de URL dezelfde parameter heeft.
+
+    Args:
+        naam: Naam van het veld.
+
+    Returns:
+        De waarde, of een lege tekst.
+    """
+    return request.form.get(naam, request.args.get(naam, ""))
+
+
 def int_value(naam: str) -> int:
     """Lees een geheel getal uit formulier of URL.
 
@@ -29,7 +44,7 @@ def int_value(naam: str) -> int:
         Het getal, of 0 als het ontbreekt of ongeldig is.
     """
     try:
-        return int(request.values.get(naam, ""))
+        return int(request_value(naam))
     except ValueError:
         return 0
 
@@ -43,4 +58,4 @@ def text_value(naam: str) -> str | None:
     Returns:
         De tekst zonder spaties eromheen, of None als die leeg is.
     """
-    return request.values.get(naam, "").strip() or None
+    return request_value(naam).strip() or None

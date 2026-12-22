@@ -78,15 +78,28 @@ def test_dr002_kavel_met_meerdere_tenants_laat_tenant_leeg_en_onvolledig(
 
 
 @pytest.mark.parametrize(
-    ("code", "regel"),
-    [("a", "VR-001"), ("1ada", "VR-001"), ("ada-x", "VR-001"), ("", "VR-001")],
+    "code",
+    ["", "a/b", "nieuw", "x" * 16],
 )
-def test_fr003_vr001_ongeldige_product_code_wordt_geweigerd(
-    seeded: sessionmaker[Session], invoerder: Actor, code: str, regel: str
+def test_fr003_vr001_onbruikbare_product_code_wordt_geweigerd(
+    seeded: sessionmaker[Session], invoerder: Actor, code: str
 ) -> None:
     with pytest.raises(ValidationFailedError) as exc:
         create_product(seeded, invoerder, ProductInvoer("X", code, "ALGEMEEN"))
-    assert regel in _fouten(exc)
+    assert "VR-001" in _fouten(exc)
+
+
+def test_ar10_afwijkende_productgegevens_worden_opgeslagen_met_waarschuwingen(
+    seeded: sessionmaker[Session], invoerder: Actor
+) -> None:
+    invoer = ProductInvoer("X", "1-ada", "OT", "10000141", kubernetes_cluster_ota="MCP_PROD")
+    create_product(seeded, invoerder, invoer)
+    view = get_product(seeded, "1-ada")
+    assert view.state.tenant_ap.waarde == "10000141"
+    assert _regels(view.bevindingen) >= {
+        (regel, Niveau.WAARSCHUWING) for regel in ("VR-001", "VR-002", "VR-003", "FR-007")
+    }
+    assert {b.niveau for b in view.bevindingen} == {Niveau.WAARSCHUWING}
 
 
 def test_fr003_vr001_dubbele_product_code_wordt_geweigerd(
@@ -97,8 +110,8 @@ def test_fr003_vr001_dubbele_product_code_wordt_geweigerd(
         create_product(seeded, invoerder, ProductInvoer("Ander", "ADA", "ZORRO"))
 
 
-@pytest.mark.parametrize("kavel", ["OT", "BESTAAT_NIET", None])
-def test_fr004_vr002_alleen_een_actieve_productkavel(
+@pytest.mark.parametrize("kavel", ["BESTAAT_NIET", None])
+def test_fr004_vr002_kavel_is_verplicht_en_bestaat(
     seeded: sessionmaker[Session], invoerder: Actor, kavel: str | None
 ) -> None:
     with pytest.raises(ValidationFailedError) as exc:
@@ -111,32 +124,36 @@ def test_fr001_productnaam_is_verplicht(seeded: sessionmaker[Session], invoerder
         create_product(seeded, invoerder, ProductInvoer("  ", "xyz", "ALGEMEEN"))
 
 
-def test_fr005_vr003_tenant_van_andere_kavel_is_fout_bij_invoer(
+def test_fr005_vr003_onbekende_tenant_wordt_geweigerd(
     seeded: sessionmaker[Session], invoerder: Actor
 ) -> None:
     with pytest.raises(ValidationFailedError) as exc:
-        create_product(seeded, invoerder, ProductInvoer("X", "xyz", "ALGEMEEN", "10000141"))
+        create_product(seeded, invoerder, ProductInvoer("X", "xyz", "ALGEMEEN", "1"))
     assert "VR-003" in _fouten(exc)
 
 
-def test_fr005_keuzelijst_toont_alleen_tenants_van_de_kavel(
+def test_fr005_keuzelijst_toont_eerst_de_tenants_van_de_kavel(
     seeded: sessionmaker[Session],
 ) -> None:
     opties = form_options(seeded, "ADR")
-    assert [t.code for t in opties.tenants] == ["10000083", "10000087"]
-    assert "OT" not in [k.code for k in opties.kavels]
+    assert [t.code for t in opties.tenants][:2] == ["10000083", "10000087"]
+    assert len(opties.tenants) == 9
+    assert all("(hoort niet bij deze kavel)" in t.label for t in opties.tenants[2:])
+    assert (opties.kavels[-1].code, opties.kavels[-1].label) == ("OT", "O&T (geen productkavel)")
 
 
 def test_fr007_clusterlijsten_per_omgeving(seeded: sessionmaker[Session]) -> None:
     opties = form_options(seeded, None)
-    assert [c.code for c in opties.kubernetes_clusters_ota] == ["MCP_OTA"]
-    assert [c.code for c in opties.kubernetes_clusters_p] == ["MCP_PROD"]
+    assert opties.tenants == ()
+    assert [c.code for c in opties.kubernetes_clusters_ota] == ["MCP_OTA", "MCP_PROD"]
+    assert [c.code for c in opties.kubernetes_clusters_p] == ["MCP_PROD", "MCP_OTA"]
+    assert opties.kubernetes_clusters_p[1].label.endswith("(bedient niet P)")
 
 
-def test_fr007_cluster_dat_de_omgeving_niet_bedient_wordt_geweigerd(
+def test_fr007_onbekend_cluster_wordt_geweigerd(
     seeded: sessionmaker[Session], invoerder: Actor
 ) -> None:
-    invoer = ProductInvoer("X", "xyz", "ALGEMEEN", "10000083", kubernetes_cluster_ota="MCP_PROD")
+    invoer = ProductInvoer("X", "xyz", "ALGEMEEN", "10000083", kubernetes_cluster_ota="ONZIN")
     with pytest.raises(ValidationFailedError) as exc:
         create_product(seeded, invoerder, invoer)
     assert "FR-007" in _fouten(exc)
@@ -162,11 +179,11 @@ def test_fr008_kavelwissel_toont_eerst_impactoverzicht(
     uitkomst = _wijzig(seeded, invoerder, invoer, bevestigd=False)
     assert not uitkomst.opgeslagen  # type: ignore[attr-defined]
     impact = uitkomst.impact  # type: ignore[attr-defined]
-    assert ("VR-003", Niveau.ONVOLLEDIG) in _regels(impact.nieuwe_bevindingen)
+    assert ("VR-003", Niveau.WAARSCHUWING) in _regels(impact.nieuwe_bevindingen)
     assert get_product(seeded, "ada").state.kavel == "ALGEMEEN"
 
 
-def test_fr009_kavelwissel_houdt_tenant_en_geeft_onvolledig(
+def test_fr009_kavelwissel_houdt_tenant_en_geeft_waarschuwing(
     seeded: sessionmaker[Session], invoerder: Actor
 ) -> None:
     create_product(seeded, invoerder, ADA)
@@ -175,7 +192,7 @@ def test_fr009_kavelwissel_houdt_tenant_en_geeft_onvolledig(
     view = get_product(seeded, "ada")
     assert view.state.kavel == "OLAV"
     assert view.state.tenant_ap.waarde == "10000083"
-    assert ("VR-003", Niveau.ONVOLLEDIG) in _regels(view.bevindingen)
+    assert ("VR-003", Niveau.WAARSCHUWING) in _regels(view.bevindingen)
 
 
 def test_fr008_tenantwijziging_herberekent_tenant_ot(

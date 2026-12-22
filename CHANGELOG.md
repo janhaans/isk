@@ -17,8 +17,12 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 ### Gewijzigd — Stap 1.4
 
+- Geen restricties op handmatige invoer (AR-10, PRD 1.5): afwijkende invoer wordt opgeslagen met een waarschuwing. Dat geldt nu ook voor beheerservers (`B`), `OTA` en DEVO-machines (VR-020), het formaat van Product_code (VR-001), Kavel (VR-002), Tenant_AP (VR-003), Kubernetes-clusters (FR-007), een Database_server van een ander product (VR-011) en een OS_versie van een ander OS (nieuw: VR-025). Keuzelijsten tonen eerst wat past en daarna de overige waarden. Alleen invoer die technisch niet op te slaan is, geeft nog een fout.
+- OS terugzetten laat een gekozen OS_versie staan, met waarschuwing VR-025; voorheen werd zij gewist.
+- NC-01 en RD-10 kennen alleen nog de platforms `MS` en `LX`; `LB`, `VA`, `NS` en `PD` zijn geen VM's en vervallen als keuze (NC-01, RD-10, FR-041, DR-005, PRD 1.5). Een zelf ingevoerde naam met zo'n platform geeft waarschuwing VR-004. De beginwaarden (versie 1 van NC-01) zijn gecorrigeerd omdat er nog geen productiedatabase is; een bestaande testdatabase houdt de oude waarden en moet opnieuw worden aangemaakt. Handmatige teststap: "VM toevoegen" → Platform toont alleen MS en LX; de naam `PD-APPP-A01` geeft een waarschuwing.
 - Bevindingen noemen het onderdeel (bijv. de Server_naam); productoverzicht en product tellen de bevindingen van VM's mee.
 - De audit trail legt een gewijzigde veldstatus vast als aparte regel (`<veld>.veldstatus`, FR-134).
+- De gekozen omgeving op het VM-formulier gaat voor de omgeving in het webadres; zonder HTMX won het webadres.
 - Een gelijktijdige wijziging tussen lezen en schrijven geeft HTTP 409 in plaats van een onverwachte fout (NFR-021).
 
 ### Opmerkingen — Stap 1.4
@@ -34,7 +38,7 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 1. `uv run isk db upgrade`, `uv run isk serve --dev`, aanmelden als beheerder, product `tstada` (Algemeen, 10000083 VGA) en `tstuzi` (ZorgTSP (UZI), 10000111) aanmaken.
 2. `tstada` → VM's → P → "VM toevoegen": platform MS, rol DBS → voorstel → "Overnemen" → OS_versie 2022, Beheer Managed → Opslaan → DB, MSP, 10000083 (A).
 3. "Wijzigen", Tier FE → markering H → "Terugzetten" → bevestigen → DB (A).
-4. Naam `MS-APPB-A01` toevoegen → geweigerd met de beheerdomein-melding.
+4. Omgeving A kiezen en naam `MS-APPB-A01` toevoegen → opgeslagen in A met de beheerdomein-waarschuwing; hetzelfde voor `MS-DEVO-001`.
 5. `tstuzi` → "Bestaande VM koppelen" → zoeken op `DBS` → Koppelen → kolom Gedeeld toont beide producten.
 6. File Share `\\test-fs01\gedeeld` (O, P) toevoegen bij `tstada`.
 7. `tstada` verwijderen → overzicht noemt de gedeelde VM met nieuwe eigenaar `tstuzi` → bevestigen → de VM staat bij `tstuzi` met AD_domain UZIP.

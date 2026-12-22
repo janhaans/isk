@@ -117,7 +117,7 @@ def test_ongeldige_definitie_geeft_fout(definitie: dict[str, Any]) -> None:
 
 def test_fr086_nc01_validatieregel_wordt_ingelezen(regelset: Regelset) -> None:
     rule = regelset.server_naam
-    assert rule.platforms == frozenset({"MS", "LX", "LB", "VA", "NS", "PD"})
+    assert rule.platforms == frozenset({"MS", "LX"})
     assert [g.waarde for g in rule.geweigerde_omgevingen] == ["B", "OTA"]
     assert [p.naam for p in rule.geweigerde_patronen] == ["DEVO"]
     assert rule.volgnummer_cijfers == 2

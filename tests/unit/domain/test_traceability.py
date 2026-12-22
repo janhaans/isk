@@ -25,7 +25,7 @@ NC_IDS = sorted(set(re.findall(r"^\| (NC-\d{2}) \|", PRD, re.MULTILINE)))
 
 def test_nfr054_prd_bevat_de_verwachte_ids() -> None:
     assert len(DR_IDS) == 33
-    assert len(VR_IDS) == 23  # VR-001 t/m VR-024 zonder het vervallen VR-019
+    assert len(VR_IDS) == 24  # VR-001 t/m VR-025 zonder het vervallen VR-019
     assert "VR-019" not in VR_IDS
     assert len(NC_IDS) == 9
 

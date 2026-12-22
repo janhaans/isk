@@ -11,7 +11,7 @@ Dit document beschrijft welke gegevens de ISK bevat, waar ze vandaan komen en ho
 1. **Eén ISK per product.** Elk product heeft precies één infrastamkaart. Wijzigingen in de tijd worden vastgelegd als versies van die ISK.
 2. **Desired en Live.** De ISK beschrijft vooral de gewenste toestand (*Desired*). Een klein deel beschrijft de operationele toestand (*Live*). De kolom **State** geeft aan welke van de twee het is.
 3. **Automatisch waar het kan.** Elk veld dat met een naamgevingsconventie of afleidingsregel kan worden bepaald, wordt automatisch ingevuld. Kan een veld maar gedeeltelijk worden bepaald, dan krijgt de gebruiker een voorstel.
-4. **Handmatig gaat altijd voor.** Elke automatisch ingevulde waarde kan handmatig worden gewijzigd. Een handmatig gewijzigde waarde wordt daarna **nooit meer automatisch overschreven**. Alleen de gebruiker kan haar terugzetten naar de automatische waarde.
+4. **Handmatig gaat altijd voor.** Elke automatisch ingevulde waarde kan handmatig worden gewijzigd. Een handmatig gewijzigde waarde wordt daarna **nooit meer automatisch overschreven**. Alleen de gebruiker kan haar terugzetten naar de automatische waarde. **Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer.** Wijkt invoer af van een conventie of regel in dit document, dan geeft de applicatie een waarschuwing en slaat zij de waarde op. Alleen wat technisch niet op te slaan is (een leeg sleutelveld, een dubbele naam, een waarde die niet in de referentiedata staat of te lang is), wordt geweigerd.
 5. **OTAP-spiegeling.** De infrastructuur van Ontwikkel, Test en Acceptatie is een afspiegeling van Productie. Uitzondering: **Ontwikkel en Test zijn altijd enkelvoudig uitgevoerd**, dus zonder loadbalancer en zonder databasecluster. In Acceptatie en Productie staan alleen OLTP-databases in een cluster.
 6. **Onbekend is leeg.** Is een gegeven (nog) onbekend, dan blijft het veld leeg.
 7. **Bronnen.** Veel gegevens komen uit het PSA (Project Start Architecture) en indirect uit Sparx EA. Voorlopig worden ze handmatig ingevoerd. Later kunnen ze worden ingelezen uit een export in CSV of JSON.
@@ -77,7 +77,7 @@ Elk product hoort bij precies één kavel en wordt gedeployed in Ontwikkel, Test
 | Productnaam | D | PSA | Handmatig | Verplicht | |
 | Product_code | D | PSA | Handmatig | Verplicht, uniek. Wordt opgeslagen in **kleine letters**. | bijv. `ada` |
 | Kavel | D | PSA | Selectie (enkel) | Verplicht | RD-01 |
-| Tenant_AP | D | PSA | Selectie (enkel) | Alleen tenants die bij de kavel horen (RD-02) | RD-02 |
+| Tenant_AP | D | PSA | Selectie (enkel) | Bij voorkeur een tenant die bij de kavel hoort (RD-02); een andere tenant geeft een waarschuwing | RD-02 |
 | Tenant_OT | D | | Automatisch | Is Tenant_AP een Landingzone-tenant, dan de O&T-tenant (10000067). Is het een Greenfield-tenant, dan gelijk aan Tenant_AP. | RD-02 |
 | Kubernetes_cluster_OTA | D | PSA | Selectie (enkel), optioneel | Geldt voor Ontwikkel, Test en Acceptatie | RD-03 |
 | Kubernetes_cluster_P | D | PSA | Selectie (enkel), optioneel | Geldt voor Productie | RD-03 |
@@ -88,7 +88,7 @@ Een product heeft per omgeving 0 of meer VM's. Producten kunnen VM's delen. Een 
 
 | Kolom | State | Bron | Invoer | Regel / validatie | Waarden |
 |-|-|-|-|-|-|
-| Server_naam | D | PSA | Voorstel | NC-01. De applicatie stelt een naam voor op basis van platform, rol, omgeving en kavel; de gebruiker vult het volgnummer aan. Een afwijkende naam geeft een waarschuwing. Omgevingsletters `B` en `OTA` zijn niet toegestaan: die komen bij producten niet voor. | bijv. `MS-APPP-A01` |
+| Server_naam | D | PSA | Voorstel | NC-01. De applicatie stelt een naam voor op basis van platform, rol, omgeving en kavel; de gebruiker vult het volgnummer aan. Een afwijkende naam geeft een waarschuwing. Beheerservers (omgevingsletter `B`), `OTA`-servers en DEVO-machines (`MS-DEVO-…`) komen bij producten normaal niet voor; handmatig toevoegen kan en geeft een waarschuwing. | bijv. `MS-APPP-A01` |
 | Tier | D | | Automatisch | Uit het ALIAS-deel van Server_naam (RD-06) | FE \| BE \| DB \| Reporting \| Batch |
 | Omgeving | D | | Automatisch | Uit het OMGEVING-deel van Server_naam | O \| T \| A \| P |
 | Tenant | D | | Automatisch | Tenant_AP of Tenant_OT van het product, afhankelijk van de omgeving | RD-02 |
@@ -96,7 +96,7 @@ Een product heeft per omgeving 0 of meer VM's. Producten kunnen VM's delen. Een 
 | VLAN | D | PSA | Handmatig | | |
 | IP | L | Zabbix | Automatisch | **On hold**, nu niet van toepassing | |
 | OS | D | PSA | Automatisch | Uit het PLATFORM-deel van Server_naam: `MS` → Windows, `LX` → Ubuntu | Windows \| Ubuntu |
-| OS_versie | D | PSA | Selectie (enkel) | Afhankelijk van OS | RD-07 |
+| OS_versie | D | PSA | Selectie (enkel) | Afhankelijk van OS; een versie van een ander OS geeft een waarschuwing | RD-07 |
 | AD_domain | D | | Automatisch | Korte code (hoofdletters) van het domein bij kavel + omgeving (RD-04) | MSO \| MST \| MSA \| MSP \| UZIO \| UZIT \| UZIA \| UZIP |
 | Tier_block_storage | D | | Automatisch | Standaard Tier1 | Tier1 \| Tier2 \| Tier3 |
 | DFW_tag | D | | — | **Toekomstig**, nu niet van toepassing | |
@@ -199,7 +199,7 @@ Een product bestaat uit 0 of meer portalen en API's.
 |-|-|-|-|-|-|
 | Naam | D | PSA | Handmatig | Volgens de *Domeingerichte applicatie-referentiearchitectuur* | |
 | Context | D | PSA | Selectie (enkel) | | RD-05 |
-| Type | D | PSA | Selectie (enkel) | Bij een context die alleen een backend heeft (RD-05), is Portaal niet toegestaan | Portaal \| RestAPI \| SoapService |
+| Type | D | PSA | Selectie (enkel) | Bij een context die alleen een backend heeft (RD-05), geeft Portaal een waarschuwing | Portaal \| RestAPI \| SoapService |
 | Endpoint_FE (per omgeving) | D | | Automatisch | NC-02. Leeg bij RestAPI en SoapService. | bijv. `ada-web-klant-dev.mso.mhsrijk.nl` |
 | Endpoint_BE (per omgeving) | D | | Automatisch | NC-03 | bijv. `ada-app-klant.msp.mhscibg.nl` |
 | Endpoint_extern_koppelvlak | D | Koppelvlak | Automatisch | NC-08. Per omgeving, behalve bij Systeem Zoek, Levering en Verwerking (één endpoint). | bijv. `acceptatie.beheer.ada.cibg.nl`, `api.ada.nl/zoeken` |
@@ -322,7 +322,7 @@ Geen \| ADFS \| Big Login \| minvws login \| Email login \| DigiD \| DigiD macht
 
 | ID | Veld | Conventie | Voorbeeld |
 |-|-|-|-|
-| NC-01 | Server_naam | `{PLATFORM}-{ALIAS}{OMGEVING}-{KAVEL}{VOLGNUMMER}`. PLATFORM: MS, LX, LB, VA, NS, PD. ALIAS: RD-06. OMGEVING: O, T, A, P. KAVEL: RD-01. VOLGNUMMER: 2 cijfers. | `MS-WEBP-A01`, `MS-APPT-A01` |
+| NC-01 | Server_naam | `{PLATFORM}-{ALIAS}{OMGEVING}-{KAVEL}{VOLGNUMMER}`. PLATFORM: MS, LX. ALIAS: RD-06. OMGEVING: O, T, A, P. KAVEL: RD-01. VOLGNUMMER: 2 cijfers. | `MS-WEBP-A01`, `MS-APPT-A01` |
 | NC-02 | Endpoint_FE | O/T: `{product_code}-web-{context}-dev.{domein}`. A/P: `{product_code}-web-{context}.{domein}` | `ada-web-klant-dev.mst.mhsrijk.nl` |
 | NC-03 | Endpoint_BE | `{product_code}-app-{context}.{domein}` | `ada-app-systeemzoek.msa.mhscibg.nl` |
 | NC-04 | LB_VIP_naam | `{product_code}-{acceptatie\|productie}-{fe\|be}` | `ada-acceptatie-be` |

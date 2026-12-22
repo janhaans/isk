@@ -62,9 +62,23 @@ class VmRefs:
             ouder: Voor `os_versie`: het OS.
 
         Returns:
-            De waarde, of None.
+            De waarde, of None. Een versie van een ander OS telt ook (VR-025), maar een versie
+            van het gevraagde OS gaat voor.
         """
-        return next((i for i in self.items(veld) if i.code == code and i.ouder == ouder), None)
+        gevonden = [i for i in self.items(veld) if i.code == code]
+        return next((i for i in gevonden if i.ouder == ouder), gevonden[0] if gevonden else None)
+
+    def os_per_versie(self) -> dict[str, frozenset[str]]:
+        """Geef per OS_versie de OS'en waar zij bij hoort (VR-025).
+
+        Returns:
+            De OS-codes per versiecode.
+        """
+        versies = self.items("os_versie")
+        return {
+            v.code: frozenset(i.ouder for i in versies if i.code == v.code and i.ouder)
+            for v in versies
+        }
 
     def id(self, veld: str, code: str | None, ouder: str | None = None) -> int | None:
         """Geef de databasesleutel bij een code.

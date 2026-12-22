@@ -3,10 +3,17 @@
 | Kenmerk | Waarde |
 |-|-|
 | Document | PRD Infrastamkaart-applicatie |
-| Versie | 1.4 |
-| Datum | 2026-12-21 |
+| Versie | 1.5 |
+| Datum | 2026-12-22 |
 | Status | Concept; alle open vragen beantwoord |
 | Bronnen | `docs/ISK_data_v2.md` (leidend datamodel), `docs/Prompt_PRD_Infrastamkaart.md` (beslissingen B-1 t/m B-11), `Template_Infrastamkaart_v0.51.xlsx` (alleen referentie, niet geraadpleegd) |
+
+**Wijzigingen in versie 1.5** (besluit van de opdrachtgever, 2026-12-22):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| NC-01, platforms | Een VM heeft platform `MS` of `LX`. `LB`, `VA`, `NS` en `PD` zijn geen geldige platforms voor een VM; dit vervangt de platformlijst uit B-3. | NC-01 en RD-10 bevatten alleen `MS` en `LX`, ook in `ISK_data_v2.md`. De keuzelijst Platform toont alleen deze twee. Een zelf ingevoerde naam met een ander platform geeft waarschuwing VR-004, volgens AR-10. FR-041, DR-005, DR-008, VR-004, §15.1 en A-05 aangepast. |
+| Geen restricties op handmatige invoer | Handmatig moet alles ingevuld kunnen worden; dat geldt voor alle invoer. Wijkt invoer af van een conventie, keuzelijstfilter of regel, dan volgt een **Waarschuwing** en nooit een weigering. Ook beheerservers (`B`), `OTA` en DEVO-machines zijn handmatig toe te voegen. Dit vervangt de uitzonderingen uit besluit 1.4 en de weigering uit Q-01, Q-10 en Q-14. | VR-001 (formaat), VR-002, VR-003, VR-011, VR-020 en FR-007 worden W; nieuw is VR-025 (OS_versie past niet bij OS). Keuzelijsten tonen eerst wat past en daarna de overige waarden. Een **Fout** blijft alleen voor invoer die technisch niet op te slaan is (AR-10). FR-005, FR-007, FR-009, FR-043, FR-056, FR-060, FR-086, §1.4, §3, US-03.01, DR-002, DR-007, DR-024, §15.1, A-02, A-37 en A-41 aangepast. |
 
 **Wijzigingen in versie 1.4** (besluiten van de opdrachtgever, 2026-12-21):
 
@@ -120,7 +127,7 @@ Een interne webapplicatie die per product precies één Infrastamkaart (ISK) bij
 | `DFW_tag` | Veld bestaat in het datamodel, verborgen/gemarkeerd als "toekomstig"; geen afleiding. | B-11 |
 | Extra velden uit de Excel-template die niet in `ISK_data_v2.md` staan | VLAN-namen, IP-reeksen, diskindeling, IIS/.NET-versie, agents, certificaten, service accounts, healthcheck, sticky sessions. (Het veld `VLAN` uit v2 §3.3 is wél in scope.) | P |
 | vSphere-clusters (CL01, CL05, CL07, CL09, CL11) | Niet in het datamodel; het model moet uitbreidbaar zijn. | B-10 |
-| Servers met omgevingsletter `B` (Beheerdomein) | Vallen buiten de ISK en worden geweigerd. | B-3, v2 §3.3 |
+| Servers met omgevingsletter `B` (Beheerdomein) | Vallen buiten de ISK. Handmatig toevoegen kan en geeft een waarschuwing (VR-020). | B-3, v2 §3.3 |
 | Meertaligheid | Alleen Nederlands. | P, A-34 |
 | Dummyproducten | Geen dummykenmerk, watermerk of voorbeelddata in de applicatie; testen gebeurt met een gewone test-ISK die daarna wordt verwijderd (E7). | Besluit 1.2 |
 | Archiveren van producten | Geen status "uit dienst"; een product wordt verwijderd of blijft bestaan. | Besluit 1.2, A-25 |
@@ -213,7 +220,7 @@ Een geauthenticeerde gebruiker die nog niet bekend is, wordt automatisch aangema
 | **Backend-context** | Context die alleen door een backend wordt geïmplementeerd: Systeem Zoek, Levering, Verwerking. |
 | **Endpoint_FE / Endpoint_BE** | Interne DNS-naam van de frontend resp. backend van een portaal/API, per omgeving. |
 | **Endpoint_extern_koppelvlak** | Externe URL/hostnaam waarlangs het koppelvlak bereikbaar is. |
-| **DEVO** | Ontwikkelwerkplek-machines (`MS-DEVO-001`, `MS-DEVO-U01`). Horen niet in een ISK; de applicatie weigert deze servernamen (VR-020, Q-14). |
+| **DEVO** | Ontwikkelwerkplek-machines (`MS-DEVO-001`, `MS-DEVO-U01`). Horen niet in een ISK; handmatig toevoegen kan en geeft een waarschuwing (VR-020). |
 | **DFW** | Distributed Firewall (NSX); tags zijn toekomstig. |
 | **Test-ISK** | Een gewoon product dat een gebruiker aanmaakt om de applicatie te testen. Heeft geen apart kenmerk; wordt na gebruik met "Product verwijderen" (E7) weggehaald. |
 | **Placeholder** | Tijdelijke standaardwaarde die "nog niet bekend" betekent (bijv. `https://mcp-ota.placeholder.invalid:6443`). |
@@ -280,7 +287,7 @@ Epics:
 **US-03.01 VM toevoegen.** Als invoerder wil ik een VM aan een product toevoegen.
 - *Gegeven* product `ada` (kavel Algemeen, `Tenant_AP` VGA), *wanneer* ik VM `MS-WEBA-A01` toevoeg, *dan* zijn automatisch ingevuld: Tier FE, Omgeving A, Tenant 10000083 VGA, OS Windows, AD_domain MSA, Tier_block_storage Tier1.
 - *Gegeven* datzelfde product, *wanneer* ik `MS-WEBT-A01` toevoeg, *dan* is Tenant 10000067 O/T en AD_domain MST.
-- *Wanneer* ik `MS-APPB-A01` invoer, *dan* wordt de invoer geweigerd met "Servers in het beheerdomein (omgevingsletter B) vallen buiten de ISK".
+- *Wanneer* ik `MS-APPB-A01` invoer, *dan* wordt de VM opgeslagen in de gekozen omgeving, met de waarschuwing "Servers in het beheerdomein (omgevingsletter B) vallen buiten de ISK."
 
 **US-03.02 Bestaande VM delen.** Als invoerder wil ik een VM van een ander product aan mijn product koppelen.
 - *Gegeven* VM `MS-DBSP-A01` hoort bij product `ada`, *wanneer* ik hem via "Bestaande VM koppelen" aan product `dmo` koppel, *dan* toont de VM-detailpagina beide producten en is de VM niet gedupliceerd.
@@ -392,13 +399,13 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 |-|-|-|-|
 | FR-001 | Een product heeft de velden uit v2 §3.2 (Productnaam, Product_code, Kavel, Tenant_AP, Tenant_OT, Kubernetes_cluster_OTA, Kubernetes_cluster_P). | M | v2 §3.2, P |
 | FR-002 | Bij het aanmaken van een product ontstaan in dezelfde transactie de ISK en de vastlegging van de regelset (actuele versie van elke NC en KT). Een product zonder ISK of een ISK zonder product kan niet bestaan (databaseconstraint + domeinregel). | M | P, v2 §1.1 |
-| FR-003 | `Product_code` wordt bij invoer genormaliseerd naar kleine letters (DR-001), is verplicht en uniek over alle producten, en voldoet aan VR-001. | M | v2 §3.2, B-5, A-02 |
+| FR-003 | `Product_code` wordt bij invoer genormaliseerd naar kleine letters (DR-001), is verplicht en uniek over alle producten, en voldoet bij voorkeur aan het formaat van VR-001. | M | v2 §3.2, B-5, A-02 |
 | FR-004 | `Kavel` is verplicht en kan alleen een actieve productkavel zijn (RD-01, kolom Productkavel = Ja). | M | v2 RD-01, B-4, B-10 |
-| FR-005 | De keuzelijst `Tenant_AP` toont alleen actieve tenants die via de koppeltabel kavel↔tenant aan de kavel van het product gekoppeld zijn en niet van soort O&T zijn. | M | B-10, v2 RD-02 |
+| FR-005 | De keuzelijst `Tenant_AP` toont bovenaan de actieve tenants die via de koppeltabel kavel↔tenant aan de kavel van het product gekoppeld zijn en niet van soort O&T zijn. Daaronder staan de overige actieve tenants met de toelichting "hoort niet bij deze kavel"; zo'n keuze geeft waarschuwing VR-003 (AR-10). | M | B-10, v2 RD-02 |
 | FR-006 | `Tenant_OT` wordt afgeleid volgens DR-003. | M | B-10, v2 §3.2 |
-| FR-007 | `Kubernetes_cluster_OTA` en `Kubernetes_cluster_P` zijn optioneel. De lijst voor `_OTA` toont clusters met omgevingen O, T en A; de lijst voor `_P` clusters met omgeving P. | M | v2 §3.2, RD-03, B-7 |
+| FR-007 | `Kubernetes_cluster_OTA` en `Kubernetes_cluster_P` zijn optioneel. De lijst voor `_OTA` toont clusters met omgevingen O, T en A; de lijst voor `_P` clusters met omgeving P. De overige clusters staan daaronder; zo'n keuze geeft een waarschuwing (AR-10). | M | v2 §3.2, RD-03, B-7 |
 | FR-008 | Wijziging van `Product_code`, `Kavel` of `Tenant_AP` toont vóór opslaan een impactoverzicht (afgeleide waarden die wijzigen, overschreven waarden die blijven, bevindingen die ontstaan) en vraagt bevestiging. | S | A-35, A-36 |
-| FR-009 | Wordt de kavel gewijzigd en hoort `Tenant_AP` niet bij de nieuwe kavel, dan blijft de waarde staan en ontstaat bevinding VR-003 van niveau Onvolledig (opslaan van andere wijzigingen blijft mogelijk; definitief publiceren is geblokkeerd tot een tenant van de nieuwe kavel is gekozen). | M | A-35 |
+| FR-009 | Wordt de kavel gewijzigd en hoort `Tenant_AP` niet bij de nieuwe kavel, dan blijft de waarde staan en ontstaat waarschuwing VR-003. | M | A-35 |
 | FR-010 | Een product kan met al zijn gegevens worden verwijderd volgens §5.7 (FR-100 t/m FR-105). Archiveren (status "uit dienst") bestaat niet. | M | Besluit 1.2, A-25 |
 | FR-011 | Elk product legt `aangemaakt_op`, `aangemaakt_door`, `gewijzigd_op`, `gewijzigd_door` en een `versie_teller` (optimistic locking) vast. | M | P (audit), A-29 |
 
@@ -423,9 +430,9 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | ID | Requirement | Prio | Herkomst |
 |-|-|-|-|
 | FR-040 | VM: velden volgens v2 §3.3 en §6.3.2. Een VM wordt eenmalig vastgelegd (`Server_naam` globaal uniek) en kan aan 1..n producten gekoppeld zijn. | M | v2 §3.3, P |
-| FR-041 | Bij het toevoegen van een VM kiest de gebruiker platform, rol (alias) en omgeving; de applicatie doet een `Server_naam`-voorstel (DR-005). De gebruiker kan ook een vrije naam invoeren; die wordt gevalideerd (VR-004 t/m VR-007). | M | B-3, v2 NC-01 |
+| FR-041 | Bij het toevoegen van een VM kiest de gebruiker platform (alleen `MS` of `LX`: de platforms met een OS-koppeling in RD-10), rol (alias) en omgeving; de applicatie doet een `Server_naam`-voorstel (DR-005). De gebruiker kan ook een vrije naam invoeren; die wordt gevalideerd (VR-004 t/m VR-007). | M | B-3, v2 NC-01 |
 | FR-042 | "Bestaande VM koppelen": zoeken op `Server_naam` en een bestaande VM aan het product koppelen. Ontkoppelen verwijdert de VM alleen als geen enkel product hem meer gebruikt en de gebruiker dat bevestigt. | M | P (veel-op-veel) |
-| FR-043 | Een VM hoort bij precies één omgeving (kolom `vm.omgeving`, O/T/A/P). Servers met omgevingsdeel `OTA` of `B` worden geweigerd (VR-020). | M | v2 §3.3, Q-01 |
+| FR-043 | Een VM hoort bij precies één omgeving (kolom `vm.omgeving`, O/T/A/P). Servers met omgevingsdeel `OTA` of `B` geven een waarschuwing (VR-020); de omgeving is dan de omgeving die de gebruiker kiest. | M | v2 §3.3, Q-01 |
 | FR-044 | `DFW_tag` bestaat in het datamodel, wordt in invoerschermen niet getoond en in de ISK-weergave/PDF niet opgenomen; in het datamodeloverzicht (docs) gemarkeerd als "toekomstig". | M | B-11 |
 | FR-045 | `IP` bestaat in het datamodel (State Live, Bron Zabbix), is in v1 alleen-lezen en leeg, en wordt in de UI getoond als "— (koppeling Zabbix on hold)". | M | P, v2 §3.3 |
 | FR-046 | File Share: velden `File_Share` (globaal uniek) en `Omgeving` (meervoudig, O/T/A/P). Kan aan 1..n producten gekoppeld zijn; koppelen/ontkoppelen zoals FR-042. | M | v2 §3.4, A-07 |
@@ -445,8 +452,8 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 
 | ID | Requirement | Prio | Herkomst |
 |-|-|-|-|
-| FR-060 | Bevindingen hebben één van drie niveaus: **Fout** (opslaan geweigerd), **Onvolledig** (opslaan mag; definitief publiceren geblokkeerd), **Waarschuwing** (niets geblokkeerd; bij definitief publiceren expliciet bevestigen). | M | P, A-16 |
-| FR-061 | Alle validatieregels VR-001 t/m VR-024 (§7.3) worden geïmplementeerd met het daar genoemde niveau en de daar genoemde meldingstekst. | M | B-3, B-5, B-9, v2 |
+| FR-060 | Bevindingen hebben één van drie niveaus: **Fout** (opslaan geweigerd; alleen voor invoer die technisch niet op te slaan is, AR-10), **Onvolledig** (opslaan mag; definitief publiceren geblokkeerd), **Waarschuwing** (niets geblokkeerd; bij definitief publiceren expliciet bevestigen). | M | P, A-16 |
+| FR-061 | Alle validatieregels VR-001 t/m VR-025 (§7.3) worden geïmplementeerd met het daar genoemde niveau en de daar genoemde meldingstekst. | M | B-3, B-5, B-9, v2 |
 | FR-062 | Het tabblad "Volledigheid" toont alle bevindingen van het product gegroepeerd per niveau en per onderdeel, elk met een link naar het betreffende veld. | M | P |
 | FR-063 | De lijst "verplicht voor definitief" is: Productnaam, Product_code, Kavel, Tenant_AP; per VM: Server_naam, Tier, Omgeving, Beheer, OS, OS_versie; per database: Database_naam, Database_rol, RDBMS, RDBMS_versie, plus Database_server of Cluster volgens FR-049; per portaal/API: Naam, Context, Type. Ontbreken = niveau Onvolledig. | M | v2 (Verplicht), A-16 |
 | FR-064 | Een lege State of Bron blokkeert niets en wordt niet als ontbrekend gemeld. | M | B-1 |
@@ -476,7 +483,7 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | FR-083 | Vóór opslaan toont de applicatie een voorbeeld: een gekozen bestaand product en alle afgeleide waarden die de nieuwe versie zou opleveren, naast de waarden volgens de huidige versie. | M | P |
 | FR-084 | Opslaan maakt een nieuwe versie (versienummer +1) met auteur, tijdstip en verplichte toelichting; eerdere versies blijven onveranderd bewaard. Er is per conventie precies één actieve versie (de nieuwste). | M | P |
 | FR-085 | Nieuwe producten krijgen bij aanmaak de actieve versie van elke NC en KT (regelset). Bestaande producten, en objecten die later aan een bestaand product worden toegevoegd, gebruiken de versie uit de regelset van dat product. | M | P |
-| FR-086 | De validatieregel voor `Server_naam` is beheerbaar: toegestane platforms, toegestane omgevingsletters, geweigerde omgevingsletters met melding, geweigerde naampatronen met melding (beginwaarde: DEVO, Q-14), lengte volgnummer, en een lijst uitzonderingen (naam, reguliere expressie, toelichting; beginwaarde: leeg). De regel wordt geversioneerd als NC-01. | M | B-3, P, Q-14 |
+| FR-086 | De validatieregel voor `Server_naam` is beheerbaar: toegestane platforms, toegestane omgevingsletters, omgevingsletters buiten de ISK met waarschuwing, naampatronen buiten de ISK met waarschuwing (beginwaarde: DEVO, Q-14), lengte volgnummer, en een lijst uitzonderingen (naam, reguliere expressie, toelichting; beginwaarde: leeg). De regel wordt geversioneerd als NC-01. | M | B-3, P, Q-14 |
 | FR-087 | Nieuwe conventievarianten kunnen worden toegevoegd, bijv. een eigen sjabloon voor `Endpoint_extern_koppelvlak` bij een nieuwe context. | M | P, B-6 |
 | FR-088 | Referentiewaarden kunnen worden toegevoegd, gewijzigd en gedeactiveerd. Verwijderen kan alleen als de waarde nergens (ook niet in snapshots) wordt gebruikt; anders alleen deactiveren. | M | P |
 | FR-089 | Gedeactiveerde waarden verschijnen niet in keuzelijsten, maar blijven zichtbaar (met markering "gedeactiveerd") bij bestaande objecten en in oude versies. | M | P |
@@ -853,12 +860,12 @@ Gedeelde VM's: de herberekening van product X past velden van een gedeelde VM al
 
 **AR-9 Afleidingssleutel (Q-13).** Elk afgeleid object (loadbalancer, AG, InnoDB Cluster, Kubernetes-record) krijgt bij aanmaken een interne, niet-zichtbare `afleidingssleutel` die de aanmaakvoorwaarde vastlegt: `LB:{omgeving}:{tier}`, `AG:db={database-id}`, `INNODB:{omgeving}`, `K8S:{omgeving}`. De herberekening (AR-1, FR-030) koppelt objecten op deze sleutel, niet op hun velden. Daardoor kan elk zichtbaar veld, ook Omgeving, Tier en Database, worden overschreven zonder dat de applicatie het object kwijtraakt of dubbel aanmaakt. De sleutel zelf is geen ISK-gegeven en verschijnt niet in UI of PDF.
 
-**AR-10 Handmatige invoer gaat voor regels (Q-13, besluit 1.4).** Elk automatisch afgeleid veld en elk voorstel is overschrijfbaar, zonder uitzondering. Wijkt handmatige invoer (een overschrijving of een handmatig veld) af van een conventie of regel, dan is dat een bewuste keuze van de invoerder. Een handmatige waarde moet alleen formeel geldig zijn (juist type, bestaande referentiewaarde, VM of cluster van hetzelfde product). Schendt de handmatige waarde een naamgevings-, afleidings- of structuurregel (bijv. een AG in Test, een Database_server in een andere omgeving), dan wordt opslaan niet geweigerd: er volgt een waarschuwing. Afhankelijke afleidingen gebruiken de effectieve (dus ook de overschreven) waarde als invoer; zo volgt bij een overschreven Omgeving van een database ook `Database_naam` (als die niet zelf is overschreven). Fouten (niveau F) blijven alleen gelden voor:
+**AR-10 Handmatige invoer gaat voor regels (Q-13, besluiten 1.4 en 1.5).** Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer. Elk automatisch afgeleid veld en elk voorstel is overschrijfbaar, zonder uitzondering. Wijkt handmatige invoer (een overschrijving of een handmatig veld) af van een conventie of regel, dan is dat een bewuste keuze van de invoerder. Een handmatige waarde moet alleen technisch op te slaan zijn. Schendt de handmatige waarde een naamgevings-, afleidings- of structuurregel (bijv. een AG in Test, een Database_server in een andere omgeving), dan wordt opslaan niet geweigerd: er volgt een waarschuwing. Afhankelijke afleidingen gebruiken de effectieve (dus ook de overschreven) waarde als invoer; zo volgt bij een overschreven Omgeving van een database ook `Database_naam` (als die niet zelf is overschreven). Keuzelijsten tonen eerst de waarden die volgens de regels passen en daarna de overige, met een toelichting. Fouten (niveau F) gelden alleen voor invoer die technisch niet op te slaan is:
 - uniekheid (`Product_code`, `Server_naam`, `File_Share`, `Database_naam` binnen product en omgeving (VR-010), één database per AG);
-- formeel ongeldige verwijzingen (een referentiewaarde die niet bestaat, een VM of cluster van een ander product, VR-011);
-- het formaat van Product_code (VR-001), omdat Product_code in bijna elke afgeleide naam terugkomt;
-- de keuzelijsten Kavel en Tenant_AP (VR-002; VR-003 bij invoer). Tenant_AP is ook bij overschrijven alleen te kiezen uit de tenants van de kavel; na een kavelwissel is VR-003 Onvolledig (FR-009);
-- de weigering van omgevingsdeel `B` en `OTA` en van DEVO-namen in `Server_naam` (VR-020), omdat die servers buiten de ISK vallen.
+- een verwijzing naar iets dat niet bestaat of is gedeactiveerd: een waarde in een keuzelijst moet in de referentiedata staan (een beheerder kan haar toevoegen), en een database verwijst naar een cluster van hetzelfde product;
+- lege sleutelvelden: Productnaam, Product_code, Kavel, Server_naam, File_Share en minstens één omgeving bij een File Share;
+- tekst die langer is dan het veld (§6);
+- een Product_code die niet in een webadres past: met een `/`, of gelijk aan `.`, `..` of `nieuw` (VR-001).
 
 ### 7.2 Afleidingsregels
 
@@ -877,7 +884,7 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 - **Uitvoer:** heeft de kavel precies één tenant en is `Tenant_AP` leeg, dan wordt die tenant ingevuld (status `automatisch`). Bij meerdere tenants blijft `Tenant_AP` leeg; de keuze is verplicht voor definitief.
 - **Voorbeeld:** kavel OLAV → `Tenant_AP` = 10000141 OLAV. Kavel Actieve Donorregister → leeg (keuze tussen VGA en VWS).
 - **Ontbrekende invoer:** geen kavel → leeg.
-- **Overschrijving:** de gebruiker kiest een andere tenant uit de gefilterde lijst; status `overschreven`. Bij een kavelwissel geldt FR-009.
+- **Overschrijving:** de gebruiker kiest een andere tenant; hoort die niet bij de kavel, dan waarschuwing VR-003; status `overschreven`. Bij een kavelwissel geldt FR-009.
 - **Herkomst:** A-03 (uitwerking van "automatisch gaat voor handmatig"), B-10.
 
 #### DR-003 Tenant_OT afleiden
@@ -897,10 +904,10 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 - **Herkomst:** v2 §3.3, B-10, A-06, Q-07.
 
 #### DR-005 Server_naam-voorstel
-- **Invoer:** platform (keuze uit de platformlijst), alias (keuze uit RD-06), omgeving (keuze, standaard het tabblad waarin de VM wordt toegevoegd), kavel-letter van de kavel van het product (KT-01), bestaande Server_namen; NC-01 uit de regelset.
+- **Invoer:** platform (keuze uit de platforms met een OS-koppeling in RD-10: `MS` en `LX`), alias (keuze uit RD-06), omgeving (keuze, standaard het tabblad waarin de VM wordt toegevoegd), kavel-letter van de kavel van het product (KT-01), bestaande Server_namen; NC-01 uit de regelset.
 - **Uitvoer:** `{PLATFORM}-{ALIAS}{OMGEVING}-{KAVEL}{VOLGNUMMER}` in hoofdletters, waarbij VOLGNUMMER het laagste tweecijferige nummer vanaf `01` is waarvoor de naam nog niet bestaat (A-04).
 - **Voorbeelden:** MS, APP, P, Algemeen (A), geen bestaande → `MS-APPP-A01`. Bestaat `MS-APPP-A01` al → `MS-APPP-A02`. LX, DBS, A, ZorgTSP (UZI) (U) → `LX-DBSA-U01`.
-- **Ontbrekende invoer:** platform of alias ontbreekt → geen voorstel. Kavel zonder kavel-letter → geen voorstel, met de melding "Kavel heeft geen kavel-letter".
+- **Ontbrekende invoer:** platform of alias ontbreekt, of het platform heeft geen OS-koppeling → geen voorstel. Kavel zonder kavel-letter → geen voorstel, met de melding "Kavel heeft geen kavel-letter".
 - **Overschrijving:** de gebruiker mag een andere naam invoeren; VR-004 t/m VR-007 en VR-020 gelden. Status `overschreven` resp. `voorstel_overgenomen`.
 - **Herkomst:** B-3, v2 §3.3, NC-01.
 
@@ -918,11 +925,11 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 - **Voorbeelden:** `MS-APPP-A01` → P; `MS-WEBT-A01` → T; `MS-WEBO-A01` → O.
 - **Ontbrekende invoer:** omgevingsdeel niet herkenbaar (afwijkende naam) → de omgeving van het tabblad waarin de VM werd toegevoegd blijft gelden (status `overschreven`) + waarschuwing VR-004.
 - **Overschrijving:** toegestaan; wijkt de gekozen omgeving af van de letter in de naam, dan waarschuwing VR-004.
-- **Herkomst:** B-3, v2 §3.3. `B`, `OTA` en DEVO-namen worden geweigerd (VR-020, Q-14); een VM heeft precies één omgeving (Q-01: volg v2).
+- **Herkomst:** B-3, v2 §3.3. `B`, `OTA` en DEVO-namen geven waarschuwing VR-020; levert de naam geen omgeving op (`MS-APPB-A01`, `MS-DEVO-001`), dan geldt de gekozen omgeving; een VM heeft precies één omgeving (Q-01: volg v2).
 
 #### DR-008 OS uit platform
 - **Invoer:** PLATFORM-deel van `Server_naam`; platformlijst (platform → OS).
-- **Uitvoer:** `MS` → Windows, `LX` → Ubuntu. De overige platforms (`LB`, `VA`, `NS`, `PD`) hebben geen OS-koppeling → leeg (A-05).
+- **Uitvoer:** `MS` → Windows, `LX` → Ubuntu. Een onbekend platform of een platform zonder OS-koppeling → leeg (A-05).
 - **Voorbeeld:** `LX-DBSA-K01` → Ubuntu.
 - **Ontbrekende invoer:** leeg; de gebruiker kiest het OS handmatig.
 - **Overschrijving:** toegestaan; past het OS dan niet bij het platform, dan waarschuwing VR-006.
@@ -1049,7 +1056,7 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 - **Invoer:** omgeving en Database_rol van de database, RDBMS, VM's gekoppeld aan het product.
 - **Uitvoer:** van toepassing als omgeving ∈ {O, T} of Database_rol = Rapportage. Kandidaten: VM's van het product in dezelfde omgeving, met OS passend bij het RDBMS (MSSQL → Windows, MySQL → Ubuntu) en alias `DBS` (OLTP) of `DBE` (Rapportage). Precies één kandidaat → voorstel = die VM. Meerdere → keuzelijst met de kandidaten, zonder voorselectie. Geen → geen voorstel + bevinding Onvolledig.
 - **Voorbeelden:** `ADA_TST` (MSSQL, OLTP) met VM `MS-DBST-A01` → voorstel `MS-DBST-A01`. `ADA_REPORT_PRD` (MSSQL, Rapportage) met VM `MS-DBEP-A01` → voorstel `MS-DBEP-A01`.
-- **Overschrijving:** de gebruiker kiest elke VM van het product in dezelfde omgeving; past die niet (OS of alias), dan waarschuwing VR-011.
+- **Overschrijving:** de gebruiker kiest elke VM; past die niet (ander product, andere omgeving, OS of alias), dan waarschuwing VR-011.
 - **Herkomst:** B-9, v2 §3.6.
 
 #### DR-025 Cluster van een database (en aanmaak van AG en InnoDB Cluster)
@@ -1124,23 +1131,23 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 
 ### 7.3 Validatieregels
 
-Niveaus: **F** = Fout (opslaan geweigerd), **O** = Onvolledig (blokkeert definitief publiceren), **W** = Waarschuwing.
+Niveaus: **F** = Fout (technisch niet op te slaan), **O** = Onvolledig (blokkeert definitief publiceren), **W** = Waarschuwing.
 
-**Principe (besluit 1.4).** Een validatieregel blokkeert handmatige invoer niet als die bewust afwijkt van een conventie of regel; dat geeft een waarschuwing. Niveau F is beperkt tot dubbele namen, ongeldige verwijzingen, de keuzelijsten Kavel en Tenant_AP, het formaat van Product_code en de weigering van `B`/`OTA`/DEVO-servernamen (AR-10).
+**Principe (besluit 1.5).** Handmatig moet alles ingevuld kunnen worden. Een validatieregel blokkeert handmatige invoer nooit omdat die afwijkt van een conventie of regel; dat geeft een waarschuwing. Niveau F is beperkt tot invoer die technisch niet op te slaan is (AR-10).
 
 | ID | Regel | Niveau | Melding | Herkomst |
 |-|-|-|-|-|
-| VR-001 | Product_code (na DR-001) voldoet aan `^[a-z][a-z0-9]{1,14}$` en is uniek. | F | "Product_code moet 2 tot 15 tekens lang zijn, met een letter beginnen en alleen letters en cijfers bevatten." / "Product_code `{x}` is al in gebruik." | v2, A-02 |
-| VR-002 | Kavel is een actieve productkavel. | F | "Kavel {k} is geen productkavel." | B-4, B-10 |
-| VR-003 | Tenant_AP is gekoppeld aan de kavel van het product en is niet van soort O&T. | F bij invoer, O na kavelwissel | "Tenant {t} hoort niet bij kavel {k}." | B-10 |
-| VR-004 | Server_naam voldoet aan de NC-01-validatieregel uit de regelset: standaardpatroon `^(MS\|LX\|LB\|VA\|NS\|PD)-([A-Z]{3})(O\|T\|A\|P)-([A-Z])(\d{2})$` of een uitzondering uit de validatieregel (beginwaarde: geen). Een afwijkende naam is toegestaan. Ook: omgevingsletter in de naam ≠ gekozen omgeving. | W | "Server_naam {n} wijkt af van de servernaamconventie (bijv. MS-APPP-A01)." / "Omgevingsletter {x} in de naam past niet bij omgeving {o}." | B-3, NC-01 |
+| VR-001 | Product_code (na DR-001) voldoet aan `^[a-z][a-z0-9]{1,14}$` (W). Hij is gevuld, uniek, maximaal 15 tekens en bruikbaar in een webadres (F). | W / F | "Product_code wijkt af van het formaat: 2 tot 15 tekens, beginnend met een letter, met alleen letters en cijfers." / "Product_code `{x}` is al in gebruik." / "Product_code `{x}` is niet bruikbaar in een webadres." | v2, A-02 |
+| VR-002 | Kavel is een actieve productkavel (W). Kavel is gevuld en bestaat (F). | W / F | "Kavel {k} is geen productkavel." / "Kavel {k} bestaat niet." | B-4, B-10 |
+| VR-003 | Tenant_AP is gekoppeld aan de kavel van het product en is niet van soort O&T (W). De tenant bestaat (F). | W / F | "Tenant {t} hoort niet bij kavel {k}." / "Tenant {t} bestaat niet." | B-10 |
+| VR-004 | Server_naam voldoet aan de NC-01-validatieregel uit de regelset: standaardpatroon `^(MS\|LX)-([A-Z]{3})(O\|T\|A\|P)-([A-Z])(\d{2})$` of een uitzondering uit de validatieregel (beginwaarde: geen). Een afwijkende naam is toegestaan. Ook: omgevingsletter in de naam ≠ gekozen omgeving. | W | "Server_naam {n} wijkt af van de servernaamconventie (bijv. MS-APPP-A01)." / "Omgevingsletter {x} in de naam past niet bij omgeving {o}." | B-3, NC-01 |
 | VR-005 | De alias in Server_naam heeft een Tier-koppeling in RD-06. | W, plus O zolang Tier leeg is | "Alias {a} heeft geen Tier-koppeling; kies de Tier handmatig." | B-3 |
 | VR-006 | OS past bij het platform (`MS` ↔ Windows, `LX` ↔ Ubuntu). | W | "Platform {p} past niet bij OS {os}." | B-3 |
 | VR-007 | De kavel-letter in Server_naam is gelijk aan de kavel-letter van de kavel van het (eigenaar-)product (KT-01). | W | "Kavel-letter {x} past niet bij kavel {k} (verwacht {y})." | B-3, RD-01 |
 | VR-008 | Bij een backend-context is Type RestAPI of SoapService. | W | "Context {c} wordt normaal alleen door een backend geïmplementeerd (RestAPI of SoapService)." | B-5, besluit 1.4 |
 | VR-009 | Database_suffix voldoet aan `^[A-Z0-9]{1,20}$` (invoer wordt naar hoofdletters genormaliseerd). Een verplichte suffix vanaf de tweede database bestaat niet meer: zonder suffix ontstaat een dubbele Database_naam, die VR-010 afvangt. | W | "Database_suffix bevat bij voorkeur alleen letters en cijfers (maximaal 20)." | B-9, A-12, besluit 1.4 |
 | VR-010 | Database_naam is uniek binnen product en omgeving. | F | "Database_naam {n} bestaat al in {omgeving}." | B-9, besluit 1.4 |
-| VR-011 | Database_server is een VM van het product (F: formeel), in dezelfde omgeving, met een OS passend bij het RDBMS en alias DBS (OLTP) of DBE (Rapportage) (W). | F / W | "Database_server moet een server van dit product zijn." / "Server {s} staat in {omgeving x}, de database in {omgeving y}." / "Server {s} past niet bij {RDBMS}/{rol} (verwacht alias {a} en OS {os})." | B-9, AR-10 |
+| VR-011 | Database_server is een VM van het product, in dezelfde omgeving, met een OS passend bij het RDBMS en alias DBS (OLTP) of DBE (Rapportage). | W | "Server {s} hoort niet bij dit product." / "Server {s} staat in {omgeving x}, de database in {omgeving y}." / "Server {s} past niet bij {RDBMS}/{rol} (verwacht alias {a} en OS {os})." | B-9, AR-10 |
 | VR-012 | Clusters en loadbalancers staan alleen in A en P; clusters alleen voor OLTP; MSSQL alleen in een AG, MySQL alleen in een InnoDB Cluster; een database hoort bij een cluster in dezelfde omgeving; loadbalancers alleen voor Tier FE/BE. De applicatie schendt dit zelf nooit; een schending kan alleen ontstaan door overschrijven. | W | "{object}: {regel} (handmatig overschreven)." bijv. "AG ADA_AG staat in Test; clusters horen alleen in Acceptatie en Productie (handmatig overschreven)." | B-9, B-8, AR-10 |
 | VR-013 | Een cluster heeft ten minste 2 Cluster_members. | W bij 1 lid, O bij 0 leden | "Cluster {c} heeft {n} databaseserver(s); hoge beschikbaarheid vraagt er minstens 2." | A-10 |
 | VR-014 | De waarde is een placeholder (RD-03 `is_placeholder`). | W | "URL_API_Server is nog niet bekend (placeholder)." | B-7 |
@@ -1149,11 +1156,12 @@ Niveaus: **F** = Fout (opslaan geweigerd), **O** = Onvolledig (blokkeert definit
 | VR-017 | Een loadbalancer heeft een lege Server_pool. | W | "Loadbalancer {n} heeft geen servers in de pool." | v2 §3.5 |
 | VR-018 | Een afgeleid object waarvan de aanmaakvoorwaarde niet meer geldt, maar dat handmatige gegevens bevat. | W | "{object} is volgens de regels niet meer van toepassing, maar bevat handmatige gegevens. Verwijder het of laat het bewust staan." | FR-030 |
 | VR-019 | Vervallen in versie 1.3 (Q-07): een VM mag worden gedeeld door producten van verschillende kavels en zit altijd in één tenant, die van het eigenaar-product. Verschillen tussen de gekoppelde producten geven geen bevinding. | — | — | Q-07 |
-| VR-020 | Het omgevingsdeel van Server_naam staat in de lijst geweigerde omgevingen van de NC-01-validatieregel (beginwaarden `B` en `OTA`), of de naam valt onder een geweigerd naampatroon (beginwaarde DEVO: `^MS-DEVO-(\d{3}\|U\d{2})$`). | F | `B`: "Servers in het beheerdomein (omgevingsletter B) vallen buiten de ISK." `OTA`: "Servers met omgevingsdeel OTA zijn voor producten niet toegestaan." DEVO: "DEVO-machines (ontwikkelwerkplekken) horen niet in een ISK." | B-3, v2 §3.3, Q-01, Q-10, Q-14 |
+| VR-020 | Het omgevingsdeel van Server_naam staat in de lijst omgevingen buiten de ISK van de NC-01-validatieregel (beginwaarden `B` en `OTA`), of de naam valt onder een naampatroon buiten de ISK (beginwaarde DEVO: `^MS-DEVO-(\d{3}\|U\d{2})$`). De VM wordt opgeslagen (besluit 1.5). | W | `B`: "Servers in het beheerdomein (omgevingsletter B) vallen buiten de ISK." `OTA`: "Servers met omgevingsdeel OTA horen normaal niet bij een product." DEVO: "DEVO-machines (ontwikkelwerkplekken) horen niet in een ISK." | B-3, v2 §3.3, Q-01, Q-10, Q-14 |
 | VR-021 | Een overschreven Database_naam eindigt niet op `_DEV`, `_TST`, `_ACC` of `_PRD`, of het einde past niet bij de omgeving van de database. | W | "Database_naam {n}: de omgeving is niet uit de naam af te leiden of past niet bij {omgeving}." | v2 §3.6 |
 | VR-022 | Authenticatiemiddel "Geen" wordt niet gecombineerd met andere authenticatiemiddelen. | W | "'Geen' is gekozen samen met andere authenticatiemiddelen." | A-40, besluit 1.4 |
 | VR-023 | Een overschreven gegenereerde naam (Database_naam, AG_naam, AG_listener_naam, LB_VIP_naam, Namespace) of een overschreven vaste waarde (Beheer van een loadbalancer) wijkt af van de conventie of regel in de regelset. | W | "{veld} {n} wijkt af van {NC-xx} (verwacht {v})." | P, besluit 1.4 (voorheen VR-010b) |
 | VR-024 | Endpoint_FE is handmatig gevuld bij Type RestAPI/SoapService of bij een backend-context. | W | "Endpoint_FE is ingevuld, terwijl {Type/context} normaal geen frontend heeft." | B-5, besluit 1.4 |
+| VR-025 | OS_versie hoort bij het OS van de VM (RD-07). | W | "OS_versie {v} hoort niet bij OS {os}." | v2 §3.3, besluit 1.5 |
 
 
 ---
@@ -1266,10 +1274,8 @@ Geen, ADFS, Big Login, minvws login, Email login, DigiD, DigiD machtiging, DigiD
 |-|-|-|
 | MS | Microsoft | Windows |
 | LX | Linux | Ubuntu |
-| LB | Loadbalancer | — |
-| VA | Virtual appliance | — |
-| NS | Kubernetes namespace | — |
-| PD | Kubernetes pod | — |
+
+Loadbalancers, virtual appliances, namespaces en pods zijn geen VM's en staan daarom niet in deze tabel (besluit 1.5). Voegt een beheerder een platform zonder OS-koppeling toe, dan is het niet te kiezen bij "VM toevoegen" (FR-041).
 
 #### RD-11 Tiers (tabel `tier`) — aanvulling PRD (v2 §3.3)
 
@@ -1377,7 +1383,7 @@ Bij een nieuwe context in RD-05 zonder rij in de KT-04-versie van een product to
 
 | ID | Veld | Varianten (sjabloon) | Omgevingswaarden | Letters |
 |-|-|-|-|-|
-| NC-01 | Server_naam | `{platform}-{alias}{omgeving}-{kavel_letter}{volgnummer}`. Validatie: platforms MS, LX, LB, VA, NS, PD; toegestane omgevingen O, T, A, P; geweigerd: `B` ("Servers in het beheerdomein (omgevingsletter B) vallen buiten de ISK."), `OTA` ("Servers met omgevingsdeel OTA zijn voor producten niet toegestaan."); geweigerd naampatroon "DEVO": `^MS-DEVO-(\d{3}\|U\d{2})$` ("DEVO-machines (ontwikkelwerkplekken) horen niet in een ISK.", Q-14); volgnummer 2 cijfers; uitzonderingen: geen | O→O, T→T, A→A, P→P | upper |
+| NC-01 | Server_naam | `{platform}-{alias}{omgeving}-{kavel_letter}{volgnummer}`. Validatie: platforms MS, LX (besluit 1.5); omgevingen O, T, A, P; met waarschuwing VR-020: `B` ("Servers in het beheerdomein (omgevingsletter B) vallen buiten de ISK."), `OTA` ("Servers met omgevingsdeel OTA horen normaal niet bij een product."); naampatroon "DEVO": `^MS-DEVO-(\d{3}\|U\d{2})$` ("DEVO-machines (ontwikkelwerkplekken) horen niet in een ISK.", Q-14); volgnummer 2 cijfers; uitzonderingen: geen | O→O, T→T, A→A, P→P | upper |
 | NC-02 | Endpoint_FE | O, T: `{product_code}-web-{context}-dev.{domein}`; A, P: `{product_code}-web-{context}.{domein}` | — | lower |
 | NC-03 | Endpoint_BE | `{product_code}-app-{context}.{domein}` | — | lower |
 | NC-04 | LB_VIP_naam | `{product_code}-{omgeving}-{tier}` | A→acceptatie, P→productie; tier FE→fe, BE→be | lower |
@@ -1903,7 +1909,7 @@ Dit hoofdstuk is geschreven als basis voor `CLAUDE.md`. Claude Code neemt het in
 
 ### 13.5 Tests
 
-- Pytest; testbestanden spiegelen de modulestructuur. Testnamen beschrijven het gedrag en bevatten het ID: `test_dr011_portaal_in_ontwikkel_krijgt_dev_achtervoegsel`, `test_vr020_omgevingsletter_b_wordt_geweigerd`.
+- Pytest; testbestanden spiegelen de modulestructuur. Testnamen beschrijven het gedrag en bevatten het ID: `test_dr011_portaal_in_ontwikkel_krijgt_dev_achtervoegsel`, `test_vr020_omgevingsletter_b_geeft_waarschuwing`.
 - Elke DR, NC en VR heeft minstens één positieve en één negatieve test (NFR-054); gebruik `pytest.mark.parametrize` voor tabellen met voorbeelden uit dit PRD.
 - Integratietests gebruiken een tijdelijke SQLite-database per test (fixture), met migraties + seed.
 - Geen tests die afhankelijk zijn van volgorde, tijdstip (gebruik een vaste klok-fixture) of netwerk.
@@ -2122,12 +2128,13 @@ Zonder database of Flask. Minimaal:
 | `LX-DBSA-K01` | geldig; DB, A, Ubuntu | NC-01 |
 | `MS-DBET-U01` | geldig; Reporting, T | NC-01 |
 | `ms-appp-a01` | genormaliseerd tot `MS-APPP-A01`, geldig | A-04 |
-| `MS-DEVO-001` | **geweigerd** met de DEVO-melding (Q-14) | VR-020 |
-| `MS-DEVO-U01` | **geweigerd** met de DEVO-melding (Q-14) | VR-020 |
-| `MS-WEBOTA-S01` | **geweigerd** met de OTA-melding (Q-01: volg v2) | VR-020 |
-| `MS-APPB-A01` | **geweigerd** met de beheerdomein-melding | VR-020 |
+| `MS-DEVO-001` | toegestaan met de DEVO-waarschuwing; omgeving uit tabblad | VR-020 |
+| `MS-DEVO-U01` | toegestaan met de DEVO-waarschuwing; leest als rol `DEV` in omgeving O | VR-020 |
+| `MS-WEBOTA-S01` | toegestaan met de OTA-waarschuwing; omgeving uit tabblad | VR-020 |
+| `MS-APPB-A01` | toegestaan met de beheerdomein-waarschuwing; omgeving uit tabblad | VR-020 |
 | `MS-APPP-A1` | toegestaan met waarschuwing (volgnummer 1 cijfer) | VR-004 |
 | `XX-APPP-A01` | toegestaan met waarschuwing (onbekend platform); OS leeg | VR-004 |
+| `LB-APPP-A01`, `VA-…`, `NS-…`, `PD-…` | toegestaan met waarschuwing (geen platform voor een VM); OS leeg | VR-004, NC-01 |
 | `MS-APPX-A01` | toegestaan met waarschuwing (onbekende omgevingsletter); omgeving uit tabblad | VR-004, DR-007 |
 | `MSAPPPA01` | toegestaan met waarschuwing (niet ontleedbaar) | VR-004 |
 | `MS-XYZP-A01` | geldig patroon; Tier leeg + waarschuwing VR-005 | VR-005 |
@@ -2303,7 +2310,7 @@ Elke stap is een afgeronde, testbare eenheid die Claude Code één voor één ui
 
 | Stap | Inhoud | Requirements |
 |-|-|-|
-| 1.1 | Domeinmodule: codes, dataclasses, conventie-engine (sjablonen, varianten, hoofdletters, regex), NC-01-validatie, DR-001 t/m DR-033, VR-001 t/m VR-024, overschrijflogica, versienummering. Alleen unit tests. | §7, §8.3, NFR-054 |
+| 1.1 | Domeinmodule: codes, dataclasses, conventie-engine (sjablonen, varianten, hoofdletters, regex), NC-01-validatie, DR-001 t/m DR-033, VR-001 t/m VR-025, overschrijflogica, versienummering. Alleen unit tests. | §7, §8.3, NFR-054 |
 | 1.2 | Persistentie: SQLAlchemy-modellen voor alle tabellen uit §6 en §8, eerste migratie, seed (§8) + `isk db upgrade` / `isk seed`, repositories, SQLite-pragma's. | FR-002, FR-093, NFR-021, NFR-033 |
 | 1.3 | Web-basis: app factory, layout, auth (dev- en header-modus), rollen, CSRF, foutpagina's, audit-schrijven; productoverzicht (basis), product aanmaken/wijzigen met Tenant-afleiding en impactoverzicht; **product verwijderen (basis: product, ISK, regelset; overzicht, bevestiging met Product_code, alleen Beheerder, auditregel)**; CLI `create-user`. | FR-001–011, FR-100, FR-101, FR-104, FR-105, FR-130–134 |
 | 1.4 | VM's en File Shares: toevoegen met voorstel, valideren, koppelen/ontkoppelen (delen), herberekening (AR-1), veldstatus, overschrijven/terugzetten/meldingen in UI; afhankelijke keuzelijsten (HTMX). Product verwijderen uitgebreid met VM's en File Shares, inclusief behoud van gedeelde VM's/File Shares en eigenaarsoverdracht. | FR-020–028, FR-040–046, FR-056, FR-102, FR-103 |
@@ -2346,10 +2353,10 @@ Elke stap is een afgeronde, testbare eenheid die Claude Code één voor één ui
 | ID | Aanname / voorstel | Raakt |
 |-|-|-|
 | A-01 | Python 3.13 (actueel, breed ondersteund door alle gekozen packages). | §12, §14 |
-| A-02 | Product_code: 2–15 tekens, begint met een letter, alleen `a–z` en `0–9`. Geen koppeltekens of underscores, omdat die als scheidingsteken in conventies dienen (`-`, `_`). | VR-001 |
+| A-02 | Product_code bij voorkeur: 2–15 tekens, begint met een letter, alleen `a–z` en `0–9`; anders een waarschuwing. Liever geen koppeltekens of underscores, omdat die als scheidingsteken in conventies dienen (`-`, `_`). | VR-001 |
 | A-03 | Heeft een kavel precies één tenant, dan wordt `Tenant_AP` automatisch voorgeselecteerd (uitwerking van "automatisch gaat voor handmatig"). | DR-002 |
 | A-04 | Het Server_naam-voorstel bevat al het eerstvolgende vrije volgnummer; de gebruiker kan het aanpassen. Invoer van Server_naam wordt naar hoofdletters genormaliseerd. | DR-005 |
-| A-05 | Platforms zonder OS-koppeling (`LB`, `VA`, `NS`, `PD`) geven geen OS; de gebruiker kiest het OS handmatig. | DR-008 |
+| A-05 | Een platform zonder OS-koppeling is niet te kiezen bij "VM toevoegen" (FR-041). Voert de gebruiker zelf een Server_naam met zo'n platform of een onbekend platform in, dan blijft het OS leeg en kiest de gebruiker het OS handmatig. | DR-008 |
 | A-06 | Een gedeelde VM of File Share heeft een eigenaar-product (het product dat hem aanmaakte). Wordt het eigenaar-product verwijderd terwijl de VM of File Share nog door een ander product wordt gebruikt, dan wordt het langst gekoppelde product de nieuwe eigenaar. Afgeleide waarden die van het product afhangen (Tenant, AD_domain) worden op de eigenaar gebaseerd. Een VM zit altijd in precies één tenant; producten van verschillende kavels mogen dezelfde VM gebruiken, zonder waarschuwing (Q-07). | DR-004, DR-009, FR-103, Q-07 |
 | A-07 | Een File Share wordt als geheel aan een product gekoppeld; de omgevingen zijn een eigenschap van de share (v2 §3.4), niet van de koppeling. | §6.3.5 |
 | A-08 | Loadbalancers worden automatisch aangemaakt en, als ze geen handmatige gegevens bevatten, automatisch verwijderd (FR-030). | DR-015 |
@@ -2381,18 +2388,18 @@ Elke stap is een afgeronde, testbare eenheid die Claude Code één voor één ui
 | A-34 | De applicatie is alleen Nederlandstalig. | NFR-041 |
 | A-35 | De kavel van een product mag worden gewijzigd, met impactoverzicht. | FR-008, FR-009 |
 | A-36 | Product_code mag worden gewijzigd, met impactoverzicht; alle niet-overschreven namen worden herberekend. | FR-008 |
-| A-37 | Uitwerking van het antwoord op Q-13 ("alles overschrijfbaar"): afgeleide objecten krijgen een interne afleidingssleutel (AR-9); regelschendingen door handmatige invoer geven een waarschuwing; alleen uniekheid, ongeldige verwijzingen, de keuzelijsten Kavel en Tenant_AP, het formaat van Product_code en de B/OTA/DEVO-weigering blijven fouten (AR-10, besluit 1.4). | AR-9, AR-10, DR-016, 021, 028, 030, 031 |
+| A-37 | Uitwerking van het antwoord op Q-13 ("alles overschrijfbaar"): afgeleide objecten krijgen een interne afleidingssleutel (AR-9); regelschendingen door handmatige invoer geven een waarschuwing; alleen invoer die technisch niet op te slaan is, blijft een fout (AR-10, besluit 1.5). | AR-9, AR-10, DR-016, 021, 028, 030, 031 |
 | A-38 | Een beheerder kan de regelset van één bestaand product expliciet bijwerken naar nieuwere conventieversies (uitzondering, met voorbeeld en audit). Zonder die handeling blijft de regelset ongewijzigd. | FR-094 |
 | A-39 | Een InnoDB Cluster heeft geen naamveld in v2; de UI/PDF toont een weergavenaam "InnoDB Cluster {PRODUCT_CODE} {omgeving}" die niet wordt opgeslagen. | §6.3.9, Q-06 |
 | A-40 | Authenticatiemiddel "Geen" hoort niet samen met andere middelen gekozen te worden; gebeurt dat toch, dan volgt een waarschuwing. | VR-022 |
-| A-41 | DEVO-machines (`MS-DEVO-001`, `MS-DEVO-U01`) horen niet in een ISK en worden geweigerd met een fout (VR-020). Het DEVO-patroon is een beheerbaar geweigerd naampatroon in de NC-01-validatieregel (FR-086). | VR-020, FR-086, Q-14 |
+| A-41 | DEVO-machines (`MS-DEVO-001`, `MS-DEVO-U01`) horen niet in een ISK; handmatig toevoegen kan en geeft een waarschuwing (VR-020, besluit 1.5). Het DEVO-patroon is een beheerbaar naampatroon in de NC-01-validatieregel (FR-086). | VR-020, FR-086, Q-14 |
 | A-42 | Tijden worden in UTC opgeslagen en in Europe/Amsterdam getoond. | NFR-041 |
 
 ### 18.2 Open vragen
 
 | ID | Vraag | Huidige keuze in dit PRD | Bron van de vraag |
 |-|-|-|-|
-| Q-01 | ~~Tegenstrijdigheid OTA-servers (B-3 vs. v2 §3.3).~~ **Beantwoord 2026-12-21: volg `ISK_data_v2.md`.** | Een VM hoort bij precies één omgeving; `OTA` en `B` worden geweigerd (FR-043, VR-020). | B-3 vs. v2 §3.3 |
+| Q-01 | ~~Tegenstrijdigheid OTA-servers (B-3 vs. v2 §3.3).~~ **Beantwoord 2026-12-21: volg `ISK_data_v2.md`.** | Een VM hoort bij precies één omgeving; `OTA` en `B` geven een waarschuwing (FR-043, VR-020, besluit 1.5). | B-3 vs. v2 §3.3 |
 | Q-02 | ~~OS bij een VM: controle (B-3) of afleiding (v2 §3.3)?~~ **Beantwoord 2026-12-21: volg `ISK_data_v2.md`.** | OS wordt afgeleid uit PLATFORM (DR-008); VR-006 alleen na overschrijven. | B-3 vs. v2 §3.3 |
 | Q-03 | ~~Moet een product een File Share in een deel van de omgevingen van die share kunnen gebruiken (koppeling per omgeving)?~~ **Beantwoord 2026-12-21: koppeling per share.** | Koppeling per share (A-07). | v2 §3.4 |
 | Q-04 | ~~Wat is `Kubernetes_manifests` precies: een repo-URL, een type (Plain YAML/Kustomize/Helm) of beide? Per omgeving of per product?~~ **Beantwoord 2026-12-21: een URL per omgeving naar de versioned source code repository (en het pad) waar de Kubernetes-YAML-bestanden, Helm-charts of Kustomize-bestanden staan.** | Eén URL-veld per Kubernetes-record; geen apart typeveld (A-09, §6.3.10). | v2 §3.9 |
@@ -2401,11 +2408,11 @@ Elke stap is een afgeronde, testbare eenheid die Claude Code één voor één ui
 | Q-07 | ~~Gedeelde VM's tussen producten met verschillende kavel of tenant: kan dat voorkomen, en welke Tenant/AD_domain geldt dan?~~ **Beantwoord 2026-12-21: een VM kan gedeeld worden door producten die bij verschillende kavels horen, maar een VM zit altijd in één tenant.** | Tenant en AD_domain komen van het eigenaar-product; geen waarschuwing bij verschillende kavels (A-06, DR-004, FR-123); VR-019 vervallen. | P (veel-op-veel) |
 | Q-08 | ~~Moeten echte producten kunnen worden verwijderd of gearchiveerd (bijv. status "uit dienst")?~~ **Beantwoord 2026-12-21: dummyproducten vervallen; een test-ISK is een gewoon product dat met al zijn eigen gegevens handmatig verwijderd kan worden, behalve gegevens die een ander product nog gebruikt.** | Elk product is te verwijderen door een Beheerder (FR-100 t/m FR-105, A-19, A-25); geen archiveren. | Besluit 1.2 |
 | Q-09 | ~~Is IIS met Windows Authentication op de doelserver beschikbaar?~~ **Beantwoord 2026-12-21: voor de ISK niet relevant.** | IIS met Windows Authentication blijft het ontwerp (ADR-005) en is een installatierandvoorwaarde (§14.7); rollen worden in de applicatie beheerd (A-18). | P |
-| Q-10 | ~~Moet de applicatie het veld `Beheer` (Managed/Unmanaged) van een nieuwe VM vooraf invullen, of kiest de invoerder altijd zelf?~~ **Beantwoord 2026-12-21: niet vooraf invullen; de invoerder kiest zelf.** (Beheerservers komen in een ISK niet voor; omgevingsletter `B` wordt geweigerd, VR-020.) | Geen standaardwaarde; de invoerder kiest; verplicht voor definitief (FR-063). | v2 §3.3, RD-02 |
+| Q-10 | ~~Moet de applicatie het veld `Beheer` (Managed/Unmanaged) van een nieuwe VM vooraf invullen, of kiest de invoerder altijd zelf?~~ **Beantwoord 2026-12-21: niet vooraf invullen; de invoerder kiest zelf.** (Beheerservers komen in een ISK niet voor; omgevingsletter `B` geeft een waarschuwing, VR-020, besluit 1.5.) | Geen standaardwaarde; de invoerder kiest; verplicht voor definitief (FR-063). | v2 §3.3, RD-02 |
 | Q-11 | ~~Mag een wijziging van de API-URL in RD-03 doorwerken in bestaande ISK's (werkversies), of moet ook dit pas bij "Herberekenen"?~~ **Beantwoord 2026-12-21: direct doorwerken; gepubliceerde versies blijven ongewijzigd.** | Zoals A-14 en DR-032. | B-7 vs. P (referentiedata) |
 | Q-12 | ~~Moet er een veld bij of af in de lijst velden die gevuld moeten zijn voor een definitieve versie (FR-063)?~~ **Beantwoord 2026-12-21: nee, de lijst blijft zoals hij is.** | Zoals FR-063 (A-16). | P |
 | Q-13 | ~~Mogen structurele sleutelvelden (bijv. Omgeving van een AG) niet-overschrijfbaar zijn?~~ **Beantwoord 2026-12-21: alles moet handmatig overschrijfbaar zijn.** | Alles overschrijfbaar; identiteit via afleidingssleutel (AR-9); regelschendingen door overschrijven geven een waarschuwing (AR-10, A-37). | P |
-| Q-14 | ~~Horen DEVO-machines (alias `DEV`) in een productISK? Zo ja: met welke Tier?~~ **Beantwoord 2026-12-21: DEVO-machines horen niet in een ISK.** | DEVO-namen worden geweigerd met een fout (VR-020, NC-01, A-41). | B-3 |
+| Q-14 | ~~Horen DEVO-machines (alias `DEV`) in een productISK? Zo ja: met welke Tier?~~ **Beantwoord 2026-12-21: DEVO-machines horen niet in een ISK.** | DEVO-namen geven een waarschuwing (VR-020, NC-01, A-41, besluit 1.5). | B-3 |
 | Q-15 | ~~De template kent kavel-letter `Q` (Kubernetes) en platforms `NS`/`PD`; NC-09 (`NS-ADA-P`) volgt de servernaamconventie niet. Moeten namespaces of pods ooit als VM/server-achtig object met NC-01-naam worden vastgelegd?~~ **Beantwoord 2026-12-21: nee; Namespace volgt alleen NC-09.** | Namespace volgt alleen NC-09 (DR-033). | B-3, NC-09 |
 
 ---

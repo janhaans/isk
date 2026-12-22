@@ -74,6 +74,23 @@ def test_us0202_dr005_voorstel_telt_door_en_wordt_overgenomen(
     assert vm_form(seeded, invoerder, "tstada", invoer).voorstel.server_naam == "MS-APPP-A02"
 
 
+def test_fr041_alleen_ms_en_lx_zijn_te_kiezen_als_platform(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    formulier = vm_form(seeded, invoerder, "tstada", VmInvoer())
+    assert [k.code for k in formulier.keuzelijsten["platform"]] == ["MS", "LX"]
+
+
+@pytest.mark.parametrize("platform", ["LB", "VA", "NS", "PD"])
+def test_fr041_platform_dat_geen_vm_is_geeft_geen_voorstel(
+    seeded: Fabriek, invoerder: Actor, platform: str
+) -> None:
+    maak(seeded, invoerder, ADA)
+    invoer = VmInvoer(platform=platform, alias="APP", gekozen_omgeving="P")
+    assert vm_form(seeded, invoerder, "tstada", invoer).voorstel.server_naam is None
+
+
 @pytest.mark.parametrize(
     ("naam", "omgeving", "afgeleid"),
     [("ms-weba-a01", "A", ("10000083", "MSA")), ("MS-WEBT-A01", "T", ("10000067", "MST"))],
@@ -93,18 +110,15 @@ def test_us0301_vm_toevoegen_leidt_velden_af(
 @pytest.mark.parametrize(
     ("invoer", "regel"),
     [
-        (VmInvoer("MS-APPB-A01"), "VR-020"),
-        (VmInvoer("MS-WEBOTA-S01"), "VR-020"),
-        (VmInvoer("MS-DEVO-001"), "VR-020"),
         (VmInvoer(""), "FR-040"),
         (VmInvoer("X" * 31), "AR-10"),
         (VmInvoer("MS-APPP-A01", keuzes={"tier": "ONZIN"}), "AR-10"),
         (VmInvoer("MS-APPP-A01", keuzes={"omgeving": "B"}), "AR-10"),
         (VmInvoer("MS-APPP-A01", beheer="ONZIN"), "AR-10"),
-        (VmInvoer("LX-APPP-A01", os_versie="2022"), "AR-10"),
+        (VmInvoer("LX-APPP-A01", os_versie="ONZIN"), "AR-10"),
     ],
 )
-def test_fr043_ar10_ongeldige_vm_wordt_geweigerd(
+def test_ar10_niet_op_te_slaan_vm_wordt_geweigerd(
     seeded: Fabriek, invoerder: Actor, invoer: VmInvoer, regel: str
 ) -> None:
     maak(seeded, invoerder, ADA)
@@ -112,6 +126,35 @@ def test_fr043_ar10_ongeldige_vm_wordt_geweigerd(
         add_vm(seeded, invoerder, "tstada", invoer, versie_teller=1)
     assert regel in {b.regel for b in exc.value.bevindingen}
     assert vm_namen(seeded) == set()
+
+
+@pytest.mark.parametrize(
+    ("naam", "omgeving", "status"),
+    [
+        ("MS-APPB-A01", "A", HAND),
+        ("MS-WEBOTA-S01", "A", HAND),
+        ("MS-DEVO-001", "A", HAND),
+        ("MS-DEVO-U01", "O", AUTO),  # leest als rol DEV in omgeving O
+    ],
+)
+def test_fr043_vr020_beheerserver_en_devo_worden_opgeslagen_met_waarschuwing(
+    seeded: Fabriek, invoerder: Actor, naam: str, omgeving: str, status: VeldStatusCode
+) -> None:
+    maak(seeded, invoerder, ADA)
+    vm(seeded, invoerder, "tstada", naam, gekozen_omgeving="A")
+    r = rij(seeded, "tstada", omgeving, naam)
+    assert r.state.omgeving.status is status
+    assert [b.niveau for b in r.bevindingen if b.regel == "VR-020"] == [Niveau.WAARSCHUWING]
+
+
+def test_vr025_os_versie_van_ander_os_wordt_opgeslagen_met_waarschuwing(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    vm(seeded, invoerder, "tstada", "LX-APPP-A01", os_versie="2022")
+    r = rij(seeded, "tstada", "P", "LX-APPP-A01")
+    assert (r.state.os_versie, r.labels["os_versie"]) == ("2022", "2022")
+    assert ("VR-025", Niveau.WAARSCHUWING) in {(b.regel, b.niveau) for b in r.bevindingen}
 
 
 def test_fr040_server_naam_is_globaal_uniek(seeded: Fabriek, invoerder: Actor) -> None:
@@ -186,7 +229,7 @@ def test_us0203_us0204_overschrijven_melding_en_terugzetten(
     ]
 
 
-def test_ar4_terugzetten_van_os_wist_een_niet_passende_versie(
+def test_ar4_terugzetten_van_os_laat_de_gekozen_versie_staan(
     seeded: Fabriek, invoerder: Actor
 ) -> None:
     maak(seeded, invoerder, ADA)
@@ -199,8 +242,9 @@ def test_ar4_terugzetten_van_os_wist_een_niet_passende_versie(
     revert_vm_field(
         seeded, invoerder, "tstada", vm_id, "os", versie_teller=teller(seeded, "tstada")
     )
-    state = rij(seeded, "tstada", "P", "MS-APPP-A01").state
-    assert (state.os.waarde, state.os_versie) == ("WINDOWS", None)
+    r = rij(seeded, "tstada", "P", "MS-APPP-A01")
+    assert (r.state.os.waarde, r.state.os_versie) == ("WINDOWS", versie)
+    assert "VR-025" in {b.regel for b in r.bevindingen}
 
 
 def test_fr027_terugzetten_zonder_afleiding_of_overschrijving_wordt_geweigerd(
@@ -225,7 +269,9 @@ def test_fr056_fr090_os_versies_horen_bij_het_os_en_gedeactiveerd_blijft_zichtba
     with transaction(seeded) as session:
         session.execute(update(OsVersie).where(OsVersie.code == "2019").values(actief=False))
     nieuw = vm_form(seeded, invoerder, "tstada", VmInvoer("MS-APPP-A02"))
-    assert [k.code for k in nieuw.keuzelijsten["os_versie"]] == ["2022", "2025"]
+    versies = nieuw.keuzelijsten["os_versie"]
+    assert [k.label for k in versies][:2] == ["2022", "2025"]
+    assert all(k.label.endswith("(Ubuntu)") for k in versies[2:])
     bestaand = vm_form(seeded, invoerder, "tstada", None, vm_id)
     assert "2019 (gedeactiveerd)" in [k.label for k in bestaand.keuzelijsten["os_versie"]]
     _wijzig(seeded, invoerder, vm_id, tier="FE")  # ongewijzigde versie blijft toegestaan

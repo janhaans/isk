@@ -131,6 +131,21 @@ def derive_alias(server_naam: str, regelset: Regelset) -> str | None:
     return parts.alias if parts else None
 
 
+def vm_platforms(refdata: ReferenceData) -> frozenset[str]:
+    """DR-005: de platforms waarmee een VM kan worden toegevoegd (FR-041, PRD 1.5).
+
+    Een VM draait een besturingssysteem; RD-10 bevat ook platforms zonder OS-koppeling
+    (loadbalancer, virtual appliance, namespace, pod) en dat zijn geen VM's.
+
+    Args:
+        refdata: Actuele referentiedata (platforms).
+
+    Returns:
+        De platformcodes met een OS-koppeling.
+    """
+    return frozenset(code for code, p in refdata.platforms.items() if p.os is not None)
+
+
 def derive_os(platform: str | None, refdata: ReferenceData) -> str | None:
     """DR-008: OS uit het platform (v2 §3.3, Q-02, A-05).
 

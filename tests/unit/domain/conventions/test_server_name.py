@@ -15,7 +15,7 @@ from isk.domain.conventions.server_name import (
 )
 
 DEVO = "DEVO-machines (ontwikkelwerkplekken) horen niet in een ISK."
-OTA = "Servers met omgevingsdeel OTA zijn voor producten niet toegestaan."
+OTA = "Servers met omgevingsdeel OTA horen normaal niet bij een product."
 BEHEER = "Servers in het beheerdomein (omgevingsletter B) vallen buiten de ISK."
 
 
@@ -57,15 +57,17 @@ def test_nc01_naam_wordt_in_delen_ontleed(regelset: Regelset) -> None:
         ("MS-APPB-A01", BEHEER),
     ],
 )
-def test_vr020_geweigerde_namen_geven_een_fout(naam: str, melding: str, regelset: Regelset) -> None:
+def test_vr020_servers_buiten_de_isk_geven_een_waarschuwing(
+    naam: str, melding: str, regelset: Regelset
+) -> None:
     bevindingen = check_server_name(naam, Omgeving.P, regelset.server_naam)
     assert [(b.regel, b.niveau, b.melding) for b in bevindingen] == [
-        ("VR-020", Niveau.FOUT, melding)
+        ("VR-020", Niveau.WAARSCHUWING, melding)
     ]
 
 
 @pytest.mark.parametrize("naam", ["MS-DEVO-0012", "MS-DEVA-001", "MS-DEVP-A01"])
-def test_vr020_namen_die_er_op_lijken_worden_niet_geweigerd(naam: str, regelset: Regelset) -> None:
+def test_vr020_namen_die_er_op_lijken_geven_geen_vr020(naam: str, regelset: Regelset) -> None:
     bevindingen = check_server_name(naam, Omgeving.P, regelset.server_naam)
     assert all(b.regel != "VR-020" for b in bevindingen)
 

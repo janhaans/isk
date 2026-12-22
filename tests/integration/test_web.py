@@ -240,8 +240,19 @@ def test_fr005_verversen_toont_tenants_van_de_gekozen_kavel(client: FlaskClient)
     pagina = antwoord.get_data(as_text=True)  # type: ignore[attr-defined]
     keuzelijst = pagina.split('<select id="tenant_ap"')[1].split("</select>")[0]
     assert "10000087 VWS" in keuzelijst
-    assert "10000141 OLAV" not in keuzelijst
+    assert "10000141 OLAV (hoort niet bij deze kavel)" in keuzelijst
     assert 'value="x1"' in pagina
+
+
+def test_ar10_afwijkende_product_code_werkt_in_alle_webadressen(client: FlaskClient) -> None:
+    login(client, INVOERDER)
+    gegevens = {"productnaam": "X", "product_code": "1 a?#&", "kavel": "ALGEMEEN"}
+    antwoord = _post(client, "/producten/nieuw", gegevens)
+    pad = antwoord.headers["Location"]  # type: ignore[attr-defined]
+    assert "Product_code wijkt af van het formaat" in client.get(pad).get_data(as_text=True)
+    formulier = client.get(f"{pad}/wijzigen").get_data(as_text=True)
+    assert f'hx-post="{pad}/wijzigen"' in formulier.replace("&amp;", "&").replace("%26", "&")
+    assert client.get(f"{pad}/vms").status_code == 200
 
 
 def test_s02_fouten_worden_bij_het_formulier_getoond(client: FlaskClient) -> None:
@@ -278,7 +289,7 @@ def test_fr008_kavelwissel_via_formulier_vraagt_bevestiging(client: FlaskClient,
     bevestigd = _post(client, f"/producten/{ada}/wijzigen", {**gegevens, "bevestigd": "ja"})
     assert bevestigd.headers["Location"] == f"/producten/{ada}"  # type: ignore[attr-defined]
     detail = client.get(f"/producten/{ada}").get_data(as_text=True)
-    assert "Onvolledig" in detail
+    assert "hoort niet bij kavel OLAV" in detail
 
 
 def test_fr008_verversen_en_fouten_bij_wijzigen(client: FlaskClient, ada: str) -> None:

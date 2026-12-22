@@ -4,7 +4,7 @@ Een `VmState` bevat codes, geen databasesleutels. Afleidingen steunen altijd op 
 eigenaar-product, ook als een ander product de VM deelt (A-06, Q-07).
 """
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 
 from isk.domain.codes import OMGEVINGEN_OT, Omgeving, VeldStatusCode
@@ -35,6 +35,7 @@ from isk.domain.validation.findings import Bevinding
 from isk.domain.validation.rules import (
     check_kavel_letter,
     check_os_platform,
+    check_os_versie,
     check_required,
     check_tier,
 )
@@ -262,14 +263,16 @@ def check_vm(
     eigenaar: Eigenaar,
     refdata: ReferenceData,
     labels: Mapping[str, Mapping[str, str]],
+    os_per_versie: Mapping[str, Collection[str]] | None = None,
 ) -> tuple[Bevinding, ...]:
-    """Alle bevindingen van een VM: VR-004 t/m VR-007, VR-015, VR-016, VR-020 en DR-009.
+    """Alle bevindingen van een VM: VR-004 t/m -007, -015, -016, -020, -025 en DR-009.
 
     Args:
         state: De VM.
         eigenaar: Het eigenaar-product (kavel en regelset, VR-007).
         refdata: Actuele referentiedata.
         labels: Per veld het label per code, voor de meldingen van VR-015.
+        os_per_versie: Per OS_versie de OS'en waar zij bij hoort; None slaat VR-025 over.
 
     Returns:
         De bevindingen, met de Server_naam als onderdeel.
@@ -279,6 +282,9 @@ def check_vm(
         check_os_platform(state.platform, state.os.waarde, refdata),
         check_kavel_letter(state.naam, eigenaar.kavel, regelset, refdata),
     ]
+    if os_per_versie is not None:
+        os_codes = os_per_versie.get(state.os_versie or "", ())
+        losse.append(check_os_versie(state.os_versie, state.os.waarde, os_codes, refdata))
     if state.ad_domain.waarde is None:
         losse.append(check_domein(eigenaar.kavel, state.omgeving_code, regelset, refdata))
     velden = {

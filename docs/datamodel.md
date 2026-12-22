@@ -62,7 +62,7 @@ Modellen: `src/isk/persistence/models/` (`base.py`, `refdata.py`, `system.py`, `
 
 ## Seed (stap 1.2)
 
-`uv run isk seed` voegt de beginwaarden uit `src/isk/persistence/seed/beginwaarden.json` toe (FR-093): 125 rijen, waaronder versie 1 van NC-01 t/m NC-09 en KT-01 t/m KT-04. Een waarde wordt herkend aan haar stabiele code (`code`, `tenant_id`, `alias`, of `lijst` + `code`) en alleen toegevoegd als ze ontbreekt; bestaande, gewijzigde of gedeactiveerde waarden blijven ongemoeid. Van een bestaande naamgevingsregel voegt de seed nooit een versie toe. De conventies worden vóór het opslaan met de domeinparser gecontroleerd. Systeemwaarden: de lijsten `omgeving`, `beheer`, `database_rol`, `portaal_type` en `ja_nee`, `type_lb` F5, kavel en tenant O&T, de aliassen DBS en DBE, beide RDBMS'en en het authenticatiemiddel Geen.
+`uv run isk seed` voegt de beginwaarden uit `src/isk/persistence/seed/beginwaarden.json` toe (FR-093): 121 rijen, waaronder versie 1 van NC-01 t/m NC-09 en KT-01 t/m KT-04. Een waarde wordt herkend aan haar stabiele code (`code`, `tenant_id`, `alias`, of `lijst` + `code`) en alleen toegevoegd als ze ontbreekt; bestaande, gewijzigde of gedeactiveerde waarden blijven ongemoeid. Van een bestaande naamgevingsregel voegt de seed nooit een versie toe. De conventies worden vóór het opslaan met de domeinparser gecontroleerd. Systeemwaarden: de lijsten `omgeving`, `beheer`, `database_rol`, `portaal_type` en `ja_nee`, `type_lb` F5, kavel en tenant O&T, de aliassen DBS en DBE, beide RDBMS'en en het authenticatiemiddel Geen.
 
 ## Formaat van `definitie_json` (stap 1.1)
 
@@ -96,7 +96,7 @@ De domeinmodule leest de definities van conventies en koppeltabellen (`naamgevin
   "varianten": [{"sjabloon": "{platform}-{alias}{omgeving}-{kavel_letter}{volgnummer}"}],
   "omgevingswaarden": {"O": "O", "T": "T", "A": "A", "P": "P"},
   "validatie": {
-    "platforms": ["MS", "LX", "LB", "VA", "NS", "PD"],
+    "platforms": ["MS", "LX"],
     "geweigerde_omgevingen": [{"waarde": "B", "melding": "..."}, {"waarde": "OTA", "melding": "..."}],
     "geweigerde_patronen": [{"naam": "DEVO", "patroon": "^MS-DEVO-(\\d{3}|U\\d{2})$", "melding": "..."}],
     "volgnummer_cijfers": 2,
@@ -104,6 +104,8 @@ De domeinmodule leest de definities van conventies en koppeltabellen (`naamgevin
   }
 }
 ```
+
+`geweigerde_omgevingen` en `geweigerde_patronen` beschrijven servers buiten de ISK. De sleutelnamen dateren van vóór besluit 1.5; sindsdien geven ze waarschuwing VR-020 en weigeren ze niets.
 
 De toegestane omgevingsletters zijn de waarden van `omgevingswaarden`.
 

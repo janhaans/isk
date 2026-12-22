@@ -109,7 +109,9 @@ class VmContext:
         Returns:
             De bevindingen.
         """
-        return check_vm(state, eigenaar, self.refdata, self.refs.labels())
+        return check_vm(
+            state, eigenaar, self.refdata, self.refs.labels(), self.refs.os_per_versie()
+        )
 
 
 def vm_doel(vm: Vm, product: Product) -> AuditDoel:

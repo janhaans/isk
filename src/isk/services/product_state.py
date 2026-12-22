@@ -14,7 +14,7 @@ from isk.domain.codes import AuditActie, Omgeving
 from isk.domain.derivation.tenant import derive_tenant_ap, derive_tenant_ot, resolve_tenant_ap
 from isk.domain.overrides import Veld, apply_choice, apply_derivation, check_override_drift
 from isk.domain.refdata import ReferenceData
-from isk.domain.validation.findings import Bevinding, fout
+from isk.domain.validation.findings import Bevinding, fout, waarschuwing
 from isk.domain.validation.rules import (
     check_kavel,
     check_product_code,
@@ -152,14 +152,17 @@ def _check_productnaam(productnaam: str) -> Bevinding | None:
 
 
 def _check_clusters(state: ProductState, refdata: ReferenceData) -> list[Bevinding]:
+    """FR-007: het cluster bestaat (anders Fout) en bedient de omgevingen (anders waarschuwing)."""
     bevindingen = []
     for veld, omgevingen in CLUSTER_OMGEVINGEN.items():
         code = getattr(state, veld)
         cluster = refdata.kubernetes_clusters.get(code) if code else None
-        if code and (cluster is None or not omgevingen <= cluster.omgevingen):
+        if code and cluster is None:
+            bevindingen.append(fout("FR-007", f"Kubernetes-cluster {code} bestaat niet.", veld))
+        elif cluster is not None and not omgevingen <= cluster.omgevingen:
             letters = ", ".join(sorted(o.value for o in omgevingen))
-            melding = f"Kubernetes-cluster {code} bedient niet de omgevingen {letters}."
-            bevindingen.append(fout("FR-007", melding, veld))
+            melding = f"Kubernetes-cluster {cluster.naam} bedient niet de omgevingen {letters}."
+            bevindingen.append(waarschuwing("FR-007", melding, veld))
     return bevindingen
 
 
@@ -195,14 +198,10 @@ def input_findings(
     Returns:
         De bevindingen van de invoer.
     """
-    # FR-009: blijft Tenant_AP ongewijzigd na een kavelwissel, dan is VR-003 Onvolledig.
-    tenant_ongewijzigd = oud is not None and oud.tenant_ap.waarde == nieuw.tenant_ap.waarde
     losse = (
         _check_productnaam(nieuw.productnaam),
         check_kavel(nieuw.kavel, refdata),
-        check_tenant_ap(
-            nieuw.tenant_ap.waarde, nieuw.kavel, refdata, na_kavelwissel=tenant_ongewijzigd
-        ),
+        check_tenant_ap(nieuw.tenant_ap.waarde, nieuw.kavel, refdata),
         _check_tenant_ot(nieuw, oud, refdata),
     )
     return [
@@ -213,7 +212,7 @@ def input_findings(
 
 
 def state_findings(refdata: ReferenceData, state: ProductState) -> list[Bevinding]:
-    """De bevindingen van een opgeslagen product (VR-002, VR-003, VR-015, VR-016).
+    """De bevindingen van een opgeslagen product (VR-001 t/m VR-003, VR-015, VR-016, FR-007).
 
     Args:
         refdata: Actuele referentiedata.
@@ -233,7 +232,7 @@ def state_findings(refdata: ReferenceData, state: ProductState) -> list[Bevindin
     )
     losse = (
         check_kavel(state.kavel, refdata),
-        check_tenant_ap(state.tenant_ap.waarde, state.kavel, refdata, na_kavelwissel=True),
+        check_tenant_ap(state.tenant_ap.waarde, state.kavel, refdata),
         *(replace(b, veld=naam.lower(), onderdeel=naam) for naam, b in drift if b is not None),
     )
     verplicht = {
@@ -242,7 +241,12 @@ def state_findings(refdata: ReferenceData, state: ProductState) -> list[Bevindin
         "kavel": state.kavel,
         "tenant_ap": state.tenant_ap.waarde,
     }
-    return [*(b for b in losse if b is not None), *check_required(ENTITEIT, verplicht)]
+    return [
+        *check_product_code(state.product_code, ()),
+        *(b for b in losse if b is not None),
+        *_check_clusters(state, refdata),
+        *check_required(ENTITEIT, verplicht),
+    ]
 
 
 AUDIT_VELDEN = (

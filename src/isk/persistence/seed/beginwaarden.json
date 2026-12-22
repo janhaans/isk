@@ -462,26 +462,6 @@
       "code": "LX",
       "omschrijving": "Linux",
       "os": "UBUNTU"
-    },
-    {
-      "code": "LB",
-      "omschrijving": "Loadbalancer",
-      "os": null
-    },
-    {
-      "code": "VA",
-      "omschrijving": "Virtual appliance",
-      "os": null
-    },
-    {
-      "code": "NS",
-      "omschrijving": "Kubernetes namespace",
-      "os": null
-    },
-    {
-      "code": "PD",
-      "omschrijving": "Kubernetes pod",
-      "os": null
     }
   ],
   "rdbms": [
@@ -616,11 +596,7 @@
         "validatie": {
           "platforms": [
             "MS",
-            "LX",
-            "LB",
-            "VA",
-            "NS",
-            "PD"
+            "LX"
           ],
           "geweigerde_omgevingen": [
             {
@@ -629,7 +605,7 @@
             },
             {
               "waarde": "OTA",
-              "melding": "Servers met omgevingsdeel OTA zijn voor producten niet toegestaan."
+              "melding": "Servers met omgevingsdeel OTA horen normaal niet bij een product."
             }
           ],
           "geweigerde_patronen": [

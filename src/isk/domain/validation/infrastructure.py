@@ -63,14 +63,16 @@ def check_database_server(
         refdata: Actuele referentiedata.
 
     Returns:
-        Een Fout (formeel ongeldig) of nul of meer waarschuwingen.
+        Nul of meer waarschuwingen.
     """
     if server is None:
         return ()
     if server.id not in product_vm_ids:
         return (
-            fout(
-                "VR-011", "Database_server moet een server van dit product zijn.", "database_server"
+            waarschuwing(
+                "VR-011",
+                f"Server {server.server_naam} hoort niet bij dit product.",
+                "database_server",
             ),
         )
     bevindingen: list[Bevinding] = []

@@ -4,7 +4,7 @@ Een wijziging van Kavel of een tenant werkt door in de VM's van het product (AR-
 en andere objecten volgen in de stappen 1.5 en 1.6.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 
 from sqlalchemy import func, select
@@ -153,10 +153,40 @@ def _label(refdata: ReferenceData, lijst: str, code: str | None) -> str:
     return cluster.naam if cluster else code
 
 
+def _preferred(keuzes: Iterable[tuple[Keuze, bool]], toelichting: str) -> tuple[Keuze, ...]:
+    """Zet de passende keuzes vooraan en geef de overige een toelichting (AR-10)."""
+    lijst = list(keuzes)
+    overig = (Keuze(k.code, f"{k.label} ({toelichting})") for k, past in lijst if not past)
+    return (*(k for k, past in lijst if past), *overig)
+
+
+def _tenant_options(
+    refdata: ReferenceData, kavel: str | None, huidige_tenant: str | None
+) -> tuple[Keuze, ...]:
+    if kavel is None:
+        # Zonder kavel is nog niet te zeggen welke tenants passen (FR-005).
+        return (
+            (Keuze(huidige_tenant, _label(refdata, "tenant", huidige_tenant)),)
+            if huidige_tenant
+            else ()
+        )
+    passend = {t.tenant_id for t in refdata.tenants_for_kavel(kavel)}
+    tenants = [
+        t for _, t in sorted(refdata.tenants.items()) if t.actief or t.tenant_id == huidige_tenant
+    ]
+    return _preferred(
+        ((Keuze(t.tenant_id, t.label), t.tenant_id in passend) for t in tenants),
+        "hoort niet bij deze kavel",
+    )
+
+
 def form_options(
     factory: sessionmaker[Session], kavel: str | None, huidige_tenant: str | None = None
 ) -> FormOptions:
-    """Geef de keuzelijsten van het productformulier.
+    """Geef de keuzelijsten van het productformulier: eerst wat past, dan de rest (AR-10).
+
+    Waarden die volgens de regels niet passen, blijven kiesbaar met een toelichting; opslaan
+    geeft dan een waarschuwing.
 
     Args:
         factory: Sessiefabriek.
@@ -168,22 +198,21 @@ def form_options(
     """
     with factory() as session:
         refdata = load_reference_data(session)
-    kavels = tuple(
-        Keuze(k.code, k.label) for k in refdata.kavels.values() if k.productkavel and k.actief
-    )
-    tenants = [Keuze(t.tenant_id, t.label) for t in refdata.tenants_for_kavel(kavel or "")]
-    if huidige_tenant and all(t.code != huidige_tenant for t in tenants):
-        label = _label(refdata, "tenant", huidige_tenant)
-        tenants.append(Keuze(huidige_tenant, f"{label} (hoort niet bij deze kavel)"))
+    kavels = [k for k in refdata.kavels.values() if k.actief or k.code == kavel]
     clusters = refdata.kubernetes_clusters.values()
     return FormOptions(
-        kavels=kavels,
-        tenants=tuple(tenants),
-        tenants_ot=tuple(Keuze(t.tenant_id, t.label) for t in refdata.tenants.values() if t.actief),
-        kubernetes_clusters_ota=tuple(
-            Keuze(c.code, c.naam) for c in clusters if c.omgevingen >= OTA
+        kavels=_preferred(
+            ((Keuze(k.code, k.label), k.productkavel) for k in kavels), "geen productkavel"
         ),
-        kubernetes_clusters_p=tuple(Keuze(c.code, c.naam) for c in clusters if c.omgevingen >= P),
+        tenants=_tenant_options(refdata, kavel, huidige_tenant),
+        tenants_ot=tuple(Keuze(t.tenant_id, t.label) for t in refdata.tenants.values() if t.actief),
+        kubernetes_clusters_ota=_preferred(
+            ((Keuze(c.code, c.naam), c.omgevingen >= OTA) for c in clusters),
+            "bedient niet O, T en A",
+        ),
+        kubernetes_clusters_p=_preferred(
+            ((Keuze(c.code, c.naam), c.omgevingen >= P) for c in clusters), "bedient niet P"
+        ),
     )
 
 

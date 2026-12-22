@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from isk.domain.codes import Omgeving
 from isk.domain.conventions.convention import Convention
 from isk.domain.conventions.template import to_regex
-from isk.domain.validation.findings import Bevinding, fout, waarschuwing
+from isk.domain.validation.findings import Bevinding, waarschuwing
 
 # Ruime ontleding: herkent elk deel, ook als het afwijkt (bijv. omgevingsdeel OTA of X).
 # De drieletterige alias volgt uit het standaardpatroon van VR-004.
@@ -60,8 +60,8 @@ class ServerNameRule:
     Attributes:
         convention: Sjabloon, omgevingswaarden en hoofdletters.
         platforms: Toegestane platformcodes.
-        geweigerde_omgevingen: Omgevingsdelen die een Fout geven.
-        geweigerde_patronen: Naampatronen die een Fout geven.
+        geweigerde_omgevingen: Omgevingsdelen buiten de ISK; geven waarschuwing VR-020.
+        geweigerde_patronen: Naampatronen buiten de ISK; geven waarschuwing VR-020.
         volgnummer_cijfers: Aantal cijfers van het volgnummer.
         uitzonderingen: Namen die als conform gelden.
     """
@@ -162,26 +162,26 @@ def is_conform(naam: str, rule: ServerNameRule) -> bool:
     return any(re.search(u.patroon, normaal) for u in rule.uitzonderingen)
 
 
-def check_rejected_server_name(naam: str, rule: ServerNameRule) -> Bevinding | None:
-    """VR-020: weiger geweigerde naampatronen (DEVO) en omgevingsdelen (`B`, `OTA`).
+def check_outside_isk(naam: str, rule: ServerNameRule) -> Bevinding | None:
+    """VR-020: waarschuw voor servers buiten de ISK (DEVO, omgevingsdeel `B` of `OTA`; AR-10).
 
     Args:
         naam: De servernaam.
         rule: De NC-01-regel uit de regelset.
 
     Returns:
-        Een Fout, of None als de naam niet geweigerd wordt.
+        Een waarschuwing, of None.
     """
     normaal = normalize_server_name(naam)
     for patroon in rule.geweigerde_patronen:
         if re.search(patroon.patroon, normaal):
-            return fout("VR-020", patroon.melding, "server_naam")
+            return waarschuwing("VR-020", patroon.melding, "server_naam")
     parts = parse_server_name(normaal, rule)
     if parts is None:
         return None
     for geweigerd in rule.geweigerde_omgevingen:
         if parts.omgeving_deel == geweigerd.waarde:
-            return fout("VR-020", geweigerd.melding, "server_naam")
+            return waarschuwing("VR-020", geweigerd.melding, "server_naam")
     return None
 
 
@@ -196,11 +196,11 @@ def check_server_name(
         rule: De NC-01-regel uit de regelset.
 
     Returns:
-        Een Fout (VR-020), of nul of meer waarschuwingen (VR-004).
+        De waarschuwing VR-020, of nul of meer waarschuwingen VR-004.
     """
-    geweigerd = check_rejected_server_name(naam, rule)
-    if geweigerd is not None:
-        return (geweigerd,)
+    buiten_isk = check_outside_isk(naam, rule)
+    if buiten_isk is not None:
+        return (buiten_isk,)
     normaal = normalize_server_name(naam)
     bevindingen: list[Bevinding] = []
     if not is_conform(normaal, rule):

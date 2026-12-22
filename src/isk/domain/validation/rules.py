@@ -16,6 +16,9 @@ from isk.domain.validation.findings import Bevinding, fout, onvolledig, waarschu
 
 # VR-001 / A-02: `-` en `_` zijn scheidingstekens in conventies en mogen niet in de code.
 _PRODUCT_CODE = re.compile(r"^[a-z][a-z0-9]{1,14}$")
+MAX_PRODUCT_CODE = 15
+# De code is deel van het webadres: `/producten/nieuw` is al een pagina en `.`/`..` zijn paden.
+_ONBRUIKBARE_CODES = frozenset({".", "..", "nieuw"})
 # VR-009 / A-12: voorkeursformaat van Database_suffix.
 _DATABASE_SUFFIX = re.compile(r"^[A-Z0-9]{1,20}$")
 
@@ -48,29 +51,32 @@ REQUIRED_FOR_DEFINITIEF: Mapping[str, tuple[tuple[str, str], ...]] = {
 def check_product_code(
     product_code: str, bestaande_codes: Collection[str]
 ) -> tuple[Bevinding, ...]:
-    """VR-001: Product_code (na DR-001) heeft het juiste formaat en is uniek.
+    """VR-001: Product_code (na DR-001) is bruikbaar en uniek, en heeft bij voorkeur het formaat.
 
     Args:
         product_code: De genormaliseerde Product_code.
         bestaande_codes: Product_codes van de andere producten.
 
     Returns:
-        Nul of meer Fouten.
+        Een Fout als de code niet op te slaan is, en/of een waarschuwing over het formaat.
     """
     if not product_code:
         return (fout("VR-001", "Product_code is verplicht", "product_code"),)
-    if not _PRODUCT_CODE.match(product_code):
-        return (
-            fout(
-                "VR-001",
-                "Product_code moet 2 tot 15 tekens lang zijn, met een letter beginnen en alleen "
-                "letters en cijfers bevatten.",
-                "product_code",
-            ),
-        )
+    if len(product_code) > MAX_PRODUCT_CODE:
+        melding = f"Product_code is langer dan {MAX_PRODUCT_CODE} tekens."
+        return (fout("VR-001", melding, "product_code"),)
+    if "/" in product_code or product_code in _ONBRUIKBARE_CODES:
+        melding = f"Product_code `{product_code}` is niet bruikbaar in een webadres."
+        return (fout("VR-001", melding, "product_code"),)
     if product_code in {c.lower() for c in bestaande_codes}:
         return (fout("VR-001", f"Product_code `{product_code}` is al in gebruik.", "product_code"),)
-    return ()
+    if _PRODUCT_CODE.match(product_code):
+        return ()
+    melding = (
+        "Product_code wijkt af van het formaat: 2 tot 15 tekens, beginnend met een letter, met "
+        "alleen letters en cijfers."
+    )
+    return (waarschuwing("VR-001", melding, "product_code"),)
 
 
 def check_kavel(kavel_code: str | None, refdata: ReferenceData) -> Bevinding | None:
@@ -81,23 +87,21 @@ def check_kavel(kavel_code: str | None, refdata: ReferenceData) -> Bevinding | N
         refdata: Actuele referentiedata.
 
     Returns:
-        Een Fout, of None.
+        Een Fout als de kavel ontbreekt of niet bestaat, een waarschuwing als het geen actieve
+        productkavel is, of None.
     """
     if kavel_code is None:
         return fout("VR-002", "Kavel is verplicht.", "kavel")
     kavel = refdata.kavels.get(kavel_code)
-    if kavel is None or not kavel.productkavel or not kavel.actief:
-        label = kavel.label if kavel else kavel_code
-        return fout("VR-002", f"Kavel {label} is geen productkavel.", "kavel")
+    if kavel is None:
+        return fout("VR-002", f"Kavel {kavel_code} bestaat niet.", "kavel")
+    if not kavel.productkavel or not kavel.actief:
+        return waarschuwing("VR-002", f"Kavel {kavel.label} is geen productkavel.", "kavel")
     return None
 
 
 def check_tenant_ap(
-    tenant_ap: str | None,
-    kavel_code: str | None,
-    refdata: ReferenceData,
-    *,
-    na_kavelwissel: bool = False,
+    tenant_ap: str | None, kavel_code: str | None, refdata: ReferenceData
 ) -> Bevinding | None:
     """VR-003: Tenant_AP hoort bij de kavel en is niet van soort O&T (B-10, FR-009).
 
@@ -105,23 +109,20 @@ def check_tenant_ap(
         tenant_ap: Gekozen tenant-ID.
         kavel_code: Kavel van het product.
         refdata: Actuele referentiedata.
-        na_kavelwissel: True als de bevinding ontstaat doordat de kavel is gewijzigd.
 
     Returns:
-        Fout bij invoer, Onvolledig na een kavelwissel, of None.
+        Een Fout als de tenant niet bestaat, een waarschuwing als hij afwijkt, of None.
     """
     if tenant_ap is None or kavel_code is None:
         return None
     if any(t.tenant_id == tenant_ap for t in refdata.tenants_for_kavel(kavel_code)):
         return None
     tenant = refdata.tenants.get(tenant_ap)
+    if tenant is None:
+        return fout("VR-003", f"Tenant {tenant_ap} bestaat niet.", "tenant_ap")
     kavel = refdata.kavels.get(kavel_code)
-    melding = (
-        f"Tenant {tenant.label if tenant else tenant_ap} hoort niet bij kavel "
-        f"{kavel.label if kavel else kavel_code}."
-    )
-    maker = onvolledig if na_kavelwissel else fout
-    return maker("VR-003", melding, "tenant_ap")
+    melding = f"Tenant {tenant.label} hoort niet bij kavel {kavel.label if kavel else kavel_code}."
+    return waarschuwing("VR-003", melding, "tenant_ap")
 
 
 def check_tier(
@@ -165,6 +166,29 @@ def check_os_platform(
         return None
     return waarschuwing(
         "VR-006", f"Platform {platform} past niet bij OS {refdata.os_labels.get(os, os)}.", "os"
+    )
+
+
+def check_os_versie(
+    os_versie: str | None, os: str | None, os_codes: Collection[str], refdata: ReferenceData
+) -> Bevinding | None:
+    """VR-025: OS_versie hoort bij het OS van de VM (RD-07, besluit 1.5).
+
+    Args:
+        os_versie: De gekozen versie.
+        os: Effectieve OS-code.
+        os_codes: De OS'en waarvoor deze versie in RD-07 staat.
+        refdata: Actuele referentiedata (labels).
+
+    Returns:
+        Een waarschuwing, of None.
+    """
+    if os_versie is None or os is None or os in os_codes:
+        return None
+    return waarschuwing(
+        "VR-025",
+        f"OS_versie {os_versie} hoort niet bij OS {refdata.os_labels.get(os, os)}.",
+        "os_versie",
     )
 
 

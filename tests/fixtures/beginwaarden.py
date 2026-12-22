@@ -30,7 +30,7 @@ NC_01: dict[str, Any] = {
     "varianten": [{"sjabloon": "{platform}-{alias}{omgeving}-{kavel_letter}{volgnummer}"}],
     "omgevingswaarden": {"O": "O", "T": "T", "A": "A", "P": "P"},
     "validatie": {
-        "platforms": ["MS", "LX", "LB", "VA", "NS", "PD"],
+        "platforms": ["MS", "LX"],
         "geweigerde_omgevingen": [
             {
                 "waarde": "B",
@@ -38,7 +38,7 @@ NC_01: dict[str, Any] = {
             },
             {
                 "waarde": "OTA",
-                "melding": "Servers met omgevingsdeel OTA zijn voor producten niet toegestaan.",
+                "melding": "Servers met omgevingsdeel OTA horen normaal niet bij een product.",
             },
         ],
         "geweigerde_patronen": [
@@ -251,10 +251,6 @@ def build_refdata() -> ReferenceData:
         platforms={
             "MS": Platform("MS", "Microsoft", "WINDOWS"),
             "LX": Platform("LX", "Linux", "UBUNTU"),
-            "LB": Platform("LB", "Loadbalancer", None),
-            "VA": Platform("VA", "Virtual appliance", None),
-            "NS": Platform("NS", "Kubernetes namespace", None),
-            "PD": Platform("PD", "Kubernetes pod", None),
         },
         os_labels={"WINDOWS": "Windows", "UBUNTU": "Ubuntu"},
         rdbms={

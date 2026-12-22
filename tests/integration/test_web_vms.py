@@ -53,20 +53,32 @@ def test_us0202_voorstel_overnemen_en_opslaan(client: FlaskClient) -> None:
     assert "OS_versie ontbreekt." in tabel
 
 
-def test_vr020_geweigerde_naam_toont_melding_en_bewaart_invoer(client: FlaskClient) -> None:
-    pagina = _tekst(
-        _post(client, f"{VMS}/nieuw", server_naam="MS-APPB-A01", vlan="v12", versie_teller=1)
-    )
+def test_fr040_geweigerde_vm_toont_melding_en_bewaart_invoer(client: FlaskClient) -> None:
+    pagina = _tekst(_post(client, f"{VMS}/nieuw", server_naam="", vlan="v12", versie_teller=1))
     assert "Opslaan is niet gelukt" in pagina
-    assert "vallen buiten de ISK" in pagina
+    assert "Server_naam is verplicht." in pagina
     assert 'value="v12"' in pagina
+
+
+def test_vr020_beheerserver_volgt_de_omgeving_uit_het_formulier(client: FlaskClient) -> None:
+    antwoord = _post(
+        client,
+        f"{VMS}/nieuw?omgeving_tab=P",
+        server_naam="MS-APPB-A01",
+        omgeving_tab="A",
+        versie_teller=1,
+    )
+    assert antwoord.headers["Location"] == f"{VMS}?omgeving_tab=A"
+    pagina = _tekst(client.get(f"{VMS}?omgeving_tab=A"))
+    assert "<strong>Waarschuwing</strong>" in pagina
+    assert "vallen buiten de ISK" in pagina
 
 
 def test_fr056_formulier_heeft_htmx_en_os_versies_volgen_het_os(client: FlaskClient) -> None:
     pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="verversen", server_naam="LX-APPP-A01"))
     versies = re.split(r'<select id="os_versie"', pagina)[1].split("</select>")[0]
     assert "24.04 LTS" in versies
-    assert "2022" not in versies
+    assert "2022 (Windows)" in versies
     assert f'hx-post="{VMS}/nieuw"' in pagina
     script = re.search(r'<script src="([^"]+)"', pagina)
     assert script

@@ -14,6 +14,7 @@ from isk.domain.validation.rules import (
     check_kavel_letter,
     check_obsolete_derived_object,
     check_os_platform,
+    check_os_versie,
     check_portaal_type,
     check_product_code,
     check_required,
@@ -23,8 +24,8 @@ from isk.domain.validation.rules import (
 )
 
 FORMAAT = (
-    "Product_code moet 2 tot 15 tekens lang zijn, met een letter beginnen en alleen letters en "
-    "cijfers bevatten."
+    "Product_code wijkt af van het formaat: 2 tot 15 tekens, beginnend met een letter, met "
+    "alleen letters en cijfers."
 )
 
 
@@ -37,19 +38,24 @@ def test_vr001_geldige_product_code(code: str) -> None:
     ("code", "melding"),
     [
         ("", "Product_code is verplicht"),
-        ("a", FORMAAT),
-        ("1ada", FORMAAT),
-        ("ada-x", FORMAAT),
-        ("ada_x", FORMAAT),
-        ("abcdefghijklmnop", FORMAAT),
+        ("abcdefghijklmnop", "Product_code is langer dan 15 tekens."),
+        ("a/b", "Product_code `a/b` is niet bruikbaar in een webadres."),
+        ("..", "Product_code `..` is niet bruikbaar in een webadres."),
+        ("nieuw", "Product_code `nieuw` is niet bruikbaar in een webadres."),
         ("kvl", "Product_code `kvl` is al in gebruik."),
     ],
 )
-def test_vr001_ongeldige_of_dubbele_product_code_is_fout(code: str, melding: str) -> None:
+def test_vr001_onbruikbare_of_dubbele_product_code_is_fout(code: str, melding: str) -> None:
     bevindingen = check_product_code(code, ["KVL"])
     assert [(b.regel, b.niveau, b.melding) for b in bevindingen] == [
         ("VR-001", Niveau.FOUT, melding)
     ]
+
+
+@pytest.mark.parametrize("code", ["a", "1ada", "ada-x", "ada_x", "a b?#"])
+def test_vr001_afwijkend_formaat_geeft_waarschuwing(code: str) -> None:
+    bevindingen = check_product_code(code, [])
+    assert [(b.niveau, b.melding) for b in bevindingen] == [(Niveau.WAARSCHUWING, FORMAAT)]
 
 
 def test_vr002_productkavel_is_geldig(refdata: ReferenceData) -> None:
@@ -57,19 +63,19 @@ def test_vr002_productkavel_is_geldig(refdata: ReferenceData) -> None:
 
 
 @pytest.mark.parametrize(
-    ("kavel", "melding"),
+    ("kavel", "niveau", "melding"),
     [
-        ("OT", "Kavel O&T is geen productkavel."),
-        ("DMS", "Kavel DMS is geen productkavel."),
-        (None, "Kavel is verplicht."),
+        ("OT", Niveau.WAARSCHUWING, "Kavel O&T is geen productkavel."),
+        ("DMS", Niveau.FOUT, "Kavel DMS bestaat niet."),
+        (None, Niveau.FOUT, "Kavel is verplicht."),
     ],
 )
-def test_vr002_geen_productkavel_is_fout(
-    kavel: str | None, melding: str, refdata: ReferenceData
+def test_vr002_afwijkende_kavel_geeft_waarschuwing_onbekende_is_fout(
+    kavel: str | None, niveau: Niveau, melding: str, refdata: ReferenceData
 ) -> None:
     bevinding = check_kavel(kavel, refdata)
     assert bevinding is not None
-    assert (bevinding.niveau, bevinding.melding) == (Niveau.FOUT, melding)
+    assert (bevinding.niveau, bevinding.melding) == (niveau, melding)
 
 
 @pytest.mark.parametrize(
@@ -81,23 +87,37 @@ def test_vr003_tenant_van_de_kavel_is_geldig(
     assert check_tenant_ap(tenant, kavel, refdata) is None
 
 
-def test_vr003_tenant_van_andere_kavel_is_fout_bij_invoer(refdata: ReferenceData) -> None:
+def test_vr003_tenant_van_andere_kavel_geeft_waarschuwing(refdata: ReferenceData) -> None:
     bevinding = check_tenant_ap("10000087", "ALGEMEEN", refdata)
     assert bevinding is not None
-    assert bevinding.niveau is Niveau.FOUT
+    assert bevinding.niveau is Niveau.WAARSCHUWING
     assert bevinding.melding == "Tenant 10000087 VWS hoort niet bij kavel Algemeen."
 
 
-def test_vr003_ot_tenant_is_nooit_kiesbaar(refdata: ReferenceData) -> None:
+def test_vr003_ot_tenant_geeft_waarschuwing(refdata: ReferenceData) -> None:
     bevinding = check_tenant_ap("10000067", "OT", refdata)
     assert bevinding is not None
-    assert bevinding.niveau is Niveau.FOUT
+    assert bevinding.niveau is Niveau.WAARSCHUWING
 
 
-def test_vr003_na_kavelwissel_onvolledig(refdata: ReferenceData) -> None:
-    bevinding = check_tenant_ap("10000083", "OLAV", refdata, na_kavelwissel=True)
+def test_vr003_onbekende_tenant_is_fout(refdata: ReferenceData) -> None:
+    bevinding = check_tenant_ap("1", "ALGEMEEN", refdata)
     assert bevinding is not None
-    assert bevinding.niveau is Niveau.ONVOLLEDIG
+    assert (bevinding.niveau, bevinding.melding) == (Niveau.FOUT, "Tenant 1 bestaat niet.")
+
+
+@pytest.mark.parametrize(("versie", "os"), [("2022", "WINDOWS"), (None, "WINDOWS"), ("2022", None)])
+def test_vr025_passende_of_ontbrekende_os_versie(
+    versie: str | None, os: str | None, refdata: ReferenceData
+) -> None:
+    assert check_os_versie(versie, os, {"WINDOWS"}, refdata) is None
+
+
+def test_vr025_os_versie_van_ander_os_geeft_waarschuwing(refdata: ReferenceData) -> None:
+    bevinding = check_os_versie("2022", "UBUNTU", {"WINDOWS"}, refdata)
+    assert bevinding is not None
+    assert bevinding.niveau is Niveau.WAARSCHUWING
+    assert bevinding.melding == "OS_versie 2022 hoort niet bij OS Ubuntu."
 
 
 def test_vr005_alias_met_tier_geeft_geen_bevinding(refdata: ReferenceData) -> None:

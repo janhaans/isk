@@ -32,7 +32,7 @@ VERWACHTE_AANTALLEN = {
     "serverrol": 5,
     "os": 2,
     "os_versie": 5,
-    "platform": 6,
+    "platform": 2,
     "rdbms": 2,
     "rdbms_versie": 5,
     "rdbms_licentie": 2,

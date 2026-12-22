@@ -71,13 +71,11 @@ Deze regels lopen door het hele PRD; wie ze mist, bouwt het verkeerd.
 
 - **Afgeleide waarden worden opgeslagen** in de kolom van het veld zelf; of een waarde afgeleid of overschreven is, staat in de tabel `veldstatus` (ADR-006). Herberekening gebeurt in dezelfde transactie als de wijziging (AR-1).
 - **Alles is handmatig overschrijfbaar** (Q-13). Een overschreven veld wordt nooit automatisch aangepast; terugzetten is een aparte actie (AR-3, AR-4). Afgeleide objecten (loadbalancer, AG, InnoDB Cluster, Kubernetes-record) worden herkend aan hun interne `afleidingssleutel`, niet aan hun velden (AR-9).
-- **Handmatige invoer gaat voor regels** (AR-10, besluit 1.4). Wijkt handmatige invoer af van een conventie of regel, dan is dat een bewuste keuze: dat geeft een **waarschuwing**, geen fout. Een **fout** (opslaan geweigerd) alleen bij:
+- **Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer** (AR-10, besluit 1.5). Wijkt handmatige invoer af van een conventie, keuzelijstfilter of regel, dan geeft dat een **waarschuwing**, geen fout. Dat geldt ook voor beheerservers (`B`), `OTA` en DEVO-machines (VR-020). Keuzelijsten tonen eerst wat past en daarna de rest. Een **fout** (opslaan geweigerd) alleen bij invoer die technisch niet op te slaan is:
   - dubbele namen (Product_code, Server_naam, File_Share, Database_naam binnen product en omgeving, één database per AG);
-  - ongeldige verwijzingen (niet-bestaande referentiewaarde, VM of cluster van een ander product);
-  - het formaat van Product_code (VR-001);
-  - de keuzelijsten Kavel en Tenant_AP (VR-002, VR-003);
-  - servernamen met omgevingsdeel `B` of `OTA` en DEVO-machines (VR-020).
-- **Drie bevindingniveaus:** Fout (opslaan geweigerd), Onvolledig (alleen definitief publiceren geblokkeerd), Waarschuwing (niets geblokkeerd; bij definitief publiceren bewust bevestigen).
+  - een verwijzing naar iets dat niet bestaat of is gedeactiveerd, of naar een cluster van een ander product;
+  - lege sleutelvelden, te lange tekst en een Product_code die niet in een webadres past (VR-001).
+- **Drie bevindingniveaus:** Fout (technisch niet op te slaan), Onvolledig (alleen definitief publiceren geblokkeerd), Waarschuwing (niets geblokkeerd; bij definitief publiceren bewust bevestigen).
 - **Regelset per product.** Bij het aanmaken van een product worden de actuele versies van alle NC's en KT's vastgelegd. Een nieuwe conventieversie raakt bestaande producten nooit (FR-085). Versies van conventies zijn onveranderlijk: geen UPDATE of DELETE.
 - **Gepubliceerde ISK-versies zijn onveranderlijk** (snapshot + PDF). Een oude PDF wordt nooit opnieuw gegenereerd. Alleen bewust publiceren maakt een versie.
 - **Product verwijderen** (alleen Beheerder) verwijdert alles van het product in één transactie, maar nooit VM's of File Shares die een ander product nog gebruikt, en nooit referentiedata, conventies, gebruikers of de audit trail (FR-100 t/m FR-105).

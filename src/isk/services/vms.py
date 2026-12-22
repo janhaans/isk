@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from isk.domain.codes import AuditActie, Niveau, Omgeving, Rol, VeldStatusCode
 from isk.domain.conventions.server_name import normalize_server_name
-from isk.domain.derivation.vm import ServerNameProposal, propose_server_name
+from isk.domain.derivation.vm import ServerNameProposal, propose_server_name, vm_platforms
 from isk.domain.overrides import Veld
 from isk.domain.validation.findings import Bevinding, can_save, fout
 from isk.domain.vm_state import (
@@ -33,7 +33,7 @@ from isk.persistence.repositories.sharing import (
     linked_objects,
     linked_products,
 )
-from isk.persistence.repositories.vm import VmRefs, load_vm_states
+from isk.persistence.repositories.vm import RefItem, VmRefs, load_vm_states
 from isk.services.aggregate import (
     change_transaction,
     find_product,
@@ -219,8 +219,9 @@ def _propose(
     context: VmContext, eigenaar: Eigenaar, invoer: VmInvoer, eigen_naam: str | None
 ) -> ServerNameProposal:
     namen = set(context.session.scalars(select(Vm.server_naam))) - {eigen_naam}
+    platform = invoer.platform if invoer.platform in vm_platforms(context.refdata) else None
     return propose_server_name(
-        invoer.platform,
+        platform,
         invoer.alias,
         Omgeving(invoer.gekozen_omgeving),
         eigenaar.kavel,
@@ -269,7 +270,7 @@ def _os_version_errors(
         return []
     item = refs.find("os_versie", invoer.os_versie, state.os.waarde)
     if item is None:
-        melding = f"OS_versie {invoer.os_versie} hoort niet bij het OS van deze VM."
+        melding = f"OS_versie {invoer.os_versie} bestaat niet."
         return [fout("AR-10", melding, "os_versie")]
     if not item.actief and (huidig is None or huidig.os_versie != invoer.os_versie):
         return [fout("AR-10", f"OS_versie {item.label} is gedeactiveerd.", "os_versie")]
@@ -349,19 +350,39 @@ def _invoer_from(state: VmState) -> VmInvoer:
     )
 
 
+def _os_versions(refs: VmRefs, os: str | None) -> list[RefItem]:
+    """FR-056: eerst de versies van het OS; de overige blijven kiesbaar, met hun OS erbij."""
+    os_labels = {i.code: i.label for i in refs.items("os")}
+    alle = refs.items("os_versie")
+    eigen = [i for i in alle if i.ouder == os]
+    codes = {i.code for i in eigen}
+    return eigen + [
+        replace(i, label=f"{i.label} ({os_labels.get(i.ouder or '', i.ouder)})")
+        for i in alle
+        if i.code not in codes
+    ]
+
+
 def _choice_lists(
-    refs: VmRefs, invoer: VmInvoer, state: VmState, huidig: VmState | None
+    context: VmContext, state: VmState, huidig: VmState | None
 ) -> dict[str, tuple[Keuze, ...]]:
+    refs = context.refs
+
     def huidige_code(veld: str) -> str | None:
         waarde = getattr(huidig, veld) if huidig else None
         return waarde.waarde if isinstance(waarde, Veld) else waarde
 
     lijsten = {
-        veld: to_choices(refs.items(veld), huidige_code(veld))
-        for veld in (*KEUZEVELDEN, "platform", "alias")
+        veld: to_choices(refs.items(veld), huidige_code(veld)) for veld in (*KEUZEVELDEN, "alias")
     }
-    versies = [i for i in refs.items("os_versie") if i.ouder == state.os.waarde]
-    return {**lijsten, "os_versie": to_choices(versies, huidige_code("os_versie"))}
+    toegestaan = vm_platforms(context.refdata)
+    platforms = [i for i in refs.items("platform") if i.code in toegestaan]
+    versies = _os_versions(refs, state.os.waarde)
+    return {
+        **lijsten,
+        "platform": to_choices(platforms, huidige_code("platform")),
+        "os_versie": to_choices(versies, huidige_code("os_versie")),
+    }
 
 
 def vm_form(  # noqa: PLR0913 - invoer, VM en "overnemen" bepalen samen het formulier.
@@ -415,7 +436,7 @@ def vm_form(  # noqa: PLR0913 - invoer, VM en "overnemen" bepalen samen het form
             versie_teller=product.versie_teller,
             vm_id=vm_id,
             invoer=invoer,
-            keuzelijsten=_choice_lists(context.refs, invoer, state, huidig),
+            keuzelijsten=_choice_lists(context, state, huidig),
             voorstel=voorstel,
             state=state,
             labels=_labels(context.refs, state),
@@ -546,11 +567,7 @@ def _reverted(context: VmContext, eigenaar: Eigenaar, oud: VmState, veld: str) -
         raise NotFoundError("Dit veld heeft geen afgeleide waarde.")
     keuzes = {**current_choices(oud), veld: None}
     tabblad = oud.omgeving.waarde
-    nieuw = derive_vm(oud, keuzes, eigenaar, context.refdata, tabblad=tabblad)
-    if context.refs.find("os_versie", nieuw.os_versie, nieuw.os.waarde) is None:
-        # Een versie van het vorige OS past niet meer; leeg is Onvolledig (VR-016).
-        nieuw = replace(nieuw, os_versie=None)
-    return nieuw
+    return derive_vm(oud, keuzes, eigenaar, context.refdata, tabblad=tabblad)
 
 
 def _check_revertable(oud: VmState, nieuw: VmState, veld: str) -> None:

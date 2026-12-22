@@ -31,6 +31,7 @@ from isk.web.common import (
     ACTIE_OVERNEMEN,
     ACTIE_VERVERSEN,
     int_value,
+    request_value,
     sessions,
     text_value,
 )
@@ -40,7 +41,7 @@ bp = Blueprint("vms", __name__, url_prefix="/producten/<product_code>/vms")
 
 def _omgeving() -> Omgeving:
     try:
-        return Omgeving(request.values.get("omgeving_tab", ""))
+        return Omgeving(request_value("omgeving_tab"))
     except ValueError:
         return Omgeving.O
 
