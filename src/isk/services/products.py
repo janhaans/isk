@@ -15,7 +15,7 @@ from isk.domain.derivation.tenant import GEEN, normalize_product_code
 from isk.domain.overrides import Veld
 from isk.domain.refdata import ReferenceData
 from isk.domain.validation.findings import Bevinding, can_save, count_by_level
-from isk.domain.vm_state import VM_AFGELEID, derive_from_owner
+from isk.domain.vm_state import VM_AFGELEID, VmProducten, derive_from_products
 from isk.persistence.models import Gebruiker, IskVersie, Product
 from isk.persistence.repositories import product as product_repo
 from isk.persistence.repositories.refdata import (
@@ -39,7 +39,7 @@ from isk.services.product_state import (
     load_state,
     state_findings,
 )
-from isk.services.vm_aggregate import VmContext, owned_vms, recompute_vms, vm_findings
+from isk.services.vm_aggregate import VmContext, recompute_vms, vm_findings
 
 PAGINA_GROOTTE = 50
 """S-01: paginering per 50."""
@@ -454,7 +454,7 @@ def _field_impact(
 
 @dataclass(frozen=True)
 class VmImpact:
-    """Gevolgen van een productwijziging voor de eigen VM's (AR-2)."""
+    """Gevolgen van een productwijziging voor de VM's van het product (AR-2)."""
 
     regels: tuple[tuple[ImpactRegel | None, ImpactRegel | None], ...]
     oude_bevindingen: tuple[Bevinding, ...]
@@ -462,27 +462,41 @@ class VmImpact:
 
 
 def _vm_impact(context: VmContext, product: Product, nieuw: ProductState) -> VmImpact:
-    """Bereken in het geheugen wat Tenant en AD_domain van de eigen VM's worden (FR-008)."""
-    eigenaar_oud = context.eigenaar(product.id)
-    eigenaar_nieuw = replace(
-        eigenaar_oud,
-        kavel=nieuw.kavel,
-        tenant_ap=nieuw.tenant_ap.waarde,
-        tenant_ot=nieuw.tenant_ot.waarde,
-    )
-    standen = load_vm_states(context.session, owned_vms(context.session, product.id), context.refs)
+    """Bereken in het geheugen wat Tenant en AD_domain van de VM's worden (FR-008)."""
+
+    def gewijzigd(producten: VmProducten) -> VmProducten:
+        return VmProducten(
+            tuple(
+                replace(
+                    p,
+                    product_code=nieuw.product_code,
+                    kavel=nieuw.kavel,
+                    tenant_ap=nieuw.tenant_ap.waarde,
+                    tenant_ot=nieuw.tenant_ot.waarde,
+                )
+                if p.product_code == product.product_code
+                else p
+                for p in producten.producten
+            )
+        )
+
+    vms = linked_vms(context.session, [product.id]).get(product.id, [])
+    standen = load_vm_states(context.session, vms, context.refs)
+    producten_per_vm = context.producten(list(standen))
     labels = context.refs.labels()
     regels: list[tuple[ImpactRegel | None, ImpactRegel | None]] = []
     oude: list[Bevinding] = []
     nieuwe: list[Bevinding] = []
-    for voor in standen.values():
-        na = derive_from_owner(voor, eigenaar_nieuw)
+    for vm_id, voor in standen.items():
+        producten_oud = producten_per_vm[vm_id]
+        producten_nieuw = gewijzigd(producten_oud)
+        na = derive_from_products(voor, producten_nieuw)
         for veld in ("tenant", "ad_domain"):
             naam = f"{VM_AFGELEID[veld]} van {voor.naam}"
             label = _vm_label(labels.get(veld, {}))
             regels.append(_field_impact(label, naam, getattr(voor, veld), getattr(na, veld)))
-        oude.extend(context.check(voor, eigenaar_oud))
-        nieuwe.extend(context.check(na, eigenaar_nieuw))
+        oude.extend(context.check(voor, producten_oud))
+        nieuwe.extend(context.check(na, producten_nieuw))
     return VmImpact(tuple(regels), tuple(oude), tuple(nieuwe))
 
 
@@ -580,8 +594,9 @@ def update_product(  # noqa: PLR0913 - versie_teller en bevestiging horen bij de
             return UpdateResult(oud.product_code, opgeslagen=False, impact=impact)
         audit = AuditWriter(session, actor)
         ProductWriter(session, audit, ids, gekozen=gekozen).update(product, oud, nieuw)
-        # AR-1: herbereken in dezelfde transactie; alleen eigen VM's (A-06).
-        recompute_vms(VmContext.load(session), audit, product, owned_vms(session, product.id))
+        # AR-1: herbereken in dezelfde transactie, ook de VM's die het product deelt (A-06).
+        eigen_vms = linked_vms(session, [product.id]).get(product.id, [])
+        recompute_vms(VmContext.load(session), audit, product, eigen_vms)
         return UpdateResult(nieuw.product_code, opgeslagen=True, impact=impact)
 
 

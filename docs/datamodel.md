@@ -44,9 +44,10 @@ Modellen: `src/isk/persistence/models/` (`base.py`, `refdata.py`, `system.py`, `
 6. **Hoofdletterongevoelig uniek.** `gebruiker.gebruikersnaam` (A-17) en `file_share.file_share` (§6.3.5) hebben collatie `NOCASE`. `vm.server_naam` is gewoon uniek: de naam wordt in hoofdletters opgeslagen (NC-01).
 7. **Verplichtheid.** Velden die alleen voor definitief verplicht zijn (D in §6.3), zoals `vm.tier_id`, `vm.os_id` en `database.database_naam`, mogen leeg zijn; de controle is VR-016 (FR-063).
 8. **`naamgevingsregel_versie`** heeft alleen `aangemaakt_op` en `aangemaakt_door` (onveranderlijk). `audit_log` heeft geen standaardkolommen en geen FK naar `product` (A-21).
-9. **Geen cascade** op `vm.eigenaar_product_id`, `file_share.eigenaar_product_id` en `availability_group.database_id`: de servicelaag regelt eigenaarsoverdracht (FR-103) en verwijdert een AG vóór zijn database (FR-030, FR-100).
+9. **Geen cascade** op `availability_group.database_id`: de servicelaag verwijdert een AG vóór zijn database (FR-030, FR-100).
 
-10. **`product_file_share.gekoppeld_op` en `gekoppeld_door`** (migratie `0002`, stap 1.4). PRD §6.3.5 noemt alleen de sleutel, maar FR-103 bepaalt de nieuwe eigenaar van een VM én een File Share op de vroegste `gekoppeld_op`. De koppeltabel krijgt daarom dezelfde kolommen als `product_vm`. Bestaande koppelingen krijgen het aanmaakmoment van de File Share.
+10. **`product_file_share.gekoppeld_op` en `gekoppeld_door`** (migratie `0002`, stap 1.4). PRD §6.3.5 noemt alleen de sleutel; de koppeltabel krijgt dezelfde kolommen als `product_vm`. Bestaande koppelingen krijgen het aanmaakmoment van de File Share.
+11. **Geen eigenaar** (migratie `0003`, stap 1.4, PRD 1.12). `vm.eigenaar_product_id` en `file_share.eigenaar_product_id` zijn vervallen; het gebruik staat volledig in `product_vm` en `product_file_share`. SQLite bouwt beide tabellen daarvoor opnieuw op. `isk db upgrade` zet de vreemde sleutels daarbij tijdelijk uit, controleert ze daarna en draait alles terug als er iets niet klopt.
 
 ## Gebruik van het schema vanaf stap 1.4
 

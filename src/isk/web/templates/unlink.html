@@ -7,8 +7,7 @@
 {% if u.plan.verdwijnt %}
 <p class="melding melding-waarschuwing">Geen ander product gebruikt {{ u.plan.naam }}. De {{ soort.label }} en alle ingevoerde gegevens ervan verdwijnen definitief.</p>
 {% else %}
-<p>{{ u.product_code }} gebruikt {{ u.plan.naam }} daarna niet meer. {{ u.plan.naam }} blijft bestaan voor {{ u.plan.overige_producten | join(', ') }}.
-  {% if u.plan.nieuwe_eigenaar %}De nieuwe eigenaar wordt {{ u.plan.nieuwe_eigenaar }}.{% endif %}</p>
+<p>{{ u.product_code }} gebruikt {{ u.plan.naam }} daarna niet meer. {{ u.plan.naam }} blijft bestaan voor {{ u.plan.overige_producten | join(', ') }}.</p>
 {% endif %}
 <form method="post">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -60,12 +60,12 @@ def derive_tenant_ot(tenant_ap: str | None, refdata: ReferenceData) -> str | Non
 def derive_vm_tenant(
     omgeving: Omgeving | None, tenant_ap: str | None, tenant_ot: str | None
 ) -> str | None:
-    """DR-004: Tenant van een VM uit de tenants van het eigenaar-product (A-06, Q-07).
+    """DR-004: Tenant van een VM uit de tenants van een product op die VM (A-06, Q-07).
 
     Args:
         omgeving: Omgeving van de VM.
-        tenant_ap: Tenant_AP van het eigenaar-product.
-        tenant_ot: Tenant_OT van het eigenaar-product.
+        tenant_ap: Tenant_AP van het product.
+        tenant_ot: Tenant_OT van het product.
 
     Returns:
         O/T → Tenant_OT; A/P → Tenant_AP; None als de omgeving onbekend is.

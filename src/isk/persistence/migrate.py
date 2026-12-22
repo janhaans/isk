@@ -4,7 +4,7 @@ from alembic import command
 from alembic.config import Config as AlembicConfig
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import Engine
+from sqlalchemy import Connection, Engine
 
 SCRIPT_LOCATION = "isk.persistence:migrations"
 """De migraties worden met het package meegeleverd, zodat `isk db upgrade` overal werkt."""
@@ -53,11 +53,34 @@ def upgrade(engine: Engine) -> None:
 
     Args:
         engine: De engine.
+
+    Raises:
+        MigrationStateError: als verwijzingen na de migratie niet meer kloppen.
     """
     config = _alembic_config()
-    with engine.begin() as connection:
-        config.attributes["connection"] = connection
-        command.upgrade(config, "head")
+    with engine.connect() as connection:
+        # Bouwt een migratie een tabel opnieuw op, dan wist SQLite met actieve vreemde sleutels
+        # ook de rijen die ernaar verwijzen. De pragma werkt alleen buiten een transactie.
+        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        connection.commit()
+        try:
+            with connection.begin():
+                connection.exec_driver_sql("BEGIN IMMEDIATE")  # alles of niets, ook DDL
+                config.attributes["connection"] = connection
+                command.upgrade(config, "head")
+                _check_foreign_keys(connection)
+        finally:
+            connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+            connection.commit()
+
+
+def _check_foreign_keys(connection: Connection) -> None:
+    fouten = connection.exec_driver_sql("PRAGMA foreign_key_check").all()
+    if fouten:
+        tabellen = ", ".join(sorted({str(rij[0]) for rij in fouten}))
+        raise MigrationStateError(
+            f"De migratie is teruggedraaid: verwijzingen in {tabellen} kloppen niet meer."
+        )
 
 
 def check_up_to_date(engine: Engine) -> None:

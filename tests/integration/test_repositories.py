@@ -188,14 +188,12 @@ def test_a17_gebruikersnaam_is_hoofdletterongevoelig(session: Session) -> None:
 def test_omgeving_buiten_otap_wordt_door_de_database_geweigerd(
     session: Session, gebruiker: Gebruiker
 ) -> None:
-    product = _product(session, gebruiker)
     tier1 = session.scalars(select(KeuzelijstWaarde.id).filter_by(code="TIER1")).one()
     session.add(
         Vm(
             server_naam="MS-APPX-A01",
             omgeving="X",
             tier_block_storage_id=tier1,
-            eigenaar_product_id=product.id,
         )
     )
     with pytest.raises(IntegrityError):
@@ -204,11 +202,10 @@ def test_omgeving_buiten_otap_wordt_door_de_database_geweigerd(
 
 
 def test_server_naam_en_file_share_zijn_uniek(session: Session, gebruiker: Gebruiker) -> None:
-    product = _product(session, gebruiker)
     session.add_all(
         [
-            FileShare(file_share="\\\\nas\\Share", eigenaar_product_id=product.id),
-            FileShare(file_share="\\\\NAS\\share", eigenaar_product_id=product.id),
+            FileShare(file_share="\\\\nas\\Share"),
+            FileShare(file_share="\\\\NAS\\share"),
         ]
     )
     # Uniek zonder onderscheid in hoofdletters (§6.3.5).

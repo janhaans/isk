@@ -2,7 +2,7 @@
 
 VR-004 en VR-020 staan bij NC-01 in `isk.domain.conventions.server_name`, VR-015 bij de
 overschrijflogica in `isk.domain.overrides`, de regels voor databases, clusters, loadbalancers
-en Kubernetes in `isk.domain.validation.infrastructure`. VR-019 is vervallen (Q-07).
+en Kubernetes in `isk.domain.validation.infrastructure`.
 """
 
 import re
@@ -195,11 +195,11 @@ def check_os_versie(
 def check_kavel_letter(
     server_naam: str, kavel_code: str | None, regelset: Regelset, refdata: ReferenceData
 ) -> Bevinding | None:
-    """VR-007: de kavel-letter in Server_naam past bij de kavel van het (eigenaar-)product.
+    """VR-007: de kavel-letter in Server_naam past bij de kavel van een product.
 
     Args:
         server_naam: De servernaam.
-        kavel_code: Kavel van het eigenaar-product.
+        kavel_code: Kavel van het product.
         regelset: Regelset van het product (NC-01, KT-01).
         refdata: Actuele referentiedata (labels).
 
@@ -216,6 +216,31 @@ def check_kavel_letter(
         f"Kavel-letter {parts.kavel_letter} past niet bij kavel "
         f"{kavel.label if kavel else kavel_code} (verwacht {verwacht}).",
         "server_naam",
+    )
+
+
+def check_shared_tenant(
+    tenants: Mapping[str, str | None], labels: Mapping[str, str]
+) -> Bevinding | None:
+    """VR-019: alle producten op een VM staan in dezelfde tenant (Q-07, besluit 1.12).
+
+    Args:
+        tenants: Per Product_code de tenant die bij de omgeving van de VM hoort; None telt niet
+            mee, dan is de tenant van dat product nog onbekend of bewust "geen".
+        labels: Label per tenant.
+
+    Returns:
+        Een waarschuwing, of None.
+    """
+    bekend = {code: tenant for code, tenant in tenants.items() if tenant is not None}
+    if len(set(bekend.values())) <= 1:
+        return None
+    lijst = ", ".join(f"{code} in {labels.get(t, t)}" for code, t in bekend.items())
+    return waarschuwing(
+        "VR-019",
+        f"De producten op deze VM staan in verschillende tenants: {lijst}. Een VM staat in één "
+        "tenant; controleer de tenant van deze producten.",
+        "tenant",
     )
 
 

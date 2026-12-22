@@ -48,7 +48,6 @@ class FileShareRow:
     file_share: str
     omgevingen: tuple[str, ...]
     producten: tuple[str, ...]
-    eigenaar: str
 
 
 @dataclass(frozen=True)
@@ -84,7 +83,6 @@ def list_file_shares(factory: sessionmaker[Session], product_code: str) -> FileS
                 s.file_share,
                 environments(s),
                 tuple(sorted(p.product_code for p in gekoppeld[s.id])),
-                session.get_one(Product, s.eigenaar_product_id).product_code,
             )
             for s in shares
         )
@@ -185,7 +183,7 @@ def add_file_share(
     *,
     versie_teller: int,
 ) -> str:
-    """FR-046: voeg een File Share toe; het product wordt eigenaar (A-06).
+    """FR-046: voeg een File Share toe en koppel hem aan het product.
 
     Args:
         factory: Sessiefabriek.
@@ -206,9 +204,7 @@ def add_file_share(
     with change_transaction(factory) as session:
         product = open_for_change(session, product_code, versie_teller)
         _refuse_errors(session, naam, invoer.omgevingen, None)
-        share = FileShare(
-            file_share=naam, eigenaar_product_id=product.id, gewijzigd_door=actor.gebruiker_id
-        )
+        share = FileShare(file_share=naam, gewijzigd_door=actor.gebruiker_id)
         _set_environments(share, invoer.omgevingen)
         session.add(share)
         session.flush()

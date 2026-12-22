@@ -1,7 +1,7 @@
 """Product verwijderen met VM's en File Shares (FR-101 t/m FR-105, US-07.03)."""
 
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import select
 from tests.integration.vm_helpers import (
     ADA,
     DEL,
@@ -19,7 +19,6 @@ from tests.integration.vm_helpers import (
     vm_namen,
 )
 
-from isk.persistence.db import transaction, utcnow
 from isk.persistence.models import Base, FileShare, ProductVm, Veldstatus
 from isk.services import product_deletion
 from isk.services.context import Actor
@@ -62,34 +61,27 @@ def test_fr101_overzicht_noemt_wat_verdwijnt_en_wat_blijft(
     assert overzicht.aantallen["Veldstatussen"] == 2 + 7
     for soort, naam in (("VM's", "MS-DBSP-A91"), ("File Shares", SHARE)):
         plan = overzicht.blijft[soort][0]
-        assert (plan.naam, plan.overige_producten, plan.nieuwe_eigenaar) == (
-            naam,
-            ("tstdel",),
-            "tstdel",
-        )
+        assert (plan.naam, plan.overige_producten) == (naam, ("tstdel",))
 
 
-def test_fr102_fr103_gedeelde_objecten_blijven_en_krijgen_nieuwe_eigenaar(
+def test_fr102_gedeelde_objecten_blijven_bij_het_andere_product(
     gedeeld: Fabriek, beheerder: Actor
 ) -> None:
     _verwijder(gedeeld, beheerder, "tstada")
     assert vm_namen(gedeeld) == {"MS-WEBP-A93", "MS-DBSP-A91"}
-    assert rij(gedeeld, "tstdel", "P", "MS-DBSP-A91").eigenaar == "tstdel"
-    assert list_file_shares(gedeeld, "tstdel").rijen[0].eigenaar == "tstdel"
+    assert rij(gedeeld, "tstdel", "P", "MS-DBSP-A91").producten == ("tstdel",)
+    assert list_file_shares(gedeeld, "tstdel").rijen[0].producten == ("tstdel",)
     with gedeeld() as session:
         assert session.scalars(select(ProductVm.product_id).distinct()).all() == [2]
         assert len(session.scalars(select(Veldstatus.id)).all()) == 2 + 2 * 7
 
 
-def test_fr104_fr105_alleen_het_eigenaarschap_en_een_auditregel_wijzigen(
-    gedeeld: Fabriek, beheerder: Actor
-) -> None:
+def test_fr104_fr105_alleen_een_auditregel_komt_erbij(gedeeld: Fabriek, beheerder: Actor) -> None:
     voor, regels = _inhoud(gedeeld), {e: len(audit(gedeeld, e)) for e in ("vm", "product")}
     _verwijder(gedeeld, beheerder, "tstada")
     na = _inhoud(gedeeld)
     for tabel, rijen in na.items():
-        if tabel not in {"vm", "file_share"}:
-            assert set(rijen) <= set(voor[tabel]), tabel
+        assert set(rijen) <= set(voor[tabel]), tabel  # niets gewijzigd, ook gedeelde VM's niet
     assert [r for r in voor["product"] if r in na["product"]] == na["product"]
     assert len(audit(gedeeld, "vm")) == regels["vm"]
     nieuwe = audit(gedeeld, "product")[regels["product"] :]
@@ -98,22 +90,22 @@ def test_fr104_fr105_alleen_het_eigenaarschap_en_een_auditregel_wijzigen(
     assert "VM's die blijven: MS-DBSP-A91 (tstdel)" in (nieuwe[0].oude_waarde or "")
 
 
-def test_fr103_langst_gekoppelde_product_wordt_eigenaar_en_vm_wordt_herberekend(
+def test_fr103_vm_volgt_de_producten_die_overblijven(
     seeded: Fabriek, invoerder: Actor, beheerder: Actor
 ) -> None:
     maak(seeded, invoerder, DEL, ADA, UZI)
     vm_id = vm(seeded, invoerder, "tstada", "MS-DBSP-A91")
     deel_vm(seeded, invoerder, "tstuzi", vm_id)
     deel_vm(seeded, invoerder, "tstdel", vm_id)
-    with transaction(seeded) as session:  # tstdel is het laatst gekoppeld, los van de klok
-        session.execute(update(ProductVm).filter_by(product_id=1).values(gekoppeld_op=utcnow()))
     _verwijder(seeded, beheerder, "tstada")
     r = rij(seeded, "tstuzi", "P", "MS-DBSP-A91")
-    assert (r.eigenaar, r.state.tenant.waarde, r.state.ad_domain.waarde) == (
-        "tstuzi",
-        "10000111",
-        "UZIP",
-    )
+    # tstdel en tstuzi verschillen nog van tenant: de VM blijft waar zij staat.
+    assert (r.state.tenant.waarde, r.state.ad_domain.waarde) == ("10000083", "MSP")
+    assert "VR-019" in {b.regel for b in r.bevindingen}
+    _verwijder(seeded, beheerder, "tstdel")
+    r = rij(seeded, "tstuzi", "P", "MS-DBSP-A91")
+    assert (r.state.tenant.waarde, r.state.ad_domain.waarde) == ("10000111", "UZIP")
+    assert "VR-019" not in {b.regel for b in r.bevindingen}
     laatste = [a for a in audit(seeded, "vm") if a.product_code == "tstuzi"]
     assert {(a.veld, a.automatisch) for a in laatste} == {("tenant", True), ("ad_domain", True)}
 

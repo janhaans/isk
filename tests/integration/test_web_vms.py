@@ -147,7 +147,8 @@ def test_fr042_koppelen_en_ontkoppelen_via_schermen(client: FlaskClient, seeded:
     assert "tstada, tstdel" in _tekst(client.get(f"{ander}?omgeving_tab=P"))
     assert "gedeeld door tstada, tstdel" in _tekst(client.get(f"{ander}/{vm_id}/wijzigen"))
     verwijderen = _tekst(client.get("/producten/tstada/verwijderen"))
-    assert "nieuwe eigenaar: tstdel" in verwijderen
+    assert "MS-DBSP-A01 (tstdel)" in verwijderen
+    assert "igenaar" not in verwijderen + _tekst(client.get(f"{ander}?omgeving_tab=P"))
     los = f"{VMS}/{vm_id}/ontkoppelen"
     assert "blijft bestaan voor tstdel" in _tekst(client.get(los))
     _post(client, los, versie_teller=teller(seeded, "tstada"))

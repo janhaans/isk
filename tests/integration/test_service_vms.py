@@ -32,6 +32,7 @@ from isk.services.errors import (
 )
 from isk.services.products import (
     ProductInvoer,
+    UpdateResult,
     get_product,
     list_products,
     revert_tenant,
@@ -479,10 +480,12 @@ def test_us0302_vm_delen_dupliceert_niet_en_toont_beide_producten(
     assert search_objects(seeded, invoerder, VM_SOORT, "tstuzi", "%") == ()
     deel_vm(seeded, invoerder, "tstuzi", vm_id)
     r = rij(seeded, "tstuzi", "P", "MS-DBSP-A01")
-    assert (r.producten, r.eigenaar) == (("tstada", "tstuzi"), "tstada")
-    # Q-07: tenant en controles volgen het eigenaar-product, ook bij een andere kavel.
+    assert r.producten == ("tstada", "tstuzi")
+    # Q-07: een VM staat in één tenant; koppelen verhuist haar niet, maar waarschuwt wel.
     assert r.state.tenant.waarde == "10000083"
     assert "VR-007" not in {b.regel for b in r.bevindingen}
+    assert "VR-019" in {b.regel for b in r.bevindingen}
+    assert "VR-019" in {b.regel for b in get_product(seeded, "tstuzi").bevindingen}
     assert search_objects(seeded, invoerder, VM_SOORT, "tstuzi", "dbsp") == ()
     with pytest.raises(ServiceError, match="al gekoppeld"):
         deel_vm(seeded, invoerder, "tstuzi", vm_id)
@@ -493,21 +496,49 @@ def test_us0302_vm_delen_dupliceert_niet_en_toont_beide_producten(
     ]
 
 
-def test_fr042_ontkoppelen_van_de_eigenaar_draagt_over_en_herberekent(
+def test_fr042_na_ontkoppelen_volgt_de_vm_het_product_dat_overblijft(
     seeded: Fabriek, invoerder: Actor
 ) -> None:
     maak(seeded, invoerder, ADA, UZI)
     vm_id = vm(seeded, invoerder, "tstada", "MS-DBSP-A01")
     deel_vm(seeded, invoerder, "tstuzi", vm_id)
     plan = unlink_preview(seeded, invoerder, VM_SOORT, "tstada", vm_id).plan
-    assert (plan.verdwijnt, plan.nieuwe_eigenaar) == (False, "tstuzi")
+    assert (plan.verdwijnt, plan.overige_producten) == (False, ("tstuzi",))
     _ontkoppel(seeded, invoerder, "tstada", vm_id, bevestigd=False)
     r = rij(seeded, "tstuzi", "P", "MS-DBSP-A01")
-    assert (r.eigenaar, r.state.tenant.waarde, r.state.ad_domain.waarde) == (
-        "tstuzi",
-        "10000111",
-        "UZIP",
-    )
+    assert (r.state.tenant.waarde, r.state.ad_domain.waarde) == ("10000111", "UZIP")
+
+
+def test_fr008_vr019_gedeelde_vm_verhuist_pas_als_alle_producten_verhuizen(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA, DEL)
+    vm_id = vm(seeded, invoerder, "tstada", "MS-DBSP-A01")
+    deel_vm(seeded, invoerder, "tstdel", vm_id)
+
+    def naar_vws(product: ProductInvoer, *, bevestigd: bool) -> UpdateResult:
+        invoer, code = replace(product, tenant_ap="10000087"), product.product_code
+        stand = teller(seeded, code)
+        return update_product(
+            seeded, invoerder, code, invoer, versie_teller=stand, bevestigd=bevestigd
+        )
+
+    # Het later gekoppelde product telt net zo zwaar mee als het eerste.
+    impact = naar_vws(DEL, bevestigd=False).impact
+    assert impact is not None
+    assert "VR-019" in {b.regel for b in impact.nieuwe_bevindingen}
+    assert impact.afgeleid_wijzigt == ()
+    naar_vws(DEL, bevestigd=True)
+    assert rij(seeded, "tstada", "P", "MS-DBSP-A01").state.tenant.waarde == "10000083"
+    impact = naar_vws(ADA, bevestigd=False).impact
+    assert impact is not None
+    assert [(r.veld, r.nieuw) for r in impact.afgeleid_wijzigt] == [
+        ("Tenant van MS-DBSP-A01", "10000087 VWS")
+    ]
+    naar_vws(ADA, bevestigd=True)
+    r = rij(seeded, "tstdel", "P", "MS-DBSP-A01")
+    assert r.state.tenant.waarde == "10000087"
+    assert "VR-019" not in {b.regel for b in r.bevindingen}
 
 
 def _ontkoppel(factory: Fabriek, actor: Actor, code: str, vm_id: int, *, bevestigd: bool) -> None:

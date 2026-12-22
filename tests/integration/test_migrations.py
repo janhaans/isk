@@ -7,7 +7,17 @@ import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import Engine, inspect, text
+from sqlalchemy import Engine, inspect, select, text
+from tests.integration.vm_helpers import (
+    ADA,
+    DEL,
+    Fabriek,
+    deel_share,
+    deel_vm,
+    maak,
+    share,
+    vm,
+)
 
 from isk.persistence.db import UtcDateTime, create_db_engine
 from isk.persistence.migrate import (
@@ -19,6 +29,7 @@ from isk.persistence.migrate import (
     upgrade,
 )
 from isk.persistence.models import Base
+from isk.services.context import Actor
 
 
 def test_migratie_maakt_alle_tabellen_uit_het_model(engine: Engine) -> None:
@@ -42,6 +53,66 @@ def test_migratie_is_terug_te_draaien_en_opnieuw_uit_te_voeren(engine: Engine) -
     assert current_revision(engine) == head_revision()
 
 
+def _zonder_eigenaar(engine: Engine) -> dict[str, list[tuple[object, ...]]]:
+    with engine.connect() as connection:
+        return {
+            tabel.name: sorted(tuple(r) for r in connection.execute(select(tabel)))
+            for tabel in Base.metadata.sorted_tables
+            if tabel.name in {"vm", "file_share", "product_vm", "product_file_share"}
+            or tabel.name in {"file_share_omgeving", "veldstatus", "product"}
+        }
+
+
+def test_migratie_0003_verwijdert_de_eigenaar_en_behoudt_alle_gegevens(
+    engine: Engine, seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA, DEL)
+    deel_vm(seeded, invoerder, "tstdel", vm(seeded, invoerder, "tstada", "MS-DBSP-A01"))
+    deel_share(seeded, invoerder, "tstdel", share(seeded, invoerder, "tstada"))
+    voor = _zonder_eigenaar(engine)
+    assert all(voor.values())
+    config = _alembic_config()
+    with engine.connect() as connection:
+        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        connection.commit()
+        with connection.begin():
+            config.attributes["connection"] = connection
+            command.downgrade(config, "0002")
+        for tabel in ("vm", "file_share"):
+            rijen = connection.exec_driver_sql(
+                f"SELECT p.product_code FROM {tabel} t JOIN product p ON p.id = eigenaar_product_id"
+            )
+            assert rijen.scalars().all() == ["tstada"]  # het langst gekoppelde product
+    upgrade(engine)
+    assert _zonder_eigenaar(engine) == voor
+    with engine.connect() as connection:
+        ddl = connection.exec_driver_sql(
+            "SELECT group_concat(sql) FROM sqlite_master WHERE tbl_name IN ('vm', 'file_share')"
+        ).scalar_one()
+        assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
+    assert "eigenaar" not in ddl
+    assert "ck_vm_omgeving" in ddl
+    assert "NOCASE" in ddl
+
+
+def test_migratie_met_kapotte_verwijzing_wordt_teruggedraaid(tmp_path: Path) -> None:
+    engine = create_db_engine(tmp_path / "isk.sqlite")
+    config = _alembic_config()
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0002")
+    with engine.connect() as connection:
+        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        connection.commit()
+        connection.exec_driver_sql("INSERT INTO file_share_omgeving VALUES (99, 'O')")
+        connection.commit()
+    with pytest.raises(MigrationStateError, match="file_share_omgeving"):
+        upgrade(engine)
+    assert current_revision(engine) == "0002"
+    assert "eigenaar_product_id" in {k["name"] for k in inspect(engine).get_columns("vm")}
+    engine.dispose()
+
+
 def test_nfr021_pragmas_staan_aan(engine: Engine) -> None:
     with engine.connect() as connection:
         assert connection.execute(text("PRAGMA journal_mode")).scalar() == "wal"
@@ -58,7 +129,7 @@ def test_nfr033_lege_database_is_niet_actueel(tmp_path: Path) -> None:
 
 def test_nfr033_database_na_upgrade_is_actueel(engine: Engine) -> None:
     check_up_to_date(engine)
-    assert current_revision(engine) == "0002"
+    assert current_revision(engine) == "0003"
 
 
 def test_utc_tijdstip_wordt_in_utc_bewaard_en_teruggegeven() -> None:

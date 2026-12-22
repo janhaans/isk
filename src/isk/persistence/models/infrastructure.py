@@ -72,7 +72,7 @@ portaal_api_authenticatiemiddel = Table(
 
 
 class Vm(EntityMixin, Base):
-    """VM (v2 §3.3); gedeeld object met een eigenaar-product (A-06)."""
+    """VM (v2 §3.3); draait voor één of meer producten, zonder eigenaar (A-06)."""
 
     __tablename__ = "vm"
     __table_args__ = (CheckConstraint(OMGEVING_CHECK, name="omgeving"),)
@@ -90,13 +90,12 @@ class Vm(EntityMixin, Base):
     tier_block_storage_id: Mapped[int] = mapped_column(ForeignKey(KEUZELIJST_FK))
     # B-11: toekomstig veld, verborgen en zonder afleiding.
     dfw_tag: Mapped[str | None] = mapped_column(String(100))
-    eigenaar_product_id: Mapped[int] = mapped_column(ForeignKey(PRODUCT_FK), index=True)
     platform_id: Mapped[int | None] = mapped_column(ForeignKey("platform.id"))
     alias: Mapped[str | None] = mapped_column(String(3))
 
 
 class ProductVm(Base):
-    """Koppeling product ↔ VM met het moment van koppelen (basis voor FR-103)."""
+    """Koppeling product ↔ VM met het moment van koppelen."""
 
     __tablename__ = "product_vm"
 
@@ -114,7 +113,6 @@ class FileShare(EntityMixin, Base):
     __tablename__ = "file_share"
 
     file_share: Mapped[str] = mapped_column(String(260, collation="NOCASE"), unique=True)
-    eigenaar_product_id: Mapped[int] = mapped_column(ForeignKey(PRODUCT_FK), index=True)
     omgevingen: Mapped[list["FileShareOmgeving"]] = relationship(cascade="all, delete-orphan")
 
 
@@ -131,7 +129,7 @@ class FileShareOmgeving(Base):
 
 
 class ProductFileShare(Base):
-    """Koppeling product ↔ File Share met het moment van koppelen (basis voor FR-103)."""
+    """Koppeling product ↔ File Share met het moment van koppelen."""
 
     __tablename__ = "product_file_share"
 

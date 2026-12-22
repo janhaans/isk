@@ -1,10 +1,10 @@
 """De VM-velden met veldstatus: afleiden (DR-004 t/m DR-010), overschrijven en controleren.
 
-Een `VmState` bevat codes, geen databasesleutels. Afleidingen steunen altijd op het
-eigenaar-product, ook als een ander product de VM deelt (A-06, Q-07).
+Een `VmState` bevat codes, geen databasesleutels. Een VM heeft geen eigenaar:
+Tenant en AD_domain volgen uit alle producten die erop draaien (A-06, Q-07, besluit 1.12).
 """
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 
 from isk.domain.codes import OMGEVINGEN_OT, Omgeving, VeldStatusCode
@@ -37,6 +37,7 @@ from isk.domain.validation.rules import (
     check_os_platform,
     check_os_versie,
     check_required,
+    check_shared_tenant,
     check_tier,
 )
 
@@ -55,13 +56,49 @@ type Keuzes = Mapping[str, str | None]
 
 
 @dataclass(frozen=True)
-class Eigenaar:
-    """Wat de VM-afleidingen van het eigenaar-product nodig hebben (A-06)."""
+class VmProduct:
+    """Wat de VM-afleidingen van een product op de VM nodig hebben (A-06)."""
 
+    product_code: str
     kavel: str | None
     tenant_ap: str | None
     tenant_ot: str | None
     regelset: Regelset
+
+
+@dataclass(frozen=True)
+class VmProducten:
+    """De producten die op een VM draaien, het langst gekoppelde eerst; minstens één.
+
+    De volgorde geeft geen product voorrang op de gegevens van de VM. Zij bepaalt alleen met
+    welke versie van de naamgevingsconventie de naam wordt gelezen.
+    """
+
+    producten: tuple[VmProduct, ...]
+
+    @property
+    def codes(self) -> tuple[str, ...]:
+        """De Product_codes."""
+        return tuple(p.product_code for p in self.producten)
+
+    @property
+    def regelset(self) -> Regelset:
+        """De regelset waaronder de VM is benoemd: die van het langst gekoppelde product."""
+        return self.producten[0].regelset
+
+    def tenants(self, omgeving: Omgeving | None) -> dict[str, str | None]:
+        """DR-004: de tenant per product voor een omgeving.
+
+        Args:
+            omgeving: De omgeving van de VM.
+
+        Returns:
+            Per Product_code de tenant, of None.
+        """
+        return {
+            p.product_code: derive_vm_tenant(omgeving, p.tenant_ap, p.tenant_ot)
+            for p in self.producten
+        }
 
 
 @dataclass(frozen=True)
@@ -123,7 +160,7 @@ def settle_name_choices(
         huidig: De opgeslagen VM, of None bij een nieuwe.
         naam: De ingevoerde Server_naam.
         keuzes: De handmatige keuzes per veld.
-        regelset: Regelset van het eigenaar-product.
+        regelset: Regelset waaronder de VM is benoemd (`VmProducten.regelset`).
         refdata: Actuele referentiedata.
 
     Returns:
@@ -166,7 +203,7 @@ def derive_from_name(
     Args:
         state: De VM met de nieuwe Server_naam.
         keuzes: De handmatige keuzes per veld.
-        regelset: Regelset van het eigenaar-product.
+        regelset: Regelset waaronder de VM is benoemd (`VmProducten.regelset`).
         refdata: Actuele referentiedata.
         tabblad: Omgeving die geldt als de naam er geen oplevert (DR-007).
 
@@ -192,30 +229,44 @@ def derive_from_name(
     )
 
 
-def derive_from_owner(state: VmState, eigenaar: Eigenaar) -> VmState:
-    """AR-2: leid Tenant (DR-004) en AD_domain (DR-009) af uit het eigenaar-product.
+def _shared_value(veld: Veld[str], waarden: Iterable[str | None]) -> str | None:
+    """De waarde die de producten samen opleveren.
+
+    Zijn ze het niet eens, dan houdt de VM wat zij had: een VM verhuist niet doordat een product
+    wordt gekoppeld of gewijzigd (besluit 1.12). VR-019 meldt het verschil.
+    """
+    bekend = [w for w in waarden if w is not None]
+    if veld.afgeleide_waarde in bekend:
+        return veld.afgeleide_waarde
+    return bekend[0] if bekend else None
+
+
+def derive_from_products(state: VmState, producten: VmProducten) -> VmState:
+    """AR-2: leid Tenant (DR-004) en AD_domain (DR-009) af uit de producten op de VM.
 
     Args:
         state: De VM met haar effectieve omgeving (AR-10).
-        eigenaar: Het eigenaar-product.
+        producten: De producten op de VM.
 
     Returns:
         De bijgewerkte VM; overschreven velden blijven staan (FR-026).
     """
     omgeving = state.omgeving_code
-    domein = derive_domein(eigenaar.kavel, omgeving, eigenaar.regelset)
-    tenant = derive_vm_tenant(omgeving, eigenaar.tenant_ap, eigenaar.tenant_ot)
+    domeinen = [
+        derive_ad_domain(derive_domein(p.kavel, omgeving, p.regelset)) for p in producten.producten
+    ]
+    tenant = _shared_value(state.tenant, producten.tenants(omgeving).values())
     return replace(
         state,
         tenant=apply_derivation(state.tenant, tenant),
-        ad_domain=apply_derivation(state.ad_domain, derive_ad_domain(domein)),
+        ad_domain=apply_derivation(state.ad_domain, _shared_value(state.ad_domain, domeinen)),
     )
 
 
 def derive_vm(
     state: VmState,
     keuzes: Keuzes,
-    eigenaar: Eigenaar,
+    producten: VmProducten,
     refdata: ReferenceData,
     *,
     tabblad: str | None = None,
@@ -225,16 +276,16 @@ def derive_vm(
     Args:
         state: De VM met de nieuwe Server_naam.
         keuzes: De handmatige keuzes per veld; None betekent automatisch.
-        eigenaar: Het eigenaar-product.
+        producten: De producten op de VM.
         refdata: Actuele referentiedata.
         tabblad: Omgeving die geldt als de naam er geen oplevert (DR-007).
 
     Returns:
         De bijgewerkte VM.
     """
-    uit_naam = derive_from_name(state, keuzes, eigenaar.regelset, refdata, tabblad=tabblad)
+    uit_naam = derive_from_name(state, keuzes, producten.regelset, refdata, tabblad=tabblad)
     # Tenant en AD_domain volgen de effectieve omgeving, ook als die is overschreven (AR-10).
-    nieuw = derive_from_owner(uit_naam, eigenaar)
+    nieuw = derive_from_products(uit_naam, producten)
     return replace(
         nieuw,
         tenant=apply_choice(nieuw.tenant, keuzes.get("tenant")),
@@ -258,19 +309,20 @@ def current_choices(state: VmState) -> dict[str, str | None]:
     }
 
 
-def vm_waits_for(state: VmState, eigenaar: Eigenaar) -> dict[str, str]:
+def vm_waits_for(state: VmState, producten: VmProducten) -> dict[str, str]:
     """FR-022, AR-6: welke invoer ontbreekt er voor de lege automatische velden?
 
     Args:
         state: De VM.
-        eigenaar: Het eigenaar-product.
+        producten: De producten op de VM.
 
     Returns:
         Per leeg veld een tekst, bijv. `Product heeft geen Tenant_AP`.
     """
     teksten: dict[str, str] = {}
     if state.tenant.waarde is None:
-        in_ot = state.omgeving_code in OMGEVINGEN_OT and eigenaar.tenant_ap is not None
+        heeft_ap = any(p.tenant_ap is not None for p in producten.producten)
+        in_ot = state.omgeving_code in OMGEVINGEN_OT and heeft_ap
         teksten["tenant"] = f"Product heeft geen {'Tenant_OT' if in_ot else 'Tenant_AP'}"
     if state.tier.waarde is None:
         teksten["tier"] = "Niet uit Server_naam af te leiden; kies handmatig"
@@ -281,35 +333,50 @@ def vm_waits_for(state: VmState, eigenaar: Eigenaar) -> dict[str, str]:
     return teksten
 
 
+def _none_fits(bevindingen: Iterable[Bevinding | None]) -> Bevinding | None:
+    """Een controle per product telt pas als geen enkel product op de VM eraan voldoet."""
+    lijst = list(bevindingen)
+    return None if None in lijst else lijst[0]
+
+
 def check_vm(
     state: VmState,
-    eigenaar: Eigenaar,
+    producten: VmProducten,
     refdata: ReferenceData,
     labels: Mapping[str, Mapping[str, str]],
     os_per_versie: Mapping[str, Collection[str]] | None = None,
 ) -> tuple[Bevinding, ...]:
-    """Alle bevindingen van een VM: VR-004 t/m -007, -015, -016, -020, -025 en DR-009.
+    """Alle bevindingen van een VM: VR-004 t/m -007, -015, -016, -019, -020, -025, DR-009.
 
     Args:
         state: De VM.
-        eigenaar: Het eigenaar-product (kavel en regelset, VR-007).
+        producten: De producten op de VM (kavel, tenants en regelset).
         refdata: Actuele referentiedata.
-        labels: Per veld het label per code, voor de meldingen van VR-015.
+        labels: Per veld het label per code, voor de meldingen van VR-015 en VR-019.
         os_per_versie: Per OS_versie de OS'en waar zij bij hoort; None slaat VR-025 over.
 
     Returns:
         De bevindingen, met de Server_naam als onderdeel.
     """
-    regelset = eigenaar.regelset
+    regelset = producten.regelset
     losse = [
         check_os_platform(state.platform, state.os.waarde, refdata),
-        check_kavel_letter(state.naam, eigenaar.kavel, regelset, refdata),
+        _none_fits(
+            check_kavel_letter(state.naam, p.kavel, p.regelset, refdata)
+            for p in producten.producten
+        ),
+        check_shared_tenant(producten.tenants(state.omgeving_code), labels.get("tenant", {})),
     ]
     if os_per_versie is not None:
         os_codes = os_per_versie.get(state.os_versie or "", ())
         losse.append(check_os_versie(state.os_versie, state.os.waarde, os_codes, refdata))
     if state.ad_domain.waarde is None:
-        losse.append(check_domein(eigenaar.kavel, state.omgeving_code, regelset, refdata))
+        losse.append(
+            _none_fits(
+                check_domein(p.kavel, state.omgeving_code, p.regelset, refdata)
+                for p in producten.producten
+            )
+        )
     velden = {
         veld: waarde.waarde if isinstance(waarde, Veld) else waarde
         for veld, waarde in vars(state).items()

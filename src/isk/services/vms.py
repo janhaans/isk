@@ -23,7 +23,7 @@ from isk.domain.overrides import Veld
 from isk.domain.validation.findings import Bevinding, can_save, fout
 from isk.domain.vm_state import (
     VM_AFGELEID,
-    Eigenaar,
+    VmProducten,
     VmState,
     current_choices,
     derive_vm,
@@ -107,7 +107,6 @@ class VmRow:
     state: VmState
     labels: Mapping[str, str]
     producten: tuple[str, ...]
-    eigenaar: str
     wacht_op: Mapping[str, str]
     bevindingen: tuple[Bevinding, ...]
 
@@ -208,15 +207,14 @@ def list_vms(factory: sessionmaker[Session], product_code: str, omgeving: Omgevi
         vms = [v for v in alle if v.omgeving == omgeving]
         standen = load_vm_states(session, vms, context.refs)
         bevindingen = vm_findings(context, vms)
-        gekoppeld = linked_products(session, VM, standen)
+        gekoppeld = context.producten(list(standen))
         rijen = tuple(
             VmRow(
                 id=vm.id,
                 state=standen[vm.id],
                 labels=_labels(context.refs, standen[vm.id]),
-                producten=tuple(sorted(p.product_code for p in gekoppeld[vm.id])),
-                eigenaar=session.get_one(Product, vm.eigenaar_product_id).product_code,
-                wacht_op=vm_waits_for(standen[vm.id], context.eigenaar(vm.eigenaar_product_id)),
+                producten=tuple(sorted(gekoppeld[vm.id].codes)),
+                wacht_op=vm_waits_for(standen[vm.id], gekoppeld[vm.id]),
                 bevindingen=bevindingen[vm.id],
             )
             for vm in vms
@@ -232,7 +230,7 @@ def list_vms(factory: sessionmaker[Session], product_code: str, omgeving: Omgevi
 
 
 def _compose_name(
-    context: VmContext, eigenaar: Eigenaar, invoer: VmInvoer, huidig: VmState | None
+    context: VmContext, producten: VmProducten, invoer: VmInvoer, huidig: VmState | None
 ) -> ServerNameDerivation:
     """DR-005: stel de naam van een nieuwe VM samen uit de effectieve OS en Omgeving."""
     if huidig is not None:
@@ -240,21 +238,21 @@ def _compose_name(
     basis = VmState(server_naam=Veld(waarde=invoer.server_naam))
     tabblad = invoer.gekozen_omgeving
     keuzes = invoer.keuzes or {}
-    effectief = derive_vm(basis, keuzes, eigenaar, context.refdata, tabblad=tabblad)
+    effectief = derive_vm(basis, keuzes, producten, context.refdata, tabblad=tabblad)
     os = effectief.os.waarde
     platform = platform_for_os(os, context.refdata)
     if os and platform is None:
         melding = f"OS {_label(context.refs, 'os', os)} heeft geen platform in de referentiedata"
         return ServerNameDerivation(melding=melding)
-    cijfers = eigenaar.regelset.server_naam.volgnummer_cijfers
+    cijfers = producten.regelset.server_naam.volgnummer_cijfers
     opbouw = derive_server_naam(
         platform,
         invoer.alias,
         effectief.omgeving_code,
-        eigenaar.kavel,
+        producten.producten[0].kavel,  # een nieuwe VM heeft één product
         normalize_volgnummer(invoer.volgnummer, cijfers),
         bestaande_namen=context.session.scalars(select(Vm.server_naam)),
-        regelset=eigenaar.regelset,
+        regelset=producten.regelset,
     )
     if opbouw.server_naam or opbouw.melding:
         return opbouw
@@ -265,7 +263,7 @@ def _compose_name(
 
 def _name_errors(
     context: VmContext,
-    eigenaar: Eigenaar,
+    producten: VmProducten,
     invoer: VmInvoer,
     opbouw: ServerNameDerivation,
     vm_id: int | None,
@@ -284,7 +282,7 @@ def _name_errors(
         return [fout("FR-040", f"Server_naam {naam} bestaat al.", "server_naam")]
     if opbouw.server_naam:
         return []
-    cijfers = eigenaar.regelset.server_naam.volgnummer_cijfers
+    cijfers = producten.regelset.server_naam.volgnummer_cijfers
     if invoer.volgnummer and normalize_volgnummer(invoer.volgnummer, cijfers) is None:
         melding = f"Volgnummer is een getal van {1:0{cijfers}d} tot en met {10**cijfers - 1}."
         return [fout("DR-005", melding, "volgnummer")]
@@ -336,17 +334,17 @@ def _os_version_errors(
 
 
 def _settled(
-    context: VmContext, eigenaar: Eigenaar, invoer: VmInvoer, huidig: VmState | None
+    context: VmContext, producten: VmProducten, invoer: VmInvoer, huidig: VmState | None
 ) -> VmInvoer:
     keuzes = settle_name_choices(
-        huidig, invoer.server_naam, invoer.keuzes or {}, eigenaar.regelset, context.refdata
+        huidig, invoer.server_naam, invoer.keuzes or {}, producten.regelset, context.refdata
     )
     return replace(invoer, keuzes=keuzes)
 
 
 def _derive(
     context: VmContext,
-    eigenaar: Eigenaar,
+    producten: VmProducten,
     invoer: VmInvoer,
     huidig: VmState | None,
     samengesteld: str | None,
@@ -361,12 +359,12 @@ def _derive(
     )
     tabblad = huidig.omgeving.waarde if huidig else invoer.gekozen_omgeving
     keuzes = invoer.keuzes or {}
-    return derive_vm(met_invoer, keuzes, eigenaar, context.refdata, tabblad=tabblad)
+    return derive_vm(met_invoer, keuzes, producten, context.refdata, tabblad=tabblad)
 
 
 def _checked_state(
     context: VmContext,
-    eigenaar: Eigenaar,
+    producten: VmProducten,
     invoer: VmInvoer,
     huidig: VmState | None,
     vm_id: int | None,
@@ -376,16 +374,16 @@ def _checked_state(
     fouten = [*_choice_errors(context.refs, invoer, huidig), *_text_errors(invoer)]
     if fouten:
         raise ValidationFailedError(fouten)
-    opbouw = _compose_name(context, eigenaar, invoer, huidig)
-    fouten = _name_errors(context, eigenaar, invoer, opbouw, vm_id)
+    opbouw = _compose_name(context, producten, invoer, huidig)
+    fouten = _name_errors(context, producten, invoer, opbouw, vm_id)
     if fouten:
         raise ValidationFailedError(fouten)
     invoer = replace(invoer, server_naam=invoer.server_naam or opbouw.server_naam or "")
-    invoer = _settled(context, eigenaar, invoer, huidig)
-    state = _derive(context, eigenaar, invoer, huidig, opbouw.server_naam)
+    invoer = _settled(context, producten, invoer, huidig)
+    state = _derive(context, producten, invoer, huidig, opbouw.server_naam)
     fouten = [
         *_os_version_errors(context.refs, invoer, state, huidig),
-        *(b for b in context.check(state, eigenaar) if b.niveau is Niveau.FOUT),
+        *(b for b in context.check(state, producten) if b.niveau is Niveau.FOUT),
     ]
     if state.tier_block_storage.waarde is None:
         melding = "Tier_block_storage heeft geen standaardwaarde; kies een waarde."
@@ -457,15 +455,15 @@ def _choice_lists(
 
 def _form_state(
     context: VmContext,
-    eigenaar: Eigenaar,
+    producten: VmProducten,
     invoer: VmInvoer,
     huidig: VmState | None,
     opbouw: ServerNameDerivation,
 ) -> VmState:
     """Leid de velden af uit de naam, of alvast uit OS, rol en omgeving zonder volgnummer."""
     naam = invoer.server_naam or opbouw.server_naam or opbouw.voorlopig or ""
-    met_naam = _settled(context, eigenaar, replace(invoer, server_naam=naam), huidig)
-    return _derive(context, eigenaar, met_naam, huidig, opbouw.server_naam)
+    met_naam = _settled(context, producten, replace(invoer, server_naam=naam), huidig)
+    return _derive(context, producten, met_naam, huidig, opbouw.server_naam)
 
 
 def vm_form(
@@ -497,22 +495,21 @@ def vm_form(
     with factory() as session:
         product = find_product(session, product_code)
         context = VmContext.load(session)
-        vm, huidig, eigenaar = _current(context, product, vm_id)
+        vm, huidig, producten = _current(context, product, vm_id)
         invoer = _normalize(invoer or (_invoer_from(huidig) if huidig else VmInvoer()))
         ongeldig = {b.veld for b in _choice_errors(context.refs, invoer, huidig)}
         keuzes = {v: None if v in ongeldig else k for v, k in (invoer.keuzes or {}).items()}
         invoer = replace(invoer, keuzes=keuzes)
         if invoer.server_naam:
             # Bij een samengestelde naam blijven de keuzes staan: de naam hangt ervan af.
-            invoer = _settled(context, eigenaar, invoer, huidig)
-        opbouw = _compose_name(context, eigenaar, invoer, huidig)
+            invoer = _settled(context, producten, invoer, huidig)
+        opbouw = _compose_name(context, producten, invoer, huidig)
         naam = invoer.server_naam or opbouw.server_naam or ""
-        state = _form_state(context, eigenaar, invoer, huidig, opbouw)
+        state = _form_state(context, producten, invoer, huidig, opbouw)
         keuzelijsten = _choice_lists(context, state.os.waarde, huidig)
         if invoer.os_versie not in {k.code for k in keuzelijsten["os_versie"]}:
             # De eerder gekozen versie past niet meer bij het OS: opnieuw kiezen.
             invoer, state = replace(invoer, os_versie=None), replace(state, os_versie=None)
-        gekoppeld = linked_products(session, VM, [vm.id]) if vm else {}
         bestaand = linkable_object(session, VM, product, naam) if vm is None else None
         # Een ontbrekende naam is tijdens het invullen nog geen nuttige melding.
         begonnen = naam or (invoer.volgnummer and not opbouw.melding)
@@ -532,36 +529,38 @@ def vm_form(
             state=state,
             labels=_labels(context.refs, state),
             afgeleid=afgeleid,
-            wacht_op=vm_waits_for(state, eigenaar) if state.naam else {},
+            wacht_op=vm_waits_for(state, producten) if state.naam else {},
             # Bestaat de VM al, dan is de vraag eerst of het dezelfde VM is (FR-042).
             bevindingen=()
             if bestaand
             else (
-                *(_name_errors(context, eigenaar, invoer, opbouw, vm_id) if begonnen else ()),
-                *(_name_findings(context, state, eigenaar) if naam else ()),
+                *(_name_errors(context, producten, invoer, opbouw, vm_id) if begonnen else ()),
+                *(_name_findings(context, state, producten) if naam else ()),
             ),
-            producten=tuple(p.product_code for ps in gekoppeld.values() for p in ps),
+            producten=producten.codes,
             versies_van=_label(context.refs, "os", state.os.waarde) or None,
             bestaand=bestaand,
         )
 
 
-def _name_findings(context: VmContext, state: VmState, eigenaar: Eigenaar) -> tuple[Bevinding, ...]:
+def _name_findings(
+    context: VmContext, state: VmState, producten: VmProducten
+) -> tuple[Bevinding, ...]:
     # Tijdens het invullen is "ontbreekt" (VR-016) nog geen nuttige melding.
-    return tuple(b for b in context.check(state, eigenaar) if b.regel != "VR-016")
+    return tuple(b for b in context.check(state, producten) if b.regel != "VR-016")
 
 
 def _current(
     context: VmContext, product: Product, vm_id: int | None
-) -> tuple[Vm | None, VmState | None, Eigenaar]:
-    """Laad de VM (of niets bij toevoegen) met haar eigenaar-product (A-06)."""
+) -> tuple[Vm | None, VmState | None, VmProducten]:
+    """Laad de VM (of niets bij toevoegen) met de producten die erop draaien (A-06)."""
     if vm_id is None:
-        return None, None, context.eigenaar(product.id)
+        return None, None, context.for_new_vm(product)
     vm = linked_object(context.session, VM, product, vm_id)
     if not isinstance(vm, Vm):  # pragma: no cover - soort VM levert altijd een Vm.
         raise NotFoundError("Deze VM bestaat niet.")
     state = load_vm_states(context.session, [vm], context.refs)[vm.id]
-    return vm, state, context.eigenaar(vm.eigenaar_product_id)
+    return vm, state, context.producten([vm.id])[vm.id]
 
 
 def add_vm(
@@ -572,7 +571,7 @@ def add_vm(
     *,
     versie_teller: int,
 ) -> SavedVm:
-    """FR-040, FR-041: voeg een VM toe; het product wordt eigenaar (A-06).
+    """FR-040, FR-041: voeg een VM toe en koppel haar aan het product.
 
     Args:
         factory: Sessiefabriek.
@@ -593,8 +592,8 @@ def add_vm(
     with change_transaction(factory) as session:
         product = open_for_change(session, product_code, versie_teller)
         context = VmContext.load(session)
-        state = _checked_state(context, context.eigenaar(product.id), invoer, None, None)
-        vm = Vm(eigenaar_product_id=product.id)
+        state = _checked_state(context, context.for_new_vm(product), invoer, None, None)
+        vm = Vm()
         audit = AuditWriter(session, actor)
         store_vm(context, audit, vm, doel_product=product, oud=None, nieuw=state)
         add_link(session, VM, product.id, vm.id, actor.gebruiker_id)
@@ -630,7 +629,7 @@ def update_vm(  # noqa: PLR0913 - VM, invoer en versie_teller horen bij de hande
     *,
     versie_teller: int,
 ) -> SavedVm:
-    """FR-024, FR-028: wijzig een VM; de afleidingen volgen het eigenaar-product.
+    """FR-024, FR-028: wijzig een VM; de afleidingen volgen de producten op de VM.
 
     Args:
         factory: Sessiefabriek.
@@ -653,20 +652,20 @@ def update_vm(  # noqa: PLR0913 - VM, invoer en versie_teller horen bij de hande
     with change_transaction(factory) as session:
         product = open_for_change(session, product_code, versie_teller)
         context = VmContext.load(session)
-        vm, oud, eigenaar = _current(context, product, vm_id)
+        vm, oud, producten = _current(context, product, vm_id)
         assert vm is not None and oud is not None
-        nieuw = _checked_state(context, eigenaar, invoer, oud, vm_id)
+        nieuw = _checked_state(context, producten, invoer, oud, vm_id)
         _save_existing(context, AuditWriter(session, actor), product, vm, (oud, nieuw))
         return SavedVm(vm.id, vm.server_naam, vm.omgeving)
 
 
-def _reverted(context: VmContext, eigenaar: Eigenaar, oud: VmState, veld: str) -> VmState:
+def _reverted(context: VmContext, producten: VmProducten, oud: VmState, veld: str) -> VmState:
     """AR-4: de stand na terugzetten van één veld, met de actuele afgeleide waarde (FR-027)."""
     if veld not in VM_AFGELEID:
         raise NotFoundError("Dit veld heeft geen afgeleide waarde.")
     keuzes = {**current_choices(oud), veld: None}
     tabblad = oud.omgeving.waarde
-    return derive_vm(oud, keuzes, eigenaar, context.refdata, tabblad=tabblad)
+    return derive_vm(oud, keuzes, producten, context.refdata, tabblad=tabblad)
 
 
 def _check_revertable(oud: VmState, nieuw: VmState, veld: str) -> None:
@@ -701,9 +700,9 @@ def revert_preview(
     with factory() as session:
         product = find_product(session, product_code)
         context = VmContext.load(session)
-        vm, oud, eigenaar = _current(context, product, vm_id)
+        vm, oud, producten = _current(context, product, vm_id)
         assert vm is not None and oud is not None
-        nieuw = _reverted(context, eigenaar, oud, veld)
+        nieuw = _reverted(context, producten, oud, veld)
         _check_revertable(oud, nieuw, veld)
         return RevertPreview(
             naam=vm.server_naam,
@@ -747,9 +746,9 @@ def revert_vm_field(  # noqa: PLR0913 - VM, veld en versie_teller horen bij de h
     with change_transaction(factory) as session:
         product = open_for_change(session, product_code, versie_teller)
         context = VmContext.load(session)
-        vm, oud, eigenaar = _current(context, product, vm_id)
+        vm, oud, producten = _current(context, product, vm_id)
         assert vm is not None and oud is not None
-        nieuw = _reverted(context, eigenaar, oud, veld)
+        nieuw = _reverted(context, producten, oud, veld)
         _check_revertable(oud, nieuw, veld)
         _save_existing(context, AuditWriter(session, actor), product, vm, (oud, nieuw))
         return SavedVm(vm.id, vm.server_naam, vm.omgeving)

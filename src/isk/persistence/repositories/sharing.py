@@ -106,7 +106,7 @@ def linked_vms(session: Session, product_ids: Collection[int]) -> dict[int, list
 def linked_products(
     session: Session, soort: Soort, object_ids: Collection[int]
 ) -> dict[int, list[Product]]:
-    """Geef per object de gekoppelde producten, het langst gekoppelde eerst (FR-103).
+    """Geef per object de gekoppelde producten, het langst gekoppelde eerst.
 
     Args:
         session: Open sessie.

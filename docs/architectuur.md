@@ -50,9 +50,9 @@ Zuivere functies en onveranderlijke dataclasses; referentiedata en regelset gaan
 | `conventions/registry.py` | Placeholdercatalogus (§8.3.2), controle (FR-082), inlezen van `definitie_json` |
 | `derivation/*.py` | DR-001 t/m DR-033 per onderwerp (tenant, vm, endpoints, loadbalancer, database, cluster, kubernetes) en FR-030 (`objects.py`) |
 | `validation/findings.py` | `Bevinding`, niveaus en de blokkade van opslaan/definitief (FR-060, FR-074) |
-| `validation/rules.py`, `validation/infrastructure.py` | VR-001 t/m VR-024 (VR-019 vervallen) |
+| `validation/rules.py`, `validation/infrastructure.py` | VR-001 t/m VR-025 |
 | `overrides.py` | Veldstatus: afleiden, overschrijven, voorstel vastleggen, terugzetten, VR-015 (AR-1 t/m AR-6) |
-| `vm_state.py` | De VM-velden met veldstatus: afleiden uit naam en eigenaar-product, keuzes verwerken, bevindingen, "Wacht op" (DR-004 t/m DR-010, AR-1 t/m AR-6, AR-10) |
+| `vm_state.py` | De VM-velden met veldstatus: afleiden uit naam en de producten op de VM, keuzes verwerken, bevindingen, "Wacht op" (DR-004 t/m DR-010, AR-1 t/m AR-6, AR-10) |
 | `versioning.py` | Versienummering (§10.3) |
 
 De orkestratie van AR-1 staat in `services/vm_aggregate.py` (zie hieronder); snapshot (§10.4) in stap 1.8 en diff (§10.5) in stap 3.2.
@@ -98,13 +98,13 @@ Rollen worden twee keer gecontroleerd: de route weigert met HTTP 403 (`requires_
 | Module | Inhoud |
 |-|-|
 | `services/aggregate.py` | Product openen met controle op `versie_teller`, alle gekoppelde producten "aanraken" bij een wijziging, gelijktijdige wijziging → `ConflictError` (NFR-021) |
-| `services/vm_aggregate.py` | `VmContext` (referentiedata en eigenaar-producten met hun eigen regelset), VM wegschrijven met veldstatus en audit, `recompute_vms` (AR-1, AR-2) |
+| `services/vm_aggregate.py` | `VmContext` (referentiedata en de producten per VM met hun eigen regelset), VM wegschrijven met veldstatus en audit, `recompute_vms` (AR-1, AR-2) |
 | `services/vms.py` | Tabblad en formulier, toevoegen, wijzigen en terugzetten (FR-020 t/m FR-028, FR-040 t/m FR-045) |
 | `services/file_shares.py` | File Shares (FR-046) |
-| `services/sharing.py`, `repositories/sharing.py` | Koppelen, ontkoppelen, verwijderen en eigenaarsoverdracht, één implementatie voor VM en File Share; ook gebruikt door "Product verwijderen" (FR-042, FR-102, FR-103) |
+| `services/sharing.py`, `repositories/sharing.py` | Koppelen, ontkoppelen en verwijderen, één implementatie voor VM en File Share; ook gebruikt door "Product verwijderen" (FR-042, FR-102, FR-103) |
 | `web/blueprints/vms.py`, `file_shares.py` | De tabbladen van S-03 |
 
-**Eigenaar.** Tenant, AD_domain en de controle op de kavel-letter volgen altijd het eigenaar-product en diens regelset, ook als de VM vanuit een ander product wordt gewijzigd (A-06, Q-07). Wijzigt een product van kavel of tenant, dan worden alleen de VM's herberekend waarvan het eigenaar is, en alleen Tenant en AD_domain; gewijzigde referentiedata werkt niet vanzelf door (A-13).
+**Producten op een VM.** Een VM heeft geen eigenaar (A-06, PRD 1.12). `VmProducten` bevat alle producten die op een VM draaien; Tenant en AD_domain volgen daaruit, ongeacht vanuit welk product de VM wordt gewijzigd. Verschillen de producten van tenant, dan houdt de VM haar waarde en volgt VR-019. Na een wijziging van kavel of tenant, en na koppelen of ontkoppelen, worden alleen Tenant en AD_domain van de betrokken VM's herberekend; gewijzigde referentiedata werkt niet vanzelf door (A-13).
 
 **HTMX.** Een formulier wordt bij een keuze opnieuw opgebouwd door dezelfde route met `actie=verversen`; HTMX vervangt alleen `#formulier` (`hx-select`). Zonder JavaScript doet een knop hetzelfde. Er zijn dus geen aparte fragmentroutes. HTMX staat als `static/vendor/htmx-2.0.11.min.js` in de repository; inline stijl en `eval` staan uit vanwege de Content-Security-Policy.
 

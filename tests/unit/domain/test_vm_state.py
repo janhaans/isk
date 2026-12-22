@@ -9,11 +9,12 @@ from isk.domain.conventions.regelset import Regelset
 from isk.domain.overrides import Veld, apply_choice
 from isk.domain.refdata import ReferenceData
 from isk.domain.vm_state import (
-    Eigenaar,
+    VmProduct,
+    VmProducten,
     VmState,
     check_vm,
     current_choices,
-    derive_from_owner,
+    derive_from_products,
     derive_vm,
     resolve_server_naam,
     settle_name_choices,
@@ -24,8 +25,19 @@ AUTO, HAND = VeldStatusCode.AUTOMATISCH, VeldStatusCode.OVERSCHREVEN
 
 
 @pytest.fixture
-def ada(regelset: Regelset) -> Eigenaar:
-    return Eigenaar("ALGEMEEN", "10000083", "10000067", regelset)
+def ada(regelset: Regelset) -> VmProducten:
+    return VmProducten((VmProduct("ada", "ALGEMEEN", "10000083", "10000067", regelset),))
+
+
+def _met(producten: VmProducten, **velden: str | None) -> VmProducten:
+    """Hetzelfde product met andere gegevens."""
+    (product,) = producten.producten
+    return VmProducten((replace(product, **velden),))  # type: ignore[arg-type]
+
+
+def _samen(producten: VmProducten, **velden: str | None) -> VmProducten:
+    """Het product samen met een later gekoppeld product dat op `velden` afwijkt."""
+    return VmProducten((*producten.producten, *_met(producten, **velden).producten))
 
 
 def _vm(naam: str) -> VmState:
@@ -33,7 +45,7 @@ def _vm(naam: str) -> VmState:
 
 
 def test_us0301_vm_in_acceptatie_wordt_volledig_afgeleid(
-    ada: Eigenaar, refdata: ReferenceData
+    ada: VmProducten, refdata: ReferenceData
 ) -> None:
     vm = derive_vm(_vm("MS-WEBA-A01"), {}, ada, refdata)
     assert [
@@ -45,7 +57,7 @@ def test_us0301_vm_in_acceptatie_wordt_volledig_afgeleid(
 
 
 def test_dr007_onherkenbare_omgeving_volgt_het_tabblad_als_overschreven(
-    ada: Eigenaar, refdata: ReferenceData
+    ada: VmProducten, refdata: ReferenceData
 ) -> None:
     vm = derive_vm(_vm("MSAPPPA01"), {}, ada, refdata, tabblad="T")
     assert (vm.omgeving.waarde, vm.omgeving.status) == ("T", HAND)
@@ -55,7 +67,7 @@ def test_dr007_onherkenbare_omgeving_volgt_het_tabblad_als_overschreven(
 
 
 def test_dr005_os_en_omgeving_uit_de_naam_zijn_geen_overschrijving(
-    ada: Eigenaar, refdata: ReferenceData
+    ada: VmProducten, refdata: ReferenceData
 ) -> None:
     keuzes = {"os": "WINDOWS", "omgeving": "P", "tier": "BE"}
     gelijk = settle_name_choices(None, "MS-APPP-A01", keuzes, ada.regelset, refdata)
@@ -65,7 +77,7 @@ def test_dr005_os_en_omgeving_uit_de_naam_zijn_geen_overschrijving(
 
 
 def test_ar3_al_overschreven_os_blijft_overschreven_bij_een_passende_naam(
-    ada: Eigenaar, refdata: ReferenceData
+    ada: VmProducten, refdata: ReferenceData
 ) -> None:
     vm = derive_vm(_vm("MS-APPP-A01"), {"os": "UBUNTU"}, ada, refdata)
     keuzes = settle_name_choices(vm, "LX-APPP-A01", {"os": "UBUNTU"}, ada.regelset, refdata)
@@ -73,7 +85,7 @@ def test_ar3_al_overschreven_os_blijft_overschreven_bij_een_passende_naam(
 
 
 def test_ar10_afhankelijke_velden_volgen_de_overschreven_omgeving(
-    ada: Eigenaar, refdata: ReferenceData
+    ada: VmProducten, refdata: ReferenceData
 ) -> None:
     vm = derive_vm(_vm("MS-APPP-A01"), {"omgeving": "T"}, ada, refdata)
     assert (vm.omgeving.waarde, vm.omgeving.afgeleide_waarde) == ("T", "P")
@@ -83,10 +95,10 @@ def test_ar10_afhankelijke_velden_volgen_de_overschreven_omgeving(
 
 
 def test_fr026_overschreven_tenant_blijft_en_geeft_vr015(
-    ada: Eigenaar, refdata: ReferenceData
+    ada: VmProducten, refdata: ReferenceData
 ) -> None:
     vm = derive_vm(_vm("MS-APPP-A01"), {"tenant": "10000141"}, ada, refdata)
-    nieuw = derive_from_owner(vm, replace(ada, tenant_ap="10000082"))
+    nieuw = derive_from_products(vm, _met(ada, tenant_ap="10000082"))
     assert nieuw.tenant.waarde == "10000141"
     labels = {"tenant": {"10000082": "10000082 X", "10000141": "10000141 OLAV"}}
     drift = [b for b in check_vm(nieuw, ada, refdata, labels) if b.regel == "VR-015"]
@@ -100,24 +112,24 @@ def test_fr026_overschreven_tenant_blijft_en_geeft_vr015(
 
 @pytest.mark.parametrize("naam", ["MS-APPP-A01", "MS-APPT-A01"])
 def test_fr022_zonder_tenant_wacht_de_vm_op_tenant_ap(
-    ada: Eigenaar, refdata: ReferenceData, naam: str
+    ada: VmProducten, refdata: ReferenceData, naam: str
 ) -> None:
-    leeg = replace(ada, tenant_ap=None, tenant_ot=None)
+    leeg = _met(ada, tenant_ap=None, tenant_ot=None)
     vm = derive_vm(_vm(naam), {}, leeg, refdata)
     assert vm_waits_for(vm, leeg) == {"tenant": "Product heeft geen Tenant_AP"}
 
 
 def test_fr022_vm_in_test_wacht_op_tenant_ot_als_alleen_die_ontbreekt(
-    ada: Eigenaar, refdata: ReferenceData
+    ada: VmProducten, refdata: ReferenceData
 ) -> None:
-    zonder_ot = replace(ada, tenant_ot=None)
+    zonder_ot = _met(ada, tenant_ot=None)
     vm = derive_vm(_vm("MS-APPT-A01"), {}, zonder_ot, refdata)
     assert vm_waits_for(vm, zonder_ot) == {"tenant": "Product heeft geen Tenant_OT"}
 
 
 @pytest.mark.parametrize("platform", ["LB", "VA", "NS", "PD"])
 def test_vr004_platform_dat_geen_vm_is_geeft_waarschuwing(
-    ada: Eigenaar, refdata: ReferenceData, platform: str
+    ada: VmProducten, refdata: ReferenceData, platform: str
 ) -> None:
     vm = derive_vm(_vm(f"{platform}-APPP-A01"), {}, ada, refdata)
     vr004 = [b.niveau for b in check_vm(vm, ada, refdata, {}) if b.regel == "VR-004"]
@@ -140,18 +152,69 @@ def test_dr005_status_van_server_naam() -> None:
     assert (vrij.status, vrij.afgeleide_waarde) == (HAND, "MS-APPP-A01")
 
 
-def test_vr016_ontbrekende_velden_noemen_de_vm(ada: Eigenaar, refdata: ReferenceData) -> None:
+def test_vr016_ontbrekende_velden_noemen_de_vm(ada: VmProducten, refdata: ReferenceData) -> None:
     vm = derive_vm(_vm("MS-APPP-A01"), {}, ada, refdata)
     ontbreekt = [b for b in check_vm(vm, ada, refdata, {}) if b.niveau is Niveau.ONVOLLEDIG]
     assert {b.melding for b in ontbreekt} == {"Beheer ontbreekt.", "OS_versie ontbreekt."}
     assert {b.onderdeel for b in ontbreekt} == {"MS-APPP-A01"}
 
 
-def test_dr009_kavel_zonder_domein_is_onvolledig(ada: Eigenaar, refdata: ReferenceData) -> None:
-    zonder = replace(ada, kavel="ONBEKEND")
+def test_dr009_kavel_zonder_domein_is_onvolledig(ada: VmProducten, refdata: ReferenceData) -> None:
+    zonder = _met(ada, kavel="ONBEKEND")
     vm = derive_vm(_vm("MS-APPP-A01"), {}, zonder, refdata)
     assert vm.ad_domain.waarde is None
     assert "DR-009" in {b.regel for b in check_vm(vm, zonder, refdata, {})}
     handmatig = derive_vm(_vm("MS-APPP-A01"), {"ad_domain": "X"}, zonder, refdata)
     assert "DR-009" not in {b.regel for b in check_vm(handmatig, zonder, refdata, {})}
     assert current_choices(handmatig)["ad_domain"] == "X"
+
+
+def test_vr019_producten_in_dezelfde_tenant_delen_een_vm_zonder_waarschuwing(
+    ada: VmProducten, refdata: ReferenceData
+) -> None:
+    samen = _samen(ada, product_code="cef", kavel="ZORRO")
+    vm = derive_vm(_vm("MS-APPP-A01"), {}, samen, refdata)
+    assert (vm.tenant.waarde, vm.ad_domain.waarde) == ("10000083", "MSP")
+    assert {b.regel for b in check_vm(vm, samen, refdata, {})} == {"VR-016"}
+
+
+def test_vr019_andere_tenant_geeft_waarschuwing_en_de_vm_verhuist_niet(
+    ada: VmProducten, refdata: ReferenceData
+) -> None:
+    vm = derive_vm(_vm("MS-APPP-A01"), {}, ada, refdata)
+    samen = _samen(ada, product_code="uzi", kavel="UZI", tenant_ap="10000111")
+    omgekeerd = VmProducten(samen.producten[::-1])
+    assert derive_from_products(vm, samen) == derive_from_products(vm, omgekeerd) == vm
+    labels = {"tenant": {"10000083": "10000083 VGA"}}
+    (bevinding,) = (b for b in check_vm(vm, samen, refdata, labels) if b.regel == "VR-019")
+    assert bevinding.niveau is Niveau.WAARSCHUWING
+    assert "ada in 10000083 VGA, uzi in 10000111." in bevinding.melding
+    # Eén passende kavel is genoeg voor de kavel-letter in de naam.
+    assert "VR-007" not in {b.regel for b in check_vm(vm, samen, refdata, {})}
+
+
+def test_vr019_vm_in_test_kijkt_alleen_naar_tenant_ot(
+    ada: VmProducten, refdata: ReferenceData
+) -> None:
+    samen = _samen(ada, product_code="vws", kavel="ADR", tenant_ap="10000087")
+    vm = derive_vm(_vm("MS-APPT-A01"), {}, samen, refdata)
+    assert vm.tenant.waarde == "10000067"
+    assert "VR-019" not in {b.regel for b in check_vm(vm, samen, refdata, {})}
+
+
+def test_dr004_product_zonder_tenant_telt_niet_mee(
+    ada: VmProducten, refdata: ReferenceData
+) -> None:
+    samen = VmProducten(_samen(ada, product_code="k8s", tenant_ap=None).producten[::-1])
+    vm = derive_vm(_vm("MS-APPP-A01"), {}, samen, refdata)
+    assert vm.tenant.waarde == "10000083"
+    assert vm_waits_for(vm, samen) == {}
+    assert "VR-019" not in {b.regel for b in check_vm(vm, samen, refdata, {})}
+
+
+def test_ar2_vm_volgt_zodra_alle_producten_dezelfde_nieuwe_tenant_hebben(
+    ada: VmProducten, refdata: ReferenceData
+) -> None:
+    vm = derive_vm(_vm("MS-APPP-A01"), {}, ada, refdata)
+    beide = _samen(_met(ada, tenant_ap="10000087"), product_code="cef")
+    assert derive_from_products(vm, beide).tenant.waarde == "10000087"

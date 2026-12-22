@@ -20,7 +20,7 @@
     {% for r in pagina.rijen %}
     <tr>
       <th scope="row">{{ r.file_share }}</th><td>{{ r.omgevingen | join(', ') }}</td>
-      <td>{% if r.producten | length > 1 %}{{ r.producten | join(', ') }}<br><span class="uitleg">eigenaar: {{ r.eigenaar }}</span>{% endif %}</td>
+      <td>{% if r.producten | length > 1 %}{{ r.producten | join(', ') }}{% endif %}</td>
       {% if mag_wijzigen %}
       <td><a href="{{ url_for('file_shares.edit', product_code=pagina.product_code, object_id=r.id) }}">Wijzigen<span class="visueel-verborgen"> {{ r.file_share }}</span></a>
         <a href="{{ url_for('file_shares.unlink', product_code=pagina.product_code, object_id=r.id) }}">{{ 'Ontkoppelen' if r.producten | length > 1 else 'Verwijderen' }}<span class="visueel-verborgen"> {{ r.file_share }}</span></a></td>

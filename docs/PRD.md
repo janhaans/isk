@@ -3,10 +3,17 @@
 | Kenmerk | Waarde |
 |-|-|
 | Document | PRD Infrastamkaart-applicatie |
-| Versie | 1.11 |
+| Versie | 1.12 |
 | Datum | 2026-12-22 |
 | Status | Concept; alle open vragen beantwoord |
 | Bronnen | `docs/ISK_data_v2.md` (leidend datamodel), `docs/Prompt_PRD_Infrastamkaart.md` (beslissingen B-1 t/m B-11), `Template_Infrastamkaart_v0.51.xlsx` (alleen referentie, niet geraadpleegd) |
+
+**Wijzigingen in versie 1.12** (besluit van de opdrachtgever, 2026-12-22):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Geen eigenaar | Geen enkel product is eigenaar van een VM of File Share; een product wordt er alleen op gehost. | Kolom `eigenaar_product_id` vervalt (migratie `0003`), net als de eigenaarsoverdracht. A-06, FR-103, FR-104, FR-123, DR-004, DR-009, VR-007, AR-2, S-08, S-12 en §6.3 aangepast. |
+| Eén tenant per VM | Een VM staat in één tenant; producten die op dezelfde VM draaien, staan dus altijd in dezelfde tenant. | Tenant en AD_domain van een VM volgen uit alle producten samen. Verschillen die producten van tenant, dan klopt de invoer niet: waarschuwing VR-019 (opnieuw ingevoerd), en de VM houdt de tenant die zij had. Dit vervangt "zonder waarschuwing" uit Q-07; verschillende kavels binnen dezelfde tenant blijven toegestaan. |
 
 **Wijzigingen in versie 1.11** (besluit van de opdrachtgever, 2026-12-22):
 
@@ -400,7 +407,7 @@ Epics:
 - *Gegeven* ik ben invoerder of lezer, *dan* zie ik de knop "Product verwijderen" niet en weigert de server een verzoek daartoe met HTTP 403.
 
 **US-07.03 Gedeelde gegevens blijven staan.** Als beheerder wil ik dat het verwijderen van een product nooit gegevens raakt die een ander product nog gebruikt.
-- *Gegeven* VM `MS-DBSP-A91` hoort bij `tstada` en wordt ook gebruikt door `tstdel`, *wanneer* ik `tstada` verwijder, *dan* bestaat `MS-DBSP-A91` nog, is alleen de koppeling met `tstada` weg, is `tstdel` de nieuwe eigenaar, en zijn Server_pool, Cluster_members en Database_server van `tstdel` ongewijzigd.
+- *Gegeven* VM `MS-DBSP-A91` hoort bij `tstada` en wordt ook gebruikt door `tstdel`, *wanneer* ik `tstada` verwijder, *dan* bestaat `MS-DBSP-A91` nog, is alleen de koppeling met `tstada` weg, en zijn Server_pool, Cluster_members en Database_server van `tstdel` ongewijzigd.
 - *Gegeven* VM `MS-WEBP-A91` wordt alleen door `tstada` gebruikt, *wanneer* ik `tstada` verwijder, *dan* is `MS-WEBP-A91` ook verwijderd.
 - *Gegeven* alle andere producten, de referentiedata, de conventies, de gebruikers en de audit trail, *dan* zijn die na het verwijderen ongewijzigd, op de nieuwe auditregel voor de verwijdering na.
 
@@ -545,8 +552,8 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | FR-100 | Een beheerder kan elk product verwijderen ("Product verwijderen" op de productpagina). Verwijderd worden, in één transactie: het product, de ISK, alle ISK-versies met snapshots en PDF's, de regelsetvastlegging, alle veldstatussen, databases, AG's (met leden), InnoDB Clusters (met leden), loadbalancers (met Server_pool), Kubernetes-records, portalen/API's (met endpoints en authenticatiemiddelen) en de koppelingen met VM's en File Shares. | M | Besluit 1.2, A-19 |
 | FR-101 | Vóór het verwijderen toont de applicatie een overzicht met aantallen per soort gegeven, de ISK-versies die verdwijnen, de VM's en File Shares die worden verwijderd, en de VM's en File Shares die blijven bestaan omdat een ander product ze gebruikt (met dat product erbij). Verwijderen gebeurt pas na het typen van de Product_code. | M | Besluit 1.2 |
 | FR-102 | Een VM of File Share wordt na het ontkoppelen alleen verwijderd als geen enkel ander product hem nog gebruikt. Wordt hij nog door een ander product gebruikt, dan verdwijnt alleen de koppeling. | M | Besluit 1.2 |
-| FR-103 | Was het verwijderde product eigenaar (`eigenaar_product_id`) van een VM of File Share die blijft bestaan, dan gaat het eigenaarschap over naar het product dat hem het langst gebruikt (vroegste `gekoppeld_op`). Daarna draait de herberekening (AR-1) voor dat product, zodat Tenant en AD_domain van de VM kloppen. | M | A-06 |
-| FR-104 | Verwijderen raakt nooit referentiedata, conventies, gebruikers, de audit trail of gegevens van andere producten (behalve de eigenaarsoverdracht uit FR-103). Een integratietest vergelijkt de tellingen en inhoud van die tabellen vóór en na het verwijderen. | M | Besluit 1.2, A-21 |
+| FR-103 | Blijft een VM na ontkoppelen of verwijderen van een product bestaan, dan draait de herberekening (AR-1) voor die VM, zodat Tenant en AD_domain passen bij de producten die er nog op draaien. | M | A-06, besluit 1.12 |
+| FR-104 | Verwijderen raakt nooit referentiedata, conventies, gebruikers, de audit trail of gegevens van andere producten (behalve de herberekening uit FR-103). Een integratietest vergelijkt de tellingen en inhoud van die tabellen vóór en na het verwijderen. | M | Besluit 1.2, A-21 |
 | FR-105 | Het verwijderen wordt in de audit trail vastgelegd als één record (actie `verwijderen`, entiteittype `product`) met wie, wanneer, Product_code, Productnaam en de aantallen uit FR-101. Eerdere auditregels van het product blijven bewaard. | M | A-21 |
 
 ### 5.8 Zoeken, filteren en gedeelde resources (E8)
@@ -556,7 +563,7 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | FR-120 | Productlijst met vrije zoekterm (Productnaam, Product_code; hoofdletterongevoelig, deeltekst) en filters kavel, tenant (`Tenant_AP` of `Tenant_OT`), omgeving (product heeft ≥ 1 object in die omgeving). Filters zijn combineerbaar en staan in de URL (deelbaar). | M | P |
 | FR-121 | Globale zoekfunctie op objectnamen: `Server_naam`, `Database_naam`, `AG_naam`, `AG_listener_naam`, `LB_VIP_naam`, `Namespace`, endpoints, `File_Share`; resultaat toont object en product(en). | S | P |
 | FR-122 | Overzicht "Gedeelde resources": alle VM's en File Shares die aan ≥ 2 producten gekoppeld zijn, met de producten. Op elke VM/File Share-detailpagina staan alle gekoppelde producten. | M | P |
-| FR-123 | Bij een gedeelde VM tonen het VM-detail (S-08) en het overzicht gedeelde resources (S-07) de Tenant en het AD_domain van de VM (bepaald door het eigenaar-product) en de kavel en tenant van elk gekoppeld product. Delen tussen producten van verschillende kavels is toegestaan en geeft geen bevinding. | M | A-06, Q-07 |
+| FR-123 | Bij een gedeelde VM tonen het VM-detail (S-08) en het overzicht gedeelde resources (S-07) de Tenant en het AD_domain van de VM en de kavel en tenant van elk gekoppeld product. Delen tussen producten van verschillende kavels is toegestaan; staan de producten in verschillende tenants, dan volgt waarschuwing VR-019. | M | A-06, Q-07, besluit 1.12 |
 
 ### 5.9 Gebruikers, rollen en audit (E9)
 
@@ -714,7 +721,6 @@ Versies zijn onveranderlijk: geen UPDATE of DELETE (afgedwongen in de repository
 | AD_domain | tekst(10) | — | D | — | Automatisch | — | DR-009 |
 | Tier_block_storage | FK keuzelijst `tier_block_storage` | J | D | — | Automatisch | — | DR-010 |
 | DFW_tag | tekst(100) | N | D | — | — (toekomstig, verborgen) | — | geen (B-11) |
-| eigenaar_product_id | FK `product` | J | — | — | Systeem | product dat de VM aanmaakte; basis voor DR-004/DR-009 bij delen | A-06 |
 | platform | FK `platform`, null | — | — | — | Systeem (uit Server_naam) | — | DR-007 |
 | alias | tekst(3), null | — | — | — | Systeem (uit Server_naam) | — | DR-007 |
 
@@ -726,7 +732,6 @@ Versies zijn onveranderlijk: geen UPDATE of DELETE (afgedwongen in de repository
 |-|-|-|-|-|-|-|-|
 | File_Share | tekst(260), globaal uniek | J | D | — | Handmatig | niet leeg; uniek (hoofdletterongevoelig) | — |
 | Omgeving | via `file_share_omgeving` (1..4) | J | D | — | Selectie (meervoudig) | ≥ 1 omgeving | — |
-| eigenaar_product_id | FK `product` | J | — | — | Systeem | | A-06 |
 
 `product_file_share`: (`product_id`, `file_share_id`) PK.
 
@@ -858,7 +863,7 @@ Uniek op (`entiteit_type`, `entiteit_id`, `veldnaam`). Bij het verwijderen van e
 | `audit_log` | `tijdstip` (UTC), `gebruiker_id`, `actie` (`aanmaken`/`wijzigen`/`verwijderen`), `automatisch` (boolean: door de applicatie afgeleid), `entiteit_type`, `entiteit_id`, `entiteit_label`, `product_id` (null), `product_code` (tekst; blijft na verwijderen), `veld`, `oude_waarde`, `nieuwe_waarde`, `correlatie_id` (groepeert één gebruikershandeling) | FR-134; geen FK-cascade: records blijven na verwijderen van een product bestaan (A-21) |
 | Referentietabellen | zie §8.1 | |
 
-**Verwijderen van een product (FR-100).** De service-laag verwijdert in één transactie, in deze volgorde: veldstatussen van alle productobjecten → clusterleden en Server_pool-koppelingen → AG's, InnoDB Clusters, loadbalancers, Kubernetes-records → databases → endpoints, authenticatiemiddelen en portalen/API's → `isk_versie_pdf`, `isk_versie`, `isk` → `product_regelversie` → koppelingen `product_vm` en `product_file_share` → VM's en File Shares zonder resterende koppeling (FR-102), eigenaarsoverdracht voor de rest (FR-103) → `product`. Daarna volgt de auditregel (FR-105). De databaseschema's gebruiken `ON DELETE CASCADE` alleen voor zuivere onderdelen van het product, nooit op `vm`, `file_share` of `audit_log`.
+**Verwijderen van een product (FR-100).** De service-laag verwijdert in één transactie, in deze volgorde: veldstatussen van alle productobjecten → clusterleden en Server_pool-koppelingen → AG's, InnoDB Clusters, loadbalancers, Kubernetes-records → databases → endpoints, authenticatiemiddelen en portalen/API's → `isk_versie_pdf`, `isk_versie`, `isk` → `product_regelversie` → koppelingen `product_vm` en `product_file_share` → VM's en File Shares zonder resterende koppeling (FR-102), herberekening van de VM's die blijven (FR-103) → `product`. Daarna volgt de auditregel (FR-105). De databaseschema's gebruiken `ON DELETE CASCADE` alleen voor zuivere onderdelen van het product, nooit op `vm`, `file_share` of `audit_log`.
 
 ---
 
@@ -874,7 +879,7 @@ Uniek op (`entiteit_type`, `entiteit_id`, `veldnaam`). Bij het verwijderen van e
 4. per afgeleid veld: status `automatisch` → kolom := afgeleide waarde; status `overschreven` → kolom blijft staan, `afgeleide_waarde` wordt bijgewerkt (basis voor VR-015);
 5. schrijf auditregels met automatisch = ja voor gewijzigde kolommen en aangemaakte of verwijderde afgeleide objecten (FR-136).
 
-Gedeelde VM's: de herberekening van product X past velden van een gedeelde VM alleen aan als X de eigenaar is (A-06).
+Gedeelde VM's: wijzigt product X, of wordt het gekoppeld of ontkoppeld, dan worden Tenant en AD_domain van elke VM van X herberekend uit alle producten op die VM (A-06, DR-004).
 
 **AR-2 Wat wordt herberekend bij welke wijziging.**
 
@@ -884,7 +889,7 @@ Gedeelde VM's: de herberekening van product X past velden van een gedeelde VM al
 | Kavel | Tenant_AP-voorselectie, Tenant_OT, Tenant van VM's, AD_domain, endpoints, Server_naam-voorstel (DR-002 t/m 005, 009, 011, 012) |
 | Tenant_AP | Tenant_OT, Tenant van VM's, Type_LB (DR-003, 004, 017) |
 | Kubernetes_cluster_OTA/_P | Kubernetes-records, URL_API_Server, Namespace (DR-031 t/m 033) |
-| VM toegevoegd, gewijzigd of ontkoppeld | Tier, Omgeving, OS, Tenant, AD_domain van die VM; loadbalancers en Server_pool; Cluster_members; Database_server-voorstellen (DR-004, 006 t/m 010, 015, 019, 024, 029) |
+| VM toegevoegd, gewijzigd, gekoppeld of ontkoppeld | Tier, Omgeving, OS, Tenant, AD_domain van die VM; loadbalancers en Server_pool; Cluster_members; Database_server-voorstellen (DR-004, 006 t/m 010, 015, 019, 024, 029) |
 | Database toegevoegd, gewijzigd of verwijderd | Database_naam, Omgeving, Beheer, RDBMS_licentie, clusters met hun namen en leden (DR-020 t/m 030) |
 | Portaal/API toegevoegd of gewijzigd | Endpoints en extern koppelvlak (DR-011 t/m 014) |
 | URL in RD-03 gewijzigd door beheerder | URL_API_Server van alle niet-overschreven Kubernetes-records (DR-032, A-14) |
@@ -941,11 +946,12 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 - **Herkomst:** v2 §3.2, B-10.
 
 #### DR-004 Tenant van een VM
-- **Invoer:** Omgeving van de VM; `Tenant_AP` en `Tenant_OT` van het eigenaar-product.
+- **Invoer:** Omgeving van de VM; `Tenant_AP` en `Tenant_OT` van alle producten op de VM.
 - **Uitvoer:** omgeving O of T → `Tenant_OT`; A of P → `Tenant_AP`.
 - **Voorbeeld:** `MS-WEBT-A01` bij `ada` → 10000067 O/T; `MS-WEBP-A01` → 10000083 VGA.
 - **Ontbrekende invoer:** omgeving of producttenant onbekend → leeg.
-- **Overschrijving:** toegestaan. Een VM zit altijd in precies één tenant. Bij een gedeelde VM bepaalt alleen het eigenaar-product de tenant, ook als andere gekoppelde producten een andere kavel of tenant hebben; dat geeft geen waarschuwing (Q-07).
+- **Overschrijving:** toegestaan. 
+- **Gedeelde VM:** een VM staat in precies één tenant, dus alle producten erop leveren dezelfde tenant op; een product zonder tenant telt niet mee. Verschillen ze toch, dan houdt de VM de tenant die zij had zolang minstens één product die oplevert (anders die van het langst gekoppelde product), met waarschuwing VR-019. De VM verhuist pas als alle producten de nieuwe tenant hebben.
 - **Herkomst:** v2 §3.3, B-10, A-06, Q-07.
 
 #### DR-005 Server_naam samenstellen
@@ -981,7 +987,7 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 - **Herkomst:** v2 §3.3 (Q-02: volg v2; de controle uit B-3 geldt alleen na overschrijven, VR-006).
 
 #### DR-009 Domein en AD_domain
-- **Invoer:** kavel van het eigenaar-product, omgeving van de VM of het object; KT-02 (kavel → domeingroep) en KT-03 (domeingroep + omgeving → domein) uit de regelset.
+- **Invoer:** kavel van elk product op de VM (verschillen de domeinen, dan geldt dezelfde regel als bij DR-004), omgeving van de VM of het object; KT-02 (kavel → domeingroep) en KT-03 (domeingroep + omgeving → domein) uit de regelset.
 - **Uitvoer:** `domein(kavel, omgeving)` = het FQDN uit KT-03. `AD_domain` = het eerste label van dat FQDN in hoofdletters. Voor O en T van Landingzone-producten telt de kavel van het product, niet kavel O&T (B-10).
 - **Voorbeelden:** Algemeen + A → `msa.mhscibg.nl` → `MSA`. Algemeen + O → `mso.mhsrijk.nl` → `MSO`. ZorgTSP (UZI) + T → `uzit.mhscibg.nl` → `UZIT`. OLAV + P → `msp.mhscibg.nl` → `MSP` (correctie op de template, B-4).
 - **Ontbrekende invoer:** geen domein in KT-03 voor de combinatie → leeg + bevinding Onvolledig "Geen domein voor kavel {k} en omgeving {o}".
@@ -1188,7 +1194,7 @@ Niveaus: **F** = Fout (technisch niet op te slaan), **O** = Onvolledig (blokkeer
 | VR-004 | Server_naam voldoet aan de NC-01-validatieregel uit de regelset: standaardpatroon `^(MS\|LX)-([A-Z]{3})(O\|T\|A\|P)-([A-Z])(\d{2})$` of een uitzondering uit de validatieregel (beginwaarde: geen). Een afwijkende naam is toegestaan. Ook: omgevingsletter in de naam ≠ gekozen omgeving. | W | "Server_naam {n} wijkt af van de servernaamconventie (bijv. MS-APPP-A01)." / "Omgevingsletter {x} in de naam past niet bij omgeving {o}." | B-3, NC-01 |
 | VR-005 | De alias in Server_naam heeft een Tier-koppeling in RD-06. | W, plus O zolang Tier leeg is | "Alias {a} heeft geen Tier-koppeling; kies de Tier handmatig." | B-3 |
 | VR-006 | OS past bij het platform (`MS` ↔ Windows, `LX` ↔ Ubuntu). | W | "Platform {p} past niet bij OS {os}." | B-3 |
-| VR-007 | De kavel-letter in Server_naam is gelijk aan de kavel-letter van de kavel van het (eigenaar-)product (KT-01). | W | "Kavel-letter {x} past niet bij kavel {k} (verwacht {y})." | B-3, RD-01 |
+| VR-007 | De kavel-letter in Server_naam is gelijk aan de kavel-letter van de kavel van minstens één product op de VM (KT-01). | W | "Kavel-letter {x} past niet bij kavel {k} (verwacht {y})." | B-3, RD-01 |
 | VR-008 | Bij een backend-context is Type RestAPI of SoapService. | W | "Context {c} wordt normaal alleen door een backend geïmplementeerd (RestAPI of SoapService)." | B-5, besluit 1.4 |
 | VR-009 | Database_suffix voldoet aan `^[A-Z0-9]{1,20}$` (invoer wordt naar hoofdletters genormaliseerd). Een verplichte suffix vanaf de tweede database bestaat niet meer: zonder suffix ontstaat een dubbele Database_naam, die VR-010 afvangt. | W | "Database_suffix bevat bij voorkeur alleen letters en cijfers (maximaal 20)." | B-9, A-12, besluit 1.4 |
 | VR-010 | Database_naam is uniek binnen product en omgeving. | F | "Database_naam {n} bestaat al in {omgeving}." | B-9, besluit 1.4 |
@@ -1200,7 +1206,7 @@ Niveaus: **F** = Fout (technisch niet op te slaan), **O** = Onvolledig (blokkeer
 | VR-016 | De velden die verplicht zijn voor definitief (FR-063) zijn gevuld. | O | "{veld} ontbreekt." | v2, A-16 |
 | VR-017 | Een loadbalancer heeft een lege Server_pool. | W | "Loadbalancer {n} heeft geen servers in de pool." | v2 §3.5 |
 | VR-018 | Een afgeleid object waarvan de aanmaakvoorwaarde niet meer geldt, maar dat handmatige gegevens bevat. | W | "{object} is volgens de regels niet meer van toepassing, maar bevat handmatige gegevens. Verwijder het of laat het bewust staan." | FR-030 |
-| VR-019 | Vervallen in versie 1.3 (Q-07): een VM mag worden gedeeld door producten van verschillende kavels en zit altijd in één tenant, die van het eigenaar-product. Verschillen tussen de gekoppelde producten geven geen bevinding. | — | — | Q-07 |
+| VR-019 | Alle producten op een VM staan in dezelfde tenant: voor een VM in O of T dezelfde Tenant_OT, voor A en P dezelfde Tenant_AP. Een product zonder tenant telt niet mee. | W | "De producten op deze VM staan in verschillende tenants: {product} in {tenant}, …. Een VM staat in één tenant; controleer de tenant van deze producten." | Q-07, besluit 1.12 |
 | VR-020 | Het omgevingsdeel van Server_naam staat in de lijst omgevingen buiten de ISK van de NC-01-validatieregel (beginwaarden `B` en `OTA`), of de naam valt onder een naampatroon buiten de ISK (beginwaarde DEVO: `^MS-DEVO-(\d{3}\|U\d{2})$`). De VM wordt opgeslagen (besluit 1.5). | W | `B`: "Servers in het beheerdomein (omgevingsletter B) vallen buiten de ISK." `OTA`: "Servers met omgevingsdeel OTA horen normaal niet bij een product." DEVO: "DEVO-machines (ontwikkelwerkplekken) horen niet in een ISK." | B-3, v2 §3.3, Q-01, Q-10, Q-14 |
 | VR-021 | Een overschreven Database_naam eindigt niet op `_DEV`, `_TST`, `_ACC` of `_PRD`, of het einde past niet bij de omgeving van de database. | W | "Database_naam {n}: de omgeving is niet uit de naam af te leiden of past niet bij {omgeving}." | v2 §3.6 |
 | VR-022 | Authenticatiemiddel "Geen" wordt niet gecombineerd met andere authenticatiemiddelen. | W | "'Geen' is gekozen samen met andere authenticatiemiddelen." | A-40, besluit 1.4 |
@@ -1504,7 +1510,7 @@ flowchart LR
 | S-05 | Versie publiceren (dialoog) | Invoerder | Keuze Concept/Definitief, volgend versienummer (getoond), omschrijving, overzicht bevindingen, bevestigingsvinkje waarschuwingen (FR-074). |
 | S-06 | Versiegeschiedenis en vergelijken | Lezer | Lijst versies (FR-075), twee selecteren → diff (§10.5). |
 | S-07 | Gedeelde resources | Lezer | VM's en File Shares met ≥ 2 producten (FR-122). |
-| S-08 | VM- / File Share-detail | Lezer / Invoerder | Alle velden, gekoppelde producten, eigenaar, gebruik in Server_pool, Cluster_members, Database_server. |
+| S-08 | VM- / File Share-detail | Lezer / Invoerder | Alle velden, gekoppelde producten, gebruik in Server_pool, Cluster_members, Database_server. |
 | S-09 | Conventies — overzicht | Lezer / Beheerder | Lijst NC-01 t/m NC-09 en KT-01 t/m KT-04: actieve versie, datum, auteur, aantal producten per versie. |
 | S-10 | Conventie bewerken | Beheerder | Zie wireframe 9.4.3: varianten, hoofdletterinstelling, placeholderhulp, validatie, voorbeeld, toelichting, versiegeschiedenis. |
 | S-11 | Referentiedata | Lezer / Beheerder | Per lijst (RD-01 t/m RD-12) een tabel met toevoegen, wijzigen, (de)activeren; gebruikstelling per waarde; verwijderen alleen bij gebruik 0. |
@@ -1600,7 +1606,6 @@ flowchart LR
 |   MS-DBSA-A91, MS-DBSA-A92, MS-DBSP-A91, MS-DBSP-A92 (tstdel)     |
 |   MS-DBSO-A91, MS-DBST-A91 (tstdel)                               |
 |   \\test-fs01\gedeeld (tstdel)                                    |
-|   Nieuwe eigenaar van deze objecten: tstdel                       |
 | Andere producten, referentiedata, conventies en de audit trail    |
 | worden niet gewijzigd.                                            |
 | Typ de Product_code om te bevestigen: [tstada      ]              |
@@ -2210,10 +2215,10 @@ Met tijdelijke SQLite-database, migraties en seed, via services en de Flask-test
 - conventiewijziging raakt bestaande producten niet, wel nieuwe (US-06.02), inclusief later toegevoegde objecten bij een bestaand product;
 - deactiveren vs. verwijderen van referentiedata (US-06.03);
 - RD-03-URL-wijziging werkt door naar niet-overschreven Kubernetes-records (DR-032);
-- gedeelde VM: koppelen, ontkoppelen, eigenaarschap bij verwijderen (FR-103);
+- gedeelde VM: koppelen, ontkoppelen, herberekening bij verwijderen (FR-103), verschillende tenants (VR-019);
 - optimistic locking geeft conflict (NFR-021);
 - autorisatie: voor elke wijzigende route krijgt een Lezer 403 (NFR-012); "Product verwijderen" door een Lezer of Invoerder geeft 403;
-- **product verwijderen**: na het verwijderen van D1 bestaan van D1 geen product, ISK, versies, PDF's, databases, clusters, LB's, Kubernetes-records, portalen, veldstatussen, regelset-rijen of eigen VM's/File Shares meer (FR-100); de met D2 gedeelde VM's en File Share bestaan nog, met D2 als eigenaar en ongewijzigde Server_pool, Cluster_members en Database_server bij D2 (FR-102, FR-103); tellingen en inhoud van de tabellen van D2–D4, referentiedata, conventies, gebruikers en audit zijn gelijk op de ene nieuwe auditregel na (FR-104, FR-105); een fout halverwege laat niets verwijderd achter (rollback);
+- **product verwijderen**: na het verwijderen van D1 bestaan van D1 geen product, ISK, versies, PDF's, databases, clusters, LB's, Kubernetes-records, portalen, veldstatussen, regelset-rijen of eigen VM's/File Shares meer (FR-100); de met D2 gedeelde VM's en File Share bestaan nog bij D2, met ongewijzigde Server_pool, Cluster_members en Database_server bij D2 (FR-102, FR-103); tellingen en inhoud van de tabellen van D2–D4, referentiedata, conventies, gebruikers en audit zijn gelijk op de ene nieuwe auditregel na (FR-104, FR-105); een fout halverwege laat niets verwijderd achter (rollback);
 - publiceren: versienummer, snapshot, PDF opgeslagen; PDF opnieuw downloaden is byte-gelijk (sha256) ook na wijziging van werkversie en conventie (US-05.03);
 - definitief publiceren geweigerd bij Onvolledig; vereist bevestiging bij waarschuwingen;
 - import van een geëxporteerd product levert een inhoudelijk gelijk product op (round trip export → import onder andere code);
@@ -2254,7 +2259,7 @@ De onderstaande vier producten zijn fixtures voor de geautomatiseerde tests. Ze 
 - **Gedeelde VM's** (eigendom D1): `MS-DBSO-A91`, `MS-DBST-A91`, `MS-DBSA-A91`, `MS-DBSA-A92`, `MS-DBSP-A91`, `MS-DBSP-A92`; **gedeelde File Share** `\\test-fs01\gedeeld`.
 - Databases MSSQL OLTP `TSTDEL_DEV` … `_PRD`, op de gedeelde servers; AG's `TSTDEL_AG` (A, P) met de gedeelde DBS-servers als leden.
 - Portaal "Beheerportaal" (Beheer, Portaal); extern O `ontwikkel.beheer.tstdel.cibg.nl`.
-- Doel: gedeelde resources (S-07) en product verwijderen: D1 verwijderen → gedeelde VM's en File Share blijven, eigenaarschap naar D2 (FR-102, FR-103).
+- Doel: gedeelde resources (S-07) en product verwijderen: D1 verwijderen → gedeelde VM's en File Share blijven bij D2 (FR-102, FR-103).
 
 **D3 — `tstk8s` "Test Kubernetes (Landingzone Koppelvlak)"**
 - Kavel Koppelvlak, `Tenant_AP` 10000081 Koppelvlak → `Tenant_OT` 10000067.
@@ -2323,7 +2328,7 @@ class LiveDataProvider(Protocol):
     "kubernetes_cluster_p": null
   },
   "vms": [
-    {"server_naam": "MS-WEBP-A91", "omgeving": {"waarde": "P", "status": "automatisch"}, "eigenaar": "tstada",
+    {"server_naam": "MS-WEBP-A91", "omgeving": {"waarde": "P", "status": "automatisch"},
      "tier": {"waarde": "FE", "status": "automatisch"},
      "os": {"waarde": "WINDOWS", "status": "automatisch"}, "os_versie": "2022",
      "beheer": "MANAGED", "vlan": null, "ip": null}
@@ -2360,7 +2365,7 @@ Elke stap is een afgeronde, testbare eenheid die Claude Code één voor één ui
 | 1.1 | Domeinmodule: codes, dataclasses, conventie-engine (sjablonen, varianten, hoofdletters, regex), NC-01-validatie, DR-001 t/m DR-033, VR-001 t/m VR-025, overschrijflogica, versienummering. Alleen unit tests. | §7, §8.3, NFR-054 |
 | 1.2 | Persistentie: SQLAlchemy-modellen voor alle tabellen uit §6 en §8, eerste migratie, seed (§8) + `isk db upgrade` / `isk seed`, repositories, SQLite-pragma's. | FR-002, FR-093, NFR-021, NFR-033 |
 | 1.3 | Web-basis: app factory, layout, auth (dev- en header-modus), rollen, CSRF, foutpagina's, audit-schrijven; productoverzicht (basis), product aanmaken/wijzigen met Tenant-afleiding en impactoverzicht; **product verwijderen (basis: product, ISK, regelset; overzicht, bevestiging met Product_code, alleen Beheerder, auditregel)**; CLI `create-user`. | FR-001–011, FR-100, FR-101, FR-104, FR-105, FR-130–134 |
-| 1.4 | VM's en File Shares: toevoegen met voorstel, valideren, koppelen/ontkoppelen (delen), herberekening (AR-1), veldstatus, overschrijven/terugzetten/meldingen in UI; afhankelijke keuzelijsten (HTMX). Product verwijderen uitgebreid met VM's en File Shares, inclusief behoud van gedeelde VM's/File Shares en eigenaarsoverdracht. | FR-020–028, FR-040–046, FR-056, FR-102, FR-103 |
+| 1.4 | VM's en File Shares: toevoegen met voorstel, valideren, koppelen/ontkoppelen (delen), herberekening (AR-1), veldstatus, overschrijven/terugzetten/meldingen in UI; afhankelijke keuzelijsten (HTMX). Product verwijderen uitgebreid met VM's en File Shares, inclusief behoud van gedeelde VM's/File Shares. | FR-020–028, FR-040–046, FR-056, FR-102, FR-103 |
 | 1.5 | Databases, AG's, InnoDB Clusters, loadbalancers: "in alle vier de omgevingen", Database_server-voorstel, clusters en leden, LB-aanmaak, Server_pool, FR-030. Product verwijderen uitgebreid met deze objecten. | FR-030, FR-047–050 |
 | 1.6 | Kubernetes en Portaal/API: records per omgeving, endpoints, extern koppelvlak, authenticatie. Product verwijderen uitgebreid met deze objecten; testscenario-fixtures compleet (§15.5). | FR-051–055, FR-057 |
 | 1.7 | Volledigheidscontrole (tabblad) en ISK-weergave (S-04) met markeringen en legenda. | FR-060–065, FR-070 |
@@ -2404,7 +2409,7 @@ Elke stap is een afgeronde, testbare eenheid die Claude Code één voor één ui
 | A-03 | Heeft een kavel precies één tenant, dan wordt `Tenant_AP` automatisch voorgeselecteerd (uitwerking van "automatisch gaat voor handmatig"). | DR-002 |
 | A-04 | Het volgnummer is handmatig; het eerstvolgende vrije nummer staat er als hulp bij (besluit 1.8). Invoer van Server_naam wordt naar hoofdletters genormaliseerd. | DR-005 |
 | A-05 | Met een platform zonder OS-koppeling wordt geen Server_naam samengesteld (DR-005). Voert de gebruiker zelf een Server_naam met zo'n platform of een onbekend platform in, dan blijft het OS leeg en kiest de gebruiker het OS handmatig. | DR-008 |
-| A-06 | Een gedeelde VM of File Share heeft een eigenaar-product (het product dat hem aanmaakte). Wordt het eigenaar-product verwijderd terwijl de VM of File Share nog door een ander product wordt gebruikt, dan wordt het langst gekoppelde product de nieuwe eigenaar. Afgeleide waarden die van het product afhangen (Tenant, AD_domain) worden op de eigenaar gebaseerd. Een VM zit altijd in precies één tenant; producten van verschillende kavels mogen dezelfde VM gebruiken, zonder waarschuwing (Q-07). | DR-004, DR-009, FR-103, Q-07 |
+| A-06 | Een VM of File Share heeft geen eigenaar; producten worden erop gehost (besluit 1.12). Tenant en AD_domain van een VM volgen uit alle producten op de VM. Een VM staat altijd in precies één tenant, dus producten op dezelfde VM staan in dezelfde tenant (VR-019); hun kavels mogen verschillen. De naam van een VM wordt gelezen met de regelset van het langst gekoppelde product. | DR-004, DR-009, FR-103, VR-019, Q-07 |
 | A-07 | Een File Share wordt als geheel aan een product gekoppeld; de omgevingen zijn een eigenschap van de share (v2 §3.4), niet van de koppeling. | §6.3.5 |
 | A-08 | Loadbalancers worden automatisch aangemaakt en, als ze geen handmatige gegevens bevatten, automatisch verwijderd (FR-030). | DR-015 |
 | A-09 | Kubernetes-records worden automatisch aangemaakt per omgeving met een gekozen cluster. `Kubernetes_manifests` is per omgeving één URL naar de versioned source code repository, inclusief het pad waar de Kubernetes-YAML-bestanden, Helm-charts of Kustomize-bestanden staan (Q-04). Het soort bestanden (Plain YAML/Kustomize/Helm, v2 §3.9) wordt niet als apart veld vastgelegd. | DR-031, Q-04 |
@@ -2452,7 +2457,7 @@ Elke stap is een afgeronde, testbare eenheid die Claude Code één voor één ui
 | Q-04 | ~~Wat is `Kubernetes_manifests` precies: een repo-URL, een type (Plain YAML/Kustomize/Helm) of beide? Per omgeving of per product?~~ **Beantwoord 2026-12-21: een URL per omgeving naar de versioned source code repository (en het pad) waar de Kubernetes-YAML-bestanden, Helm-charts of Kustomize-bestanden staan.** | Eén URL-veld per Kubernetes-record; geen apart typeveld (A-09, §6.3.10). | v2 §3.9 |
 | Q-05 | ~~Krijgt een product dat (deels) op Kubernetes draait loadbalancer-VIP's in A/P? v2 koppelt een VIP aan FE/BE-VM's.~~ **Beantwoord 2026-12-21: nee; het Kubernetes-cluster heeft een Ingress- of Gateway-resource.** | Loadbalancers alleen op basis van VM's (DR-015); Ingress/Gateway wordt niet in de ISK vastgelegd. | v2 §3.5, §3.9 |
 | Q-06 | ~~Is er een naamconventie voor MySQL InnoDB Clusters?~~ **Beantwoord 2026-12-21: nee.** | Geen naamveld; alleen een weergavenaam (A-39). | v2 §3.8 |
-| Q-07 | ~~Gedeelde VM's tussen producten met verschillende kavel of tenant: kan dat voorkomen, en welke Tenant/AD_domain geldt dan?~~ **Beantwoord 2026-12-21: een VM kan gedeeld worden door producten die bij verschillende kavels horen, maar een VM zit altijd in één tenant.** | Tenant en AD_domain komen van het eigenaar-product; geen waarschuwing bij verschillende kavels (A-06, DR-004, FR-123); VR-019 vervallen. | P (veel-op-veel) |
+| Q-07 | ~~Gedeelde VM's tussen producten met verschillende kavel of tenant: kan dat voorkomen, en welke Tenant/AD_domain geldt dan?~~ **Beantwoord 2026-12-21: een VM kan gedeeld worden door producten die bij verschillende kavels horen, maar een VM zit altijd in één tenant.** | Aangescherpt in besluit 1.12: geen eigenaar; producten op dezelfde VM staan in dezelfde tenant, anders waarschuwing VR-019. Verschillende kavels mag (A-06, DR-004, FR-123). | P (veel-op-veel) |
 | Q-08 | ~~Moeten echte producten kunnen worden verwijderd of gearchiveerd (bijv. status "uit dienst")?~~ **Beantwoord 2026-12-21: dummyproducten vervallen; een test-ISK is een gewoon product dat met al zijn eigen gegevens handmatig verwijderd kan worden, behalve gegevens die een ander product nog gebruikt.** | Elk product is te verwijderen door een Beheerder (FR-100 t/m FR-105, A-19, A-25); geen archiveren. | Besluit 1.2 |
 | Q-09 | ~~Is IIS met Windows Authentication op de doelserver beschikbaar?~~ **Beantwoord 2026-12-21: voor de ISK niet relevant.** | IIS met Windows Authentication blijft het ontwerp (ADR-005) en is een installatierandvoorwaarde (§14.7); rollen worden in de applicatie beheerd (A-18). | P |
 | Q-10 | ~~Moet de applicatie het veld `Beheer` (Managed/Unmanaged) van een nieuwe VM vooraf invullen, of kiest de invoerder altijd zelf?~~ **Beantwoord 2026-12-21: niet vooraf invullen; de invoerder kiest zelf.** (Beheerservers komen in een ISK niet voor; omgevingsletter `B` geeft een waarschuwing, VR-020, besluit 1.5.) | Geen standaardwaarde; de invoerder kiest; verplicht voor definitief (FR-063). | v2 §3.3, RD-02 |

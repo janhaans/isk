@@ -11,12 +11,14 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 - Tabblad File Shares: toevoegen en wijzigen, naam uniek zonder onderscheid in hoofdletters (FR-046, A-07).
 - Bestaande VM's en File Shares zoeken, koppelen en ontkoppelen; verwijderen alleen als niemand het object nog gebruikt en na bevestiging (FR-042).
 - Herberekening van Tenant en AD_domain van de eigen VM's bij een wijziging van kavel of tenant, met automatische auditregels en in het impactoverzicht (FR-008, FR-028, FR-136, AR-1, AR-2).
-- Product verwijderen met VM's en File Shares: overzicht van wat verdwijnt en wat blijft, behoud van gedeelde objecten, eigenaarsoverdracht met herberekening (FR-101 t/m FR-103).
+- Product verwijderen met VM's en File Shares: overzicht van wat verdwijnt en wat blijft, behoud van gedeelde objecten met herberekening (FR-101 t/m FR-103).
 - Formulieren passen zich aan zonder volledige paginaherlaad met het lokaal meegeleverde HTMX 2.0.11: OS_versie na OS, Tenant_AP na Kavel, genormaliseerde Product_code (FR-056, NFR-043). Zonder JavaScript werkt een knop.
 - Migratie `0002_voeg_gekoppeld_op_toe_aan_product_file_share` (nodig voor FR-103; zie `docs/datamodel.md`).
 
 ### Gewijzigd — Stap 1.4
 
+- Een VM of File Share heeft geen eigenaar-product meer; producten worden erop gehost (A-06, FR-103, PRD 1.12). De kolom Gedeeld toont alleen de producten. Tenant en AD_domain volgen uit alle producten op de VM. Staan die in verschillende tenants, dan volgt waarschuwing VR-019 en houdt de VM haar tenant (DR-004, DR-009). Migratie `0003` verwijdert de kolommen; draai `uv run isk db upgrade`.
+- `isk db upgrade` voert migraties alles-of-niets uit en controleert daarna de verwijzingen tussen tabellen (NFR-033).
 - Bestaat een ingevoerde Server_naam of File_Share al bij een ander product, dan biedt het toevoegformulier een knop om die VM of File Share meteen te koppelen (FR-041, FR-042, FR-046, DR-005, PRD 1.11). Na het koppelen opent het tabblad van de omgeving waarin de VM staat; de zoekresultaten bij "Bestaande ... koppelen" tonen nu ook de omgeving.
 - Tenant_AP en Tenant_OT tonen op het productformulier de automatisch bepaalde tenant zodra de kavel bekend is, en hebben een keuze "geen" voor producten zonder tenant, bijvoorbeeld alleen op het Kubernetes-platform (FR-005, FR-006, FR-063, DR-002, DR-003, PRD 1.10). Een automatische Tenant_AP volgt een kavelwissel; een gekozen tenant blijft staan (FR-009).
 - Schermen en meldingen tonen geen regelcodes meer; de code van een bevinding staat in de tooltip (NFR-041).
@@ -39,7 +41,7 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 - Omgeving volgt uit Server_naam (DR-007). Kiest de gebruiker op het formulier een andere omgeving dan die in de naam, dan geldt de keuze, met waarschuwing VR-004.
 - VR-007 meldt een kavel-letter die niet (meer) past.
 - Een VM is te wijzigen vanuit elk gekoppeld product; alle gekoppelde producten krijgen dan een nieuwe `versie_teller`.
-- Bij "Product verwijderen" staat de eigenaarsoverdracht in de ene auditregel van FR-105; aparte (automatische) regels ontstaan alleen als Tenant of AD_domain echt wijzigt (FR-136).
+- Bij "Product verwijderen" ontstaan naast de ene auditregel van FR-105 alleen (automatische) regels als Tenant of AD_domain van een VM die blijft echt wijzigt (FR-136).
 - RDBMS_versie en RDBMS_licentie na RDBMS (FR-056) volgen met de databases in stap 1.5; ook daar alleen passende waarden (PRD 1.6).
 
 ### Handmatige teststappen — Stap 1.4
@@ -48,9 +50,9 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 2. `tstada` → VM's → P → "VM toevoegen": OS Windows, rol DBS, volgnummer 91 → Server_naam `MS-DBSP-A91` → OS_versie 2022, Beheer Managed → Opslaan → DB, MSP, 10000083 (A). Nogmaals met volgnummer 91 → geweigerd: niet vrij.
 3. "Wijzigen", Tier FE → markering H → "Terugzetten" → bevestigen → DB (A).
 4. Omgeving A kiezen en naam `MS-APPB-A01` toevoegen → opgeslagen in A met de beheerdomein-waarschuwing; hetzelfde voor `MS-DEVO-001`.
-5. `tstuzi` → "Bestaande VM koppelen" → zoeken op `DBS` → Koppelen → kolom Gedeeld toont beide producten.
+5. `tstuzi` → "Bestaande VM koppelen" → zoeken op `DBS` → Koppelen → kolom Gedeeld toont beide producten; waarschuwing: verschillende tenants.
 6. File Share `\\test-fs01\gedeeld` (O, P) toevoegen bij `tstada`.
-7. `tstada` verwijderen → overzicht noemt de gedeelde VM met nieuwe eigenaar `tstuzi` → bevestigen → de VM staat bij `tstuzi` met AD_domain UZIP.
+7. `tstada` verwijderen → overzicht noemt de gedeelde VM (`tstuzi`) → bevestigen → de VM staat bij `tstuzi` met AD_domain UZIP.
 
 ### Toegevoegd — Stap 1.3: web-basis
 

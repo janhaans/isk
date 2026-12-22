@@ -29,7 +29,7 @@ def test_fr046_file_share_toevoegen_met_omgevingen(seeded: Fabriek, invoerder: A
     maak(seeded, invoerder, ADA)
     share(seeded, invoerder, "tstada")
     rij = list_file_shares(seeded, "tstada").rijen[0]
-    assert (rij.file_share, rij.omgevingen, rij.eigenaar) == (SHARE, ("O", "P"), "tstada")
+    assert (rij.file_share, rij.omgevingen, rij.producten) == (SHARE, ("O", "P"), ("tstada",))
 
 
 @pytest.mark.parametrize(

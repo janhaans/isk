@@ -48,7 +48,7 @@
       {{ cel(r, 'tier_block_storage', 'de standaardwaarde') }}
       <td>{{ r.state.vlan or '' }}</td>
       <td>— (koppeling Zabbix on hold)</td>
-      <td>{% if r.producten | length > 1 %}{{ r.producten | join(', ') }}<br><span class="uitleg">eigenaar: {{ r.eigenaar }}</span>{% endif %}</td>
+      <td>{% if r.producten | length > 1 %}{{ r.producten | join(', ') }}{% endif %}</td>
       {% if mag_wijzigen %}
       <td><a href="{{ url_for('vms.edit', product_code=pagina.product_code, object_id=r.id) }}">Wijzigen<span class="visueel-verborgen"> {{ r.state.naam }}</span></a>
         <a href="{{ url_for('vms.unlink', product_code=pagina.product_code, object_id=r.id, omgeving_tab=pagina.omgeving.value) }}">{{ 'Ontkoppelen' if r.producten | length > 1 else 'Verwijderen' }}<span class="visueel-verborgen"> {{ r.state.naam }}</span></a></td>

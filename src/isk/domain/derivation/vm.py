@@ -193,7 +193,7 @@ def derive_domein(
     """DR-009: domein (FQDN) bij kavel en omgeving via KT-02 en KT-03 (B-4, B-10).
 
     Args:
-        kavel_code: Kavel van het (eigenaar-)product; voor O/T niet kavel O&T (B-10).
+        kavel_code: Kavel van het product; voor O/T niet kavel O&T (B-10).
         omgeving: Omgeving van de VM of het object.
         regelset: Regelset van het product.
 

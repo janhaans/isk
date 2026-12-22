@@ -1,4 +1,4 @@
-"""Koppelen en ontkoppelen van VM's en File Shares, met eigenaarsoverdracht.
+"""Koppelen en ontkoppelen van VM's en File Shares.
 
 FR-042, FR-046, FR-102, FR-103, A-06. Ontkoppelen en "Product verwijderen" gebruiken dezelfde
 functie `release_object`.
@@ -49,13 +49,11 @@ class ReleasePlan:
         id: Het object.
         naam: Server_naam of File_Share.
         overige_producten: Product_codes die het object blijven gebruiken; leeg = verwijderen.
-        nieuwe_eigenaar: Product_code van de nieuwe eigenaar, of None als die niet wijzigt.
     """
 
     id: int
     naam: str
     overige_producten: tuple[str, ...]
-    nieuwe_eigenaar: str | None
 
     @property
     def verdwijnt(self) -> bool:
@@ -90,23 +88,20 @@ def release_plans(
     plannen = []
     for obj in objecten:
         overige = [p.product_code for p in gekoppeld.get(obj.id, []) if p.id != product.id]
-        wisselt = bool(overige) and obj.eigenaar_product_id == product.id
-        plannen.append(
-            ReleasePlan(obj.id, soort.naam(obj), tuple(overige), overige[0] if wisselt else None)
-        )
+        plannen.append(ReleasePlan(obj.id, soort.naam(obj), tuple(overige)))
     return plannen
 
 
 def release_object(
     context: VmContext, audit: AuditWriter, soort: Soort, product: Product, obj: GedeeldObject
 ) -> None:
-    """FR-102, FR-103: verwijder de koppeling en daarna het object, of draag het over.
+    """FR-102, FR-103: verwijder de koppeling, en het object als niemand het nog gebruikt.
 
     De aanroeper legt de handeling zelf vast in de audit trail; alleen de herberekening van een
-    overgedragen VM schrijft hier (automatische) auditregels.
+    VM die blijft, schrijft hier (automatische) auditregels.
 
     Args:
-        context: Referentiedata en eigenaren.
+        context: Referentiedata en producten.
         audit: De auditschrijver van de handeling.
         soort: VM of File Share.
         product: Het product dat het object loslaat.
@@ -118,11 +113,6 @@ def release_object(
     if not overige:
         repo.delete_object(session, soort, obj.id)
         return
-    if obj.eigenaar_product_id != product.id:
-        return
-    # A-06: het langst gekoppelde product wordt eigenaar (`linked_products` sorteert daarop).
-    obj.eigenaar_product_id = overige[0].id
-    session.flush()
     if isinstance(obj, Vm):
         recompute_vms(context, audit, overige[0], [obj])
 
@@ -248,7 +238,7 @@ def link_object(  # noqa: PLR0913 - product, object en versie_teller horen bij d
     *,
     versie_teller: int,
 ) -> Gevonden:
-    """FR-042, FR-046: koppel een bestaande VM of File Share; de eigenaar blijft gelijk (A-06).
+    """FR-042, FR-046: koppel een bestaande VM of File Share.
 
     Args:
         factory: Sessiefabriek.
@@ -276,7 +266,10 @@ def link_object(  # noqa: PLR0913 - product, object en versie_teller horen bij d
             raise ServiceError(f"{naam} is al gekoppeld aan {product.product_code}.")
         repo.add_link(session, soort, product.id, object_id, actor.gebruiker_id)
         doel = link_doel(soort, naam, object_id, product)
-        AuditWriter(session, actor).record(AuditActie.AANMAKEN, doel, nieuwe_waarde=naam)
+        audit = AuditWriter(session, actor)
+        audit.record(AuditActie.AANMAKEN, doel, nieuwe_waarde=naam)
+        if isinstance(obj, Vm):
+            recompute_vms(VmContext.load(session), audit, product, [obj])
         touch_products(session, [product], actor.gebruiker_id)
         return _found(session, soort, [obj])[0]
 
@@ -347,20 +340,11 @@ def unlink_object(  # noqa: PLR0913 - bevestiging en versie_teller horen bij de 
             link_doel(soort, plan.naam, object_id, product),
             oude_waarde=plan.naam,
         )
-        object_doel = AuditDoel(
-            soort.entiteit, object_id, plan.naam, product.id, product.product_code
-        )
         if plan.verdwijnt:
-            audit.record(AuditActie.VERWIJDEREN, object_doel, oude_waarde=plan.naam)
-        elif plan.nieuwe_eigenaar:
-            audit.record(
-                AuditActie.WIJZIGEN,
-                object_doel,
-                veld="eigenaar_product",
-                oude_waarde=product.product_code,
-                nieuwe_waarde=plan.nieuwe_eigenaar,
-                automatisch=True,
+            object_doel = AuditDoel(
+                soort.entiteit, object_id, plan.naam, product.id, product.product_code
             )
+            audit.record(AuditActie.VERWIJDEREN, object_doel, oude_waarde=plan.naam)
         release_object(VmContext.load(session), audit, soort, product, obj)
         touch_products(session, [product], actor.gebruiker_id)
         return plan
