@@ -17,7 +17,7 @@
   <p><label><input type="checkbox" name="bevestigd" value="ja" required> Ja, verwijder {{ u.plan.naam }} definitief</label></p>
   {% endif %}
   <div class="knoppen">
-    <button type="submit" class="gevaar">{{ handeling | capitalize }}</button>
+    <button type="submit"{% if u.plan.verdwijnt %} class="gevaar"{% endif %}>{{ handeling | capitalize }}</button>
     <a href="{{ terug }}">Annuleren</a>
   </div>
 </form>

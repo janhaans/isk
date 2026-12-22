@@ -17,6 +17,7 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 ### Gewijzigd — Stap 1.4
 
+- Alle schermen hebben een minimale, lichte vormgeving met één oranje accentkleur (§9.1, NFR-040, PRD 1.14). Alleen de opmaak is gewijzigd.
 - Server_naam, OS, rol, Tier en omgeving van een opgeslagen VM zijn niet meer te wijzigen; Tenant, AD_domain, Tier_block_storage, OS_versie, Beheer en VLAN wel (FR-040, PRD 1.13).
 - Een Tier die niet bij de rol past, geeft een waarschuwing (VR-005), net als een VM in een andere tenant dan een product erop (VR-019).
 - Een VM of File Share heeft geen eigenaar-product meer; producten worden erop gehost (A-06, FR-103, PRD 1.12). De kolom Gedeeld toont alleen de producten. Tenant en AD_domain volgen uit de producten op de VM; staat een product in een andere tenant dan de VM, dan volgt waarschuwing VR-019 (DR-004, DR-009). Migratie `0003` verwijdert de kolommen; draai `uv run isk db upgrade`.

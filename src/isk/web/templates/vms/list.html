@@ -14,7 +14,7 @@
 {% block content %}
 <h1>{{ pagina.product_code }} — {{ pagina.productnaam }}</h1>
 {{ tabs(pagina.product_code, 'vms') }}
-<nav aria-label="Omgevingen" class="tabs"><ul>
+<nav aria-label="Omgevingen" class="tabs subtabs"><ul>
   {% for code, aantal in pagina.aantallen.items() %}
   <li><a{% if code == pagina.omgeving.value %} aria-current="page"{% endif %} href="{{ url_for('vms.index', product_code=pagina.product_code, omgeving_tab=code) }}">{{ code }} ({{ aantal }})</a></li>
   {% endfor %}
@@ -22,11 +22,11 @@
 {% if mag_wijzigen %}
 <div class="knoppen">
   <a class="knop" href="{{ url_for('vms.new', product_code=pagina.product_code, omgeving_tab=pagina.omgeving.value) }}">+ VM toevoegen</a>
-  <a class="knop" href="{{ url_for('vms.link', product_code=pagina.product_code, omgeving_tab=pagina.omgeving.value) }}">Bestaande VM koppelen</a>
+  <a class="knop secundair" href="{{ url_for('vms.link', product_code=pagina.product_code, omgeving_tab=pagina.omgeving.value) }}">Bestaande VM koppelen</a>
 </div>
 {% endif %}
 {% if pagina.rijen %}
-<table>
+<div class="tabel"><table class="compact">
   <caption class="visueel-verborgen">VM's in omgeving {{ pagina.omgeving.value }}</caption>
   <thead><tr>
     <th scope="col">Server_naam</th><th scope="col">Omgeving</th><th scope="col">Tier</th><th scope="col">Beheer</th><th scope="col">OS</th>
@@ -47,16 +47,16 @@
       {{ cel(r, 'tenant', 'de tenant van het product en de omgeving') }}
       {{ cel(r, 'tier_block_storage', 'de standaardwaarde') }}
       <td>{{ r.state.vlan or '' }}</td>
-      <td>— (koppeling Zabbix on hold)</td>
-      <td>{% if r.producten | length > 1 %}{{ r.producten | join(', ') }}{% endif %}</td>
+      <td class="uitleg ruim">— (koppeling Zabbix on hold)</td>
+      <td class="ruim">{% if r.producten | length > 1 %}{{ r.producten | join(', ') }}{% endif %}</td>
       {% if mag_wijzigen %}
-      <td><a href="{{ url_for('vms.edit', product_code=pagina.product_code, object_id=r.id) }}">Wijzigen<span class="visueel-verborgen"> {{ r.state.naam }}</span></a>
+      <td class="acties"><a href="{{ url_for('vms.edit', product_code=pagina.product_code, object_id=r.id) }}">Wijzigen<span class="visueel-verborgen"> {{ r.state.naam }}</span></a>
         <a href="{{ url_for('vms.unlink', product_code=pagina.product_code, object_id=r.id, omgeving_tab=pagina.omgeving.value) }}">{{ 'Ontkoppelen' if r.producten | length > 1 else 'Verwijderen' }}<span class="visueel-verborgen"> {{ r.state.naam }}</span></a></td>
       {% endif %}
     </tr>
     {% endfor %}
   </tbody>
-</table>
+</table></div>
 <p class="toelichting">A = automatisch afgeleid, H = handmatig overschreven, ! = zie de bevindingen hieronder.</p>
 {% for r in pagina.rijen if r.bevindingen %}{% if loop.first %}
 <section class="bevindingen" aria-labelledby="bevindingen-kop"><h2 id="bevindingen-kop">Bevindingen</h2>{% endif %}

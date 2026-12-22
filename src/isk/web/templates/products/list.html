@@ -8,7 +8,7 @@
   {% endif %}
 </div>
 {% if pagina.rijen %}
-<table>
+<div class="tabel"><table>
   <caption class="visueel-verborgen">Alle producten</caption>
   <thead>
     <tr>
@@ -27,7 +27,7 @@
     </tr>
     {% endfor %}
   </tbody>
-</table>
+</table></div>
 <p class="toelichting">! = waarschuwingen, X = fouten en onvolledig</p>
 {% if pagina.paginas > 1 %}
 <nav aria-label="Paginering" class="paginering">

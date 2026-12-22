@@ -3,10 +3,16 @@
 | Kenmerk | Waarde |
 |-|-|
 | Document | PRD Infrastamkaart-applicatie |
-| Versie | 1.13 |
+| Versie | 1.14 |
 | Datum | 2026-12-22 |
 | Status | Concept; alle open vragen beantwoord |
 | Bronnen | `docs/ISK_data_v2.md` (leidend datamodel), `docs/Prompt_PRD_Infrastamkaart.md` (beslissingen B-1 t/m B-11), `Template_Infrastamkaart_v0.51.xlsx` (alleen referentie, niet geraadpleegd) |
+
+**Wijzigingen in versie 1.14** (besluit van de opdrachtgever, 2026-12-22):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Vormgeving | Alle schermen krijgen een minimale, lichte vormgeving in de stijl van de Svelte-website: wit, dunne lijnen, afgeronde hoeken en één oranje accentkleur. | §9.1 aangevuld. Alleen de opmaak wijzigt: geen nieuw framework, geen lettertype of bestand van internet (NFR-043), en contrast en focus blijven aan NFR-040 voldoen. |
 
 **Wijzigingen in versie 1.13** (besluit van de opdrachtgever, 2026-12-22):
 
@@ -1486,6 +1492,8 @@ Voorbeeld van een opgeslagen definitie (NC-02, versie 1):
 | Gedeactiveerde referentiewaarde | doorgestreepte waarde + "(gedeactiveerd)" | "(gedeactiveerd)" achter waarde |
 
 Markeringen gebruiken tekst of symbool naast kleur (NFR-040).
+
+**Vormgeving (besluit 1.14).** Minimaal en licht: witte achtergrond, dunne lijnen, afgeronde hoeken en één oranje accentkleur. Tekst, links en knoppen gebruiken donkeroranje wegens het contrast; het felle oranje is alleen versiering. Per scherm is er één gevulde hoofdknop; andere acties zijn wit met een rand. Definitief verwijderen is een rode knop; een knop die alleen naar het verwijderscherm leidt, is rood omrand. Brede tabellen schuiven binnen hun eigen kader. Alle opmaak staat in `static/css/isk.css`.
 
 ### 9.2 Navigatie
 

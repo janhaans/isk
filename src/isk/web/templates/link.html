@@ -13,7 +13,7 @@
   <div class="knoppen"><button type="submit">Zoeken</button> <a href="{{ terug }}">Terug</a></div>
 </form>
 {% if gevonden %}
-<table>
+<div class="tabel"><table>
   <caption class="visueel-verborgen">Zoekresultaten</caption>
   <thead><tr><th scope="col">Naam</th><th scope="col">Omgeving</th><th scope="col">In gebruik bij</th><th scope="col">Actie</th></tr></thead>
   <tbody>
@@ -28,6 +28,6 @@
       </form></td></tr>
     {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% elif zoekterm %}<p>Niets gevonden dat nog niet aan {{ pagina.product_code }} is gekoppeld.</p>{% endif %}
 {% endblock %}

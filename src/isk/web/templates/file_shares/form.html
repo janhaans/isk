@@ -18,7 +18,7 @@
     <label for="file_share">File_Share</label>
     <input id="file_share" name="file_share" maxlength="260" required value="{{ invoer.file_share }}">
   </div>
-  <fieldset>
+  <fieldset class="keuzes">
     <legend>Omgeving (één of meer)</legend>
     {% for o in omgevingen %}
     <label><input type="checkbox" name="omgevingen" value="{{ o.value }}"{% if o.value in invoer.omgevingen %} checked{% endif %}> {{ o.value }}</label>

@@ -5,17 +5,17 @@
 <p>U wijzigt Product_code, Kavel of Tenant_AP. Dit zijn de gevolgen:</p>
 <h2>Afgeleide waarden die wijzigen</h2>
 {% if impact.afgeleid_wijzigt %}
-<table>
+<div class="tabel"><table>
   <thead><tr><th scope="col">Veld</th><th scope="col">Nu</th><th scope="col">Wordt</th></tr></thead>
   <tbody>{% for r in impact.afgeleid_wijzigt %}<tr><td>{{ r.veld }}</td><td>{{ r.huidig or '(leeg)' }}</td><td>{{ r.nieuw or '(leeg)' }}</td></tr>{% endfor %}</tbody>
-</table>
+</table></div>
 {% else %}<p>Geen.</p>{% endif %}
 <h2>Overschreven waarden die blijven staan</h2>
 {% if impact.overschreven_blijft %}
-<table>
+<div class="tabel"><table>
   <thead><tr><th scope="col">Veld</th><th scope="col">Blijft</th><th scope="col">Afleiding</th></tr></thead>
   <tbody>{% for r in impact.overschreven_blijft %}<tr><td>{{ r.veld }}</td><td>{{ r.huidig }}</td><td>{{ r.nieuw }}</td></tr>{% endfor %}</tbody>
-</table>
+</table></div>
 {% else %}<p>Geen.</p>{% endif %}
 {% with bevindingen=impact.nieuwe_bevindingen, kop='Bevindingen die ontstaan' %}{% include "_bevindingen.html" %}{% endwith %}
 {% if not impact.nieuwe_bevindingen %}<h2>Bevindingen die ontstaan</h2><p>Geen.</p>{% endif %}
