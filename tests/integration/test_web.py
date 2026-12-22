@@ -4,6 +4,7 @@ FR-001 t/m FR-009, FR-100, FR-101, FR-130 t/m FR-133, NFR-011, NFR-012, NFR-015,
 NFR-033, NFR-036.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -227,7 +228,7 @@ def test_s02_product_aanmaken_via_formulier(client: FlaskClient) -> None:
     pagina = client.get("/producten/tstolav").get_data(as_text=True)
     assert "Product tstolav is aangemaakt." in pagina
     assert "10000141 OLAV" in pagina
-    assert 'title="Automatisch (DR-003)"' in pagina
+    assert 'title="Automatisch ingevuld; volgt uit Tenant_AP"' in pagina
 
 
 def test_fr005_verversen_toont_tenants_van_de_gekozen_kavel(client: FlaskClient) -> None:
@@ -242,6 +243,45 @@ def test_fr005_verversen_toont_tenants_van_de_gekozen_kavel(client: FlaskClient)
     assert "10000087 VWS" in keuzelijst
     assert "10000141 OLAV (hoort niet bij deze kavel)" in keuzelijst
     assert 'value="x1"' in pagina
+
+
+def test_fr005_tenants_zijn_ingevuld_zodra_de_kavel_bekend_is(client: FlaskClient) -> None:
+    login(client, INVOERDER)
+    basis = {"productnaam": "X", "product_code": "x1", "kavel": "ALGEMEEN"}
+    antwoord = _post(client, "/producten/nieuw", {**basis, "actie": "verversen"})
+    pagina = antwoord.get_data(as_text=True)  # type: ignore[attr-defined]
+    assert "— automatisch: 10000083 VGA —" in pagina
+    assert "— automatisch: 10000067 O/T —" in pagina
+    _post(client, "/producten/nieuw", {**basis, "tenant_ap": "GEEN"})
+    detail = client.get("/producten/x1").get_data(as_text=True)
+    assert "Tenant_AP ontbreekt" not in detail
+    formulier = client.get("/producten/x1/wijzigen").get_data(as_text=True)
+    assert '<option value="GEEN" selected>— geen —</option>' in formulier
+    assert "— automatisch: geen —" in formulier
+
+
+def test_nfr041_schermen_tonen_geen_regelcodes(client: FlaskClient, ada: str) -> None:
+    login(client, INVOERDER)
+    vms = f"/producten/{ada}/vms"
+    vm = {"server_naam": "MS-APPB-A01", "omgeving": "A", "versie_teller": "1"}
+    _post(client, f"{vms}/nieuw", vm)
+    formulier = _post(client, f"{vms}/nieuw", {**vm, "actie": "verversen"})
+    paginas = [
+        client.get(pad).get_data(as_text=True)
+        for pad in (
+            "/dev/aanmelden",
+            "/producten",
+            "/producten/nieuw",
+            f"/producten/{ada}",
+            f"/producten/{ada}/wijzigen",
+            f"{vms}?omgeving_tab=A",
+            f"/producten/{ada}/file-shares/nieuw",
+        )
+    ] + [formulier.get_data(as_text=True)]  # type: ignore[attr-defined]
+    assert "vallen buiten de ISK" in paginas[5]
+    for pagina in paginas:
+        tekst = re.sub(r"<[^>]+>", " ", pagina)
+        assert re.findall(r"\b(?:DR|FR|NFR|VR|AR|NC|KT|RD)-\d+", tekst) == []
 
 
 def test_ar10_afwijkende_product_code_werkt_in_alle_webadressen(client: FlaskClient) -> None:

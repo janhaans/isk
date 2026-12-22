@@ -6,11 +6,12 @@ import pytest
 
 from isk.domain.codes import Omgeving, VeldStatusCode
 from isk.domain.derivation.tenant import (
+    GEEN,
     derive_tenant_ap,
     derive_tenant_ot,
     derive_vm_tenant,
     normalize_product_code,
-    resolve_tenant_ap,
+    resolve_tenant,
 )
 from isk.domain.overrides import Veld
 from isk.domain.refdata import ReferenceData
@@ -88,17 +89,17 @@ def test_dr004_onbekende_omgeving_geeft_geen_tenant() -> None:
 
 
 def test_dr002_nieuw_product_zonder_keuze_krijgt_de_voorselectie() -> None:
-    veld = resolve_tenant_ap(Veld(), None, "10000141")
+    veld = resolve_tenant(Veld(), None, "10000141")
     assert veld == Veld(waarde="10000141", afgeleide_waarde="10000141")
 
 
 def test_dr002_keuze_gelijk_aan_voorselectie_blijft_automatisch() -> None:
-    veld = resolve_tenant_ap(Veld(), "10000141", "10000141")
+    veld = resolve_tenant(Veld(), "10000141", "10000141")
     assert veld.status is VeldStatusCode.AUTOMATISCH
 
 
 def test_dr002_andere_keuze_dan_voorselectie_is_overschreven() -> None:
-    veld = resolve_tenant_ap(Veld(), "10000087", None)
+    veld = resolve_tenant(Veld(), "10000087", None)
     assert veld.waarde == "10000087"
     assert veld.status is VeldStatusCode.OVERSCHREVEN
     assert veld.afgeleide_waarde is None
@@ -106,16 +107,26 @@ def test_dr002_andere_keuze_dan_voorselectie_is_overschreven() -> None:
 
 def test_dr002_leegmaken_zet_terug_naar_voorselectie() -> None:
     gekozen = Veld(waarde="10000087", status=VeldStatusCode.OVERSCHREVEN)
-    assert resolve_tenant_ap(gekozen, None, None) == Veld()
+    assert resolve_tenant(gekozen, None, None) == Veld()
 
 
-def test_fr009_ongewijzigde_tenant_blijft_staan_na_kavelwissel() -> None:
+def test_fr009_gekozen_tenant_blijft_staan_na_kavelwissel() -> None:
+    huidig = Veld("10000087", VeldStatusCode.OVERSCHREVEN)
+    veld = resolve_tenant(huidig, "10000087", "10000141")
+    assert (veld.waarde, veld.afgeleide_waarde) == ("10000087", "10000141")
+    assert veld.status is VeldStatusCode.OVERSCHREVEN
+
+
+def test_dr002_automatische_tenant_volgt_de_kavelwissel() -> None:
     huidig = Veld(waarde="10000083", afgeleide_waarde="10000083")
-    veld = resolve_tenant_ap(huidig, "10000083", "10000141")
-    assert veld.waarde == "10000083"
-    assert veld.afgeleide_waarde == "10000141"
+    veld = resolve_tenant(huidig, None, "10000141")
+    assert veld == Veld(waarde="10000141", afgeleide_waarde="10000141")
 
 
-def test_dr002_leeg_veld_wordt_bij_kavelwissel_gevuld() -> None:
-    veld = resolve_tenant_ap(Veld(), None, "10000141")
-    assert veld.waarde == "10000141"
+def test_dr002_dr003_geen_is_een_bewuste_keuze_die_blijft_staan() -> None:
+    veld = resolve_tenant(Veld(), GEEN, "10000083")
+    assert (veld.waarde, veld.status) == (None, VeldStatusCode.OVERSCHREVEN)
+    assert veld.afgeleide_waarde == "10000083"
+    assert resolve_tenant(veld, GEEN, "10000083") == veld
+    terug = resolve_tenant(veld, None, "10000083")
+    assert (terug.waarde, terug.status) == ("10000083", VeldStatusCode.AUTOMATISCH)

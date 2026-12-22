@@ -57,6 +57,7 @@ Modellen: `src/isk/persistence/models/` (`base.py`, `refdata.py`, `system.py`, `
 ## Gebruik van het schema vanaf stap 1.3 (geen migratie)
 
 - `veldstatus` bevat voor elk product rijen voor `tenant_ap` (DR-002) en `tenant_ot` (DR-003), met `entiteit_type = "product"`. De afgeleide waarden staan erin als tenant-ID (de stabiele code), niet als databasesleutel.
+- Kiest de gebruiker bij Tenant_AP of Tenant_OT bewust "geen", dan is de kolom leeg en de veldstatus `overschreven`; een leeg veld met status `automatisch` is nog niet ingevuld (PRD 1.10).
 - Een product wordt in één keer ingevoegd met alle kolommen, inclusief de afgeleide Tenant_OT, zodat `versie_teller` op 1 begint.
 - "Product verwijderen" verwijdert eerst de veldstatussen van het product en daarna de productrij; ISK, ISK-versies, PDF's en regelset gaan via de cascade (zie punt 4 hierboven). De auditregel van het verwijderen bevat de aantallen in `oude_waarde`.
 

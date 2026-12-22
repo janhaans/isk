@@ -20,10 +20,10 @@
   </div>
   {{ select('kavel', 'Kavel', opties.kavels, invoer.kavel, '— kies een kavel —', bijwerken=True) }}
   {{ bijwerk_knop('Tenants van deze kavel tonen') }}
-  {{ select('tenant_ap', 'Tenant_AP', opties.tenants, invoer.tenant_ap, '— automatisch / nog niet gekozen —',
-            'De tenants van de gekozen kavel staan bovenaan; een andere tenant geeft een waarschuwing. Heeft de kavel één tenant, dan wordt die automatisch gekozen.') }}
-  {{ select('tenant_ot', 'Tenant_OT', opties.tenants_ot, invoer.tenant_ot, '— automatisch (DR-003) —',
-            'Volgt uit Tenant_AP; kies alleen een tenant om daarvan af te wijken.') }}
+  {{ select('tenant_ap', 'Tenant_AP', opties.tenants, invoer.tenant_ap, opties.tenant_ap_leeg,
+            'Volgt uit de kavel als die één tenant heeft. Een tenant van een andere kavel geeft een waarschuwing. Kies "geen" als het product alleen op het Kubernetes-platform draait.', bijwerken=True) }}
+  {{ select('tenant_ot', 'Tenant_OT', opties.tenants_ot, invoer.tenant_ot, opties.tenant_ot_leeg,
+            'Volgt uit Tenant_AP; kies alleen iets anders om daarvan af te wijken.') }}
   {{ select('kubernetes_cluster_ota', 'Kubernetes_cluster_OTA', opties.kubernetes_clusters_ota, invoer.kubernetes_cluster_ota) }}
   {{ select('kubernetes_cluster_p', 'Kubernetes_cluster_P', opties.kubernetes_clusters_p, invoer.kubernetes_cluster_p) }}
   <div class="knoppen">

@@ -104,7 +104,7 @@ def test_fr022_zonder_tenant_wacht_de_vm_op_tenant_ap(
 ) -> None:
     leeg = replace(ada, tenant_ap=None, tenant_ot=None)
     vm = derive_vm(_vm(naam), {}, leeg, refdata)
-    assert vm_waits_for(vm, leeg) == {"tenant": "Wacht op: Tenant_AP"}
+    assert vm_waits_for(vm, leeg) == {"tenant": "Product heeft geen Tenant_AP"}
 
 
 def test_fr022_vm_in_test_wacht_op_tenant_ot_als_alleen_die_ontbreekt(
@@ -112,7 +112,7 @@ def test_fr022_vm_in_test_wacht_op_tenant_ot_als_alleen_die_ontbreekt(
 ) -> None:
     zonder_ot = replace(ada, tenant_ot=None)
     vm = derive_vm(_vm("MS-APPT-A01"), {}, zonder_ot, refdata)
-    assert vm_waits_for(vm, zonder_ot) == {"tenant": "Wacht op: Tenant_OT"}
+    assert vm_waits_for(vm, zonder_ot) == {"tenant": "Product heeft geen Tenant_OT"}
 
 
 @pytest.mark.parametrize("platform", ["LB", "VA", "NS", "PD"])

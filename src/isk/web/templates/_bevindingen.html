@@ -3,8 +3,7 @@
 {% macro lijst(bevindingen) %}
   <ul>
     {% for b in bevindingen %}
-    <li class="niveau-{{ b.niveau.value }}"><strong>{{ niveaus[b.niveau.value] }}</strong>
-      ({{ b.regel }}): {% if b.onderdeel %}{{ b.onderdeel }} — {% endif %}{{ b.melding }}</li>
+    <li class="niveau-{{ b.niveau.value }}"><strong title="Regel {{ b.regel }}">{{ niveaus[b.niveau.value] }}</strong>: {% if b.onderdeel %}{{ b.onderdeel }} — {% endif %}{{ b.melding }}</li>
     {% endfor %}
   </ul>
 {% endmacro %}

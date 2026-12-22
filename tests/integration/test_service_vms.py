@@ -148,7 +148,10 @@ def test_dr005_os_zonder_platform_geeft_een_melding(seeded: Fabriek, invoerder: 
         session.add(Os(code="AIX", label="AIX", volgorde=9, actief=True))
     invoer = VmInvoer(alias="APP", keuzes={"os": "AIX"})
     opbouw = vm_form(seeded, invoerder, "tstada", invoer).opbouw
-    assert (opbouw.server_naam, opbouw.melding) == (None, "OS AIX heeft geen platform (RD-10)")
+    assert (opbouw.server_naam, opbouw.melding) == (
+        None,
+        "OS AIX heeft geen platform in de referentiedata",
+    )
 
 
 def test_ar10_vr004_vr006_afwijkende_os_en_omgeving_blijven_handmatig(

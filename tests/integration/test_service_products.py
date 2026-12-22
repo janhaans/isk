@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from isk.domain.codes import Niveau, VeldStatusCode
+from isk.domain.derivation.tenant import GEEN
 from isk.persistence.models import AuditLog, Isk, ProductRegelversie
 from isk.services.context import Actor
 from isk.services.errors import (
@@ -17,9 +18,11 @@ from isk.services.products import (
     PAGINA_GROOTTE,
     ProductInvoer,
     create_product,
+    current_input,
     form_options,
     get_product,
     list_products,
+    revert_tenant,
     update_product,
 )
 
@@ -66,6 +69,76 @@ def test_dr002_kavel_met_een_tenant_kiest_die_automatisch(
     assert state.tenant_ap.waarde == "10000141"
     assert state.tenant_ap.status is VeldStatusCode.AUTOMATISCH
     assert state.tenant_ot.waarde == "10000141"
+
+
+@pytest.mark.parametrize(
+    ("kavel", "ap", "ot", "teksten"),
+    [
+        (None, None, None, ("— kies eerst een kavel —", "— volgt uit Tenant_AP —")),
+        (
+            "ALGEMEEN",
+            None,
+            None,
+            ("— automatisch: 10000083 VGA —", "— automatisch: 10000067 O/T —"),
+        ),
+        ("OLAV", None, None, ("— automatisch: 10000141 OLAV —", "— automatisch: 10000141 OLAV —")),
+        ("ADR", None, None, ("— kies een tenant —", "— volgt uit Tenant_AP —")),
+        ("ADR", "10000087", None, ("— kies een tenant —", "— automatisch: 10000067 O/T —")),
+        ("ALGEMEEN", GEEN, None, ("— automatisch: 10000083 VGA —", "— automatisch: geen —")),
+        (
+            "ALGEMEEN",
+            None,
+            GEEN,
+            ("— automatisch: 10000083 VGA —", "— automatisch: 10000067 O/T —"),
+        ),
+    ],
+)
+def test_fr005_fr022_formulier_toont_de_automatische_tenants(
+    seeded: sessionmaker[Session],
+    kavel: str | None,
+    ap: str | None,
+    ot: str | None,
+    teksten: tuple[str, str],
+) -> None:
+    opties = form_options(seeded, ProductInvoer("", "", kavel, ap, tenant_ot=ot))
+    assert (opties.tenant_ap_leeg, opties.tenant_ot_leeg) == teksten
+    assert opties.tenants[0].code == opties.tenants_ot[0].code == GEEN
+
+
+def test_fr005_fr063_product_zonder_tenant_is_compleet(
+    seeded: sessionmaker[Session], invoerder: Actor
+) -> None:
+    invoer = ProductInvoer("K8s", "k8s", "ALGEMEEN", GEEN, "MCP_OTA", "MCP_PROD")
+    create_product(seeded, invoerder, invoer)
+    view = get_product(seeded, "k8s")
+    assert (view.tenant_ap, view.tenant_ot) == ("geen", "geen")
+    assert (view.state.tenant_ap.waarde, view.state.tenant_ot.waarde) == (None, None)
+    assert view.bevindingen == ()
+    assert list_products(seeded).rijen[0].tenant_ap == "geen"
+    assert current_input(view.state) == invoer
+    revert_tenant(seeded, invoerder, "k8s", "tenant_ap", versie_teller=1)
+    view = get_product(seeded, "k8s")
+    assert (view.tenant_ap, view.tenant_ot) == ("10000083 VGA", "10000067 O/T")
+
+
+def test_dr003_alleen_tenant_ot_op_geen(seeded: sessionmaker[Session], invoerder: Actor) -> None:
+    create_product(seeded, invoerder, ProductInvoer("X", "x1", "ALGEMEEN", tenant_ot=GEEN))
+    view = get_product(seeded, "x1")
+    assert (view.tenant_ap, view.tenant_ot) == ("10000083 VGA", "geen")
+
+
+def test_dr002_automatische_tenant_volgt_een_kavelwissel(
+    seeded: sessionmaker[Session], invoerder: Actor
+) -> None:
+    create_product(seeded, invoerder, ProductInvoer("Olav", "ada", "OLAV"))
+    invoer = ProductInvoer("Olav", "ada", "ALGEMEEN")
+    impact = _wijzig(seeded, invoerder, invoer, bevestigd=False).impact  # type: ignore[attr-defined]
+    assert [(r.veld, r.nieuw) for r in impact.afgeleid_wijzigt] == [
+        ("Tenant_AP", "10000083 VGA"),
+        ("Tenant_OT", "10000067 O/T"),
+    ]
+    _wijzig(seeded, invoerder, invoer, bevestigd=True)
+    assert get_product(seeded, "ada").tenant_ap == "10000083 VGA"
 
 
 def test_dr002_kavel_met_meerdere_tenants_laat_tenant_leeg_en_onvolledig(
@@ -135,16 +208,16 @@ def test_fr005_vr003_onbekende_tenant_wordt_geweigerd(
 def test_fr005_keuzelijst_toont_eerst_de_tenants_van_de_kavel(
     seeded: sessionmaker[Session],
 ) -> None:
-    opties = form_options(seeded, "ADR")
-    assert [t.code for t in opties.tenants][:2] == ["10000083", "10000087"]
-    assert len(opties.tenants) == 9
-    assert all("(hoort niet bij deze kavel)" in t.label for t in opties.tenants[2:])
+    opties = form_options(seeded, ProductInvoer("", "", "ADR"))
+    assert [t.code for t in opties.tenants][:3] == [GEEN, "10000083", "10000087"]
+    assert len(opties.tenants) == 10
+    assert all("(hoort niet bij deze kavel)" in t.label for t in opties.tenants[3:])
     assert (opties.kavels[-1].code, opties.kavels[-1].label) == ("OT", "O&T (geen productkavel)")
 
 
 def test_fr007_clusterlijsten_per_omgeving(seeded: sessionmaker[Session]) -> None:
-    opties = form_options(seeded, None)
-    assert opties.tenants == ()
+    opties = form_options(seeded, ProductInvoer("", "", None))
+    assert [t.code for t in opties.tenants] == [GEEN]
     assert [c.code for c in opties.kubernetes_clusters_ota] == ["MCP_OTA", "MCP_PROD"]
     assert [c.code for c in opties.kubernetes_clusters_p] == ["MCP_PROD", "MCP_OTA"]
     assert opties.kubernetes_clusters_p[1].label.endswith("(bedient niet P)")

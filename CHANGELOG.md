@@ -17,6 +17,8 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 ### Gewijzigd — Stap 1.4
 
+- Tenant_AP en Tenant_OT tonen op het productformulier de automatisch bepaalde tenant zodra de kavel bekend is, en hebben een keuze "geen" voor producten zonder tenant, bijvoorbeeld alleen op het Kubernetes-platform (FR-005, FR-006, FR-063, DR-002, DR-003, PRD 1.10). Een automatische Tenant_AP volgt een kavelwissel; een gekozen tenant blijft staan (FR-009).
+- Schermen en meldingen tonen geen regelcodes meer; de code van een bevinding staat in de tooltip (NFR-041).
 - Geen restricties op handmatige invoer (AR-10, PRD 1.5): afwijkende invoer wordt opgeslagen met een waarschuwing. Dat geldt nu ook voor beheerservers (`B`), `OTA` en DEVO-machines (VR-020), het formaat van Product_code (VR-001), Kavel (VR-002), Tenant_AP (VR-003), Kubernetes-clusters (FR-007), een Database_server van een ander product (VR-011) en een OS_versie van een ander OS (nieuw: VR-025). Keuzelijsten tonen eerst wat past en daarna de overige waarden. Alleen invoer die technisch niet op te slaan is, geeft nog een fout.
 - De knop in de lijst van VM's en File Shares heet "Verwijderen" als alleen dit product het object gebruikt en "Ontkoppelen" als het gedeeld is; het bevestigingsscherm noemt het gevolg (FR-042, FR-046, PRD 1.9).
 - "Formulier bijwerken" en "Tenants van deze kavel tonen" zijn alleen nog zichtbaar als JavaScript uitstaat (FR-056, PRD 1.9). Enter in een formulier slaat nu op.

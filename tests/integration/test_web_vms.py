@@ -61,7 +61,7 @@ def test_us0202_naam_samenstellen_en_opslaan(client: FlaskClient) -> None:
     keuze["volgnummer"] = "1"
     pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="verversen", **keuze))
     assert 'placeholder="— automatisch: MS-APPP-A01 —"' in pagina
-    assert "voldoet aan NC-01" in pagina
+    assert "voldoet aan de naamgevingsconventie" in pagina
     antwoord = _post(client, f"{VMS}/nieuw", actie="opslaan", server_naam="", **keuze)
     assert antwoord.headers["Location"] == f"{VMS}?omgeving_tab=P"
     tabel = _tekst(client.get(f"{VMS}?omgeving_tab=P"))
@@ -92,7 +92,7 @@ def test_vr020_beheerserver_volgt_de_omgeving_uit_het_formulier(client: FlaskCli
     )
     assert antwoord.headers["Location"] == f"{VMS}?omgeving_tab=A"
     pagina = _tekst(client.get(f"{VMS}?omgeving_tab=A"))
-    assert "<strong>Waarschuwing</strong>" in pagina
+    assert ">Waarschuwing</strong>" in pagina
     assert "vallen buiten de ISK" in pagina
 
 

@@ -242,7 +242,7 @@ def _compose_name(
     os = effectief.os.waarde
     platform = platform_for_os(os, context.refdata)
     if os and platform is None:
-        melding = f"OS {_label(context.refs, 'os', os)} heeft geen platform (RD-10)"
+        melding = f"OS {_label(context.refs, 'os', os)} heeft geen platform in de referentiedata"
         return ServerNameDerivation(melding=melding)
     cijfers = eigenaar.regelset.server_naam.volgnummer_cijfers
     opbouw = derive_server_naam(

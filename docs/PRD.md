@@ -3,10 +3,18 @@
 | Kenmerk | Waarde |
 |-|-|
 | Document | PRD Infrastamkaart-applicatie |
-| Versie | 1.9 |
+| Versie | 1.10 |
 | Datum | 2026-12-22 |
 | Status | Concept; alle open vragen beantwoord |
 | Bronnen | `docs/ISK_data_v2.md` (leidend datamodel), `docs/Prompt_PRD_Infrastamkaart.md` (beslissingen B-1 t/m B-11), `Template_Infrastamkaart_v0.51.xlsx` (alleen referentie, niet geraadpleegd) |
+
+**Wijzigingen in versie 1.10** (besluit van de opdrachtgever, 2026-12-22):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Tenants automatisch zichtbaar | Zodra de kavel bekend is, tonen Tenant_AP en Tenant_OT de automatisch bepaalde tenant, bijv. "— automatisch: 10000083 VGA —". Een kavel met meer tenants heeft geen automatische Tenant_AP; dan staat er "— kies een tenant —". | FR-005, FR-006, DR-002 aangepast. Een automatische Tenant_AP volgt voortaan ook een kavelwissel; FR-009 geldt alleen nog voor een gekozen tenant. |
+| Geen tenant | Een product kan alleen uit onderdelen op het Kubernetes-platform bestaan en dan geen tenant hebben. | Keuze "geen" bij Tenant_AP en Tenant_OT. Dit is een bewuste keuze: het veld telt als ingevuld (FR-063, VR-016). Is Tenant_AP "geen", dan is Tenant_OT dat automatisch ook (DR-003). |
+| Geen regelcodes in beeld | Codes zoals DR-003 zeggen een gebruiker niets. | NFR-041 en §9.1: schermen en meldingen gebruiken gewone tekst. De code van een bevinding staat alleen nog in de tooltip van het niveau, voor beheer. DR-005: melding aangepast. |
 
 **Wijzigingen in versie 1.9** (besluit van de opdrachtgever, 2026-12-22):
 
@@ -431,11 +439,11 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | FR-002 | Bij het aanmaken van een product ontstaan in dezelfde transactie de ISK en de vastlegging van de regelset (actuele versie van elke NC en KT). Een product zonder ISK of een ISK zonder product kan niet bestaan (databaseconstraint + domeinregel). | M | P, v2 §1.1 |
 | FR-003 | `Product_code` wordt bij invoer genormaliseerd naar kleine letters (DR-001), is verplicht en uniek over alle producten, en voldoet bij voorkeur aan het formaat van VR-001. | M | v2 §3.2, B-5, A-02 |
 | FR-004 | `Kavel` is verplicht en kan alleen een actieve productkavel zijn (RD-01, kolom Productkavel = Ja). | M | v2 RD-01, B-4, B-10 |
-| FR-005 | De keuzelijst `Tenant_AP` toont bovenaan de actieve tenants die via de koppeltabel kavel↔tenant aan de kavel van het product gekoppeld zijn en niet van soort O&T zijn. Daaronder staan de overige actieve tenants met de toelichting "hoort niet bij deze kavel"; zo'n keuze geeft waarschuwing VR-003 (AR-10). | M | B-10, v2 RD-02 |
-| FR-006 | `Tenant_OT` wordt afgeleid volgens DR-003. | M | B-10, v2 §3.2 |
+| FR-005 | De keuzelijst `Tenant_AP` toont bovenaan de actieve tenants die via de koppeltabel kavel↔tenant aan de kavel van het product gekoppeld zijn en niet van soort O&T zijn. Daaronder staan de overige actieve tenants met de toelichting "hoort niet bij deze kavel"; zo'n keuze geeft waarschuwing VR-003 (AR-10). De lijst begint met de automatische tenant (DR-002) en de keuze "geen", voor een product zonder tenant. | M | B-10, v2 RD-02 |
+| FR-006 | `Tenant_OT` wordt afgeleid volgens DR-003; het formulier toont de afgeleide tenant. De gebruiker kan een andere tenant of "geen" kiezen. | M | B-10, v2 §3.2 |
 | FR-007 | `Kubernetes_cluster_OTA` en `Kubernetes_cluster_P` zijn optioneel. De lijst voor `_OTA` toont clusters met omgevingen O, T en A; de lijst voor `_P` clusters met omgeving P. De overige clusters staan daaronder; zo'n keuze geeft een waarschuwing (AR-10). | M | v2 §3.2, RD-03, B-7 |
 | FR-008 | Wijziging van `Product_code`, `Kavel` of `Tenant_AP` toont vóór opslaan een impactoverzicht (afgeleide waarden die wijzigen, overschreven waarden die blijven, bevindingen die ontstaan) en vraagt bevestiging. | S | A-35, A-36 |
-| FR-009 | Wordt de kavel gewijzigd en hoort `Tenant_AP` niet bij de nieuwe kavel, dan blijft de waarde staan en ontstaat waarschuwing VR-003. | M | A-35 |
+| FR-009 | Wordt de kavel gewijzigd, dan volgt een automatische `Tenant_AP` de nieuwe kavel (DR-002). Een zelf gekozen `Tenant_AP` blijft staan; hoort die niet bij de nieuwe kavel, dan ontstaat waarschuwing VR-003. | M | A-35 |
 | FR-010 | Een product kan met al zijn gegevens worden verwijderd volgens §5.7 (FR-100 t/m FR-105). Archiveren (status "uit dienst") bestaat niet. | M | Besluit 1.2, A-25 |
 | FR-011 | Elk product legt `aangemaakt_op`, `aangemaakt_door`, `gewijzigd_op`, `gewijzigd_door` en een `versie_teller` (optimistic locking) vast. | M | P (audit), A-29 |
 
@@ -485,7 +493,7 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | FR-060 | Bevindingen hebben één van drie niveaus: **Fout** (opslaan geweigerd; alleen voor invoer die technisch niet op te slaan is, AR-10), **Onvolledig** (opslaan mag; definitief publiceren geblokkeerd), **Waarschuwing** (niets geblokkeerd; bij definitief publiceren expliciet bevestigen). | M | P, A-16 |
 | FR-061 | Alle validatieregels VR-001 t/m VR-025 (§7.3) worden geïmplementeerd met het daar genoemde niveau en de daar genoemde meldingstekst. | M | B-3, B-5, B-9, v2 |
 | FR-062 | Het tabblad "Volledigheid" toont alle bevindingen van het product gegroepeerd per niveau en per onderdeel, elk met een link naar het betreffende veld. | M | P |
-| FR-063 | De lijst "verplicht voor definitief" is: Productnaam, Product_code, Kavel, Tenant_AP; per VM: Server_naam, Tier, Omgeving, Beheer, OS, OS_versie; per database: Database_naam, Database_rol, RDBMS, RDBMS_versie, plus Database_server of Cluster volgens FR-049; per portaal/API: Naam, Context, Type. Ontbreken = niveau Onvolledig. | M | v2 (Verplicht), A-16 |
+| FR-063 | De lijst "verplicht voor definitief" is: Productnaam, Product_code, Kavel, Tenant_AP; per VM: Server_naam, Tier, Omgeving, Beheer, OS, OS_versie; per database: Database_naam, Database_rol, RDBMS, RDBMS_versie, plus Database_server of Cluster volgens FR-049; per portaal/API: Naam, Context, Type. Ontbreken = niveau Onvolledig. `Tenant_AP` = "geen" is een bewuste keuze en telt als ingevuld. | M | v2 (Verplicht), A-16, besluit 1.10 |
 | FR-064 | Een lege State of Bron blokkeert niets en wordt niet als ontbrekend gemeld. | M | B-1 |
 | FR-065 | Placeholders (bijv. `URL_API_Server` met `is_placeholder`) geven waarschuwing VR-014, nooit een blokkade. | M | B-7, A-30 |
 
@@ -631,8 +639,8 @@ Kolommen: **Veld** (v2-naam; technische naam = kleine letters), **Type**, **Verp
 | Productnaam | tekst(200) | J | D | PSA | Handmatig | niet leeg na trimmen | — |
 | Product_code | tekst(15), uniek | J | D | PSA | Handmatig | VR-001 | DR-001 (normalisatie) |
 | Kavel | FK `kavel` | J | D | PSA | Selectie (enkel) | VR-002 | — |
-| Tenant_AP | FK `tenant` | D | D | PSA | Selectie (enkel) | VR-003 | DR-002 (voorselectie) |
-| Tenant_OT | FK `tenant` | — | D | — | Automatisch | — | DR-003 |
+| Tenant_AP | FK `tenant`, null | D | D | PSA | Automatisch; anders selectie (enkel) of "geen" | VR-003 | DR-002 |
+| Tenant_OT | FK `tenant`, null | — | D | — | Automatisch | — | DR-003 |
 | Kubernetes_cluster_OTA | FK `kubernetes_cluster`, null | N | D | PSA | Selectie (enkel) | cluster bedient O, T en A | — |
 | Kubernetes_cluster_P | FK `kubernetes_cluster`, null | N | D | PSA | Selectie (enkel) | cluster bedient P | — |
 | versie_teller | integer | J | — | — | Systeem | optimistic locking | — |
@@ -911,18 +919,18 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 
 #### DR-002 Tenant_AP voorselecteren
 - **Invoer:** Kavel; koppeltabel kavel↔tenant (alleen actieve tenants met soort ≠ O&T).
-- **Uitvoer:** heeft de kavel precies één tenant en is `Tenant_AP` leeg, dan wordt die tenant ingevuld (status `automatisch`). Bij meerdere tenants blijft `Tenant_AP` leeg; de keuze is verplicht voor definitief.
+- **Uitvoer:** heeft de kavel precies één tenant, dan is dat `Tenant_AP` (status `automatisch`), ook na een kavelwissel. Bij meerdere tenants blijft `Tenant_AP` leeg; de keuze is verplicht voor definitief.
 - **Voorbeeld:** kavel OLAV → `Tenant_AP` = 10000141 OLAV. Kavel Actieve Donorregister → leeg (keuze tussen VGA en VWS).
 - **Ontbrekende invoer:** geen kavel → leeg.
-- **Overschrijving:** de gebruiker kiest een andere tenant; hoort die niet bij de kavel, dan waarschuwing VR-003; status `overschreven`. Bij een kavelwissel geldt FR-009.
+- **Overschrijving:** de gebruiker kiest een andere tenant; hoort die niet bij de kavel, dan waarschuwing VR-003; status `overschreven`. "Geen" wordt opgeslagen als leeg veld met status `overschreven`. Kiest de gebruiker de tenant die ook automatisch volgt, dan blijft de status `automatisch`. Bij een kavelwissel geldt FR-009.
 - **Herkomst:** A-03 (uitwerking van "automatisch gaat voor handmatig"), B-10.
 
 #### DR-003 Tenant_OT afleiden
 - **Invoer:** `Tenant_AP` en de soort van die tenant (RD-02); de O&T-tenant (de enige actieve tenant met soort O&T).
 - **Uitvoer:** soort Landingzone → `Tenant_OT` = de O&T-tenant (10000067). Soort Greenfield → `Tenant_OT` = `Tenant_AP`.
 - **Voorbeelden:** 10000083 VGA → 10000067 O/T. 10000111 RAAC DAF 2022/DEZI → 10000111. 10000141 OLAV → 10000141.
-- **Ontbrekende invoer:** `Tenant_AP` leeg → `Tenant_OT` leeg.
-- **Overschrijving:** toegestaan (selectie uit alle actieve tenants); daarna geen automatische aanpassing, wel de melding van VR-015 als `Tenant_AP` wijzigt.
+- **Ontbrekende invoer:** `Tenant_AP` leeg → `Tenant_OT` leeg. `Tenant_AP` = "geen" → `Tenant_OT` = "geen".
+- **Overschrijving:** toegestaan (selectie uit alle actieve tenants, of "geen"); daarna geen automatische aanpassing, wel de melding van VR-015 als `Tenant_AP` wijzigt.
 - **Herkomst:** v2 §3.2, B-10.
 
 #### DR-004 Tenant van een VM
@@ -937,7 +945,7 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 - **Invoer:** OS (keuze, anders uit de al ingevoerde naam), waaruit het platform volgt (het eerste platform in RD-10 met dat OS: Windows → `MS`, Ubuntu → `LX`), alias (keuze uit RD-06), omgeving (keuze, anders uit de al ingevoerde naam, anders het tabblad waarin de VM wordt toegevoegd), volgnummer (handmatig), kavel-letter van de kavel van het product (KT-01), bestaande Server_namen; NC-01 uit de regelset.
 - **Uitvoer:** `{PLATFORM}-{ALIAS}{OMGEVING}-{KAVEL}{VOLGNUMMER}` in hoofdletters, waarbij VOLGNUMMER het ingevoerde nummer is, aangevuld met voorloopnullen (`1` → `01`). Het nummer is vrij als de samengestelde naam nog niet bestaat, bij welk product dan ook; anders wordt opslaan geweigerd: "Volgnummer is niet vrij: Server_naam {naam} bestaat al." Als hulp toont het formulier het eerstvolgende vrije nummer. Alleen bij het toevoegen; de naam van een bestaande VM wijzigt niet vanzelf.
 - **Voorbeelden:** Windows, APP, P, Algemeen (A), 1 → `MS-APPP-A01`. Bestaat `MS-APPP-A01` al → geweigerd, met 02 als eerstvolgende vrije nummer. Ubuntu, DBS, A, ZorgTSP (UZI) (U), 01 → `LX-DBSA-U01`.
-- **Ontbrekende invoer:** OS, alias of volgnummer ontbreekt → geen naam, met de melding "Wacht op: …"; ontbreekt alleen het volgnummer, dan worden Tier, Tenant, AD_domain en de andere velden al wel ingevuld. Een volgnummer dat geen getal van 01 t/m 99 is → geweigerd. OS zonder platform in RD-10 → geen naam, met de melding "OS {os} heeft geen platform (RD-10)". Kavel zonder kavel-letter → geen naam, met de melding "Kavel heeft geen kavel-letter".
+- **Ontbrekende invoer:** OS, alias of volgnummer ontbreekt → geen naam, met de melding "Wacht op: …"; ontbreekt alleen het volgnummer, dan worden Tier, Tenant, AD_domain en de andere velden al wel ingevuld. Een volgnummer dat geen getal van 01 t/m 99 is → geweigerd. OS zonder platform in RD-10 → geen naam, met de melding "OS {os} heeft geen platform in de referentiedata". Kavel zonder kavel-letter → geen naam, met de melding "Kavel heeft geen kavel-letter".
 - **Overschrijving:** de gebruiker mag een andere naam invoeren; VR-004 t/m VR-007 en VR-020 gelden en het volgnummer telt dan niet mee. Status `overschreven`; een samengestelde naam krijgt `voorstel_overgenomen`. Een gekozen OS of Omgeving die ook uit de naam volgt, is geen overschrijving en blijft `automatisch`; een veld dat al overschreven was, blijft dat (AR-3).
 - **Herkomst:** B-3, v2 §3.3, NC-01, besluiten 1.7 en 1.8.
 
@@ -1450,7 +1458,7 @@ Voorbeeld van een opgeslagen definitie (NC-02, versie 1):
 | Desired | label "D" (grijs) | kolom State "D" |
 | Live | label "L" (blauw) + cursieve waarde | kolom State "L" + grijze celachtergrond |
 | State onbekend | geen label | lege State |
-| Automatisch afgeleid | klein icoon "A" met tooltip "Automatisch (DR-xxx)" | geen markering |
+| Automatisch afgeleid | klein icoon "A" met tooltip "Automatisch ingevuld; volgt uit …" | geen markering |
 | Handmatig overschreven | label "H" (oranje) + afgeleide waarde in tooltip/uitklap | `*` achter waarde, voetnoot "handmatig overschreven" |
 | Placeholder | label "nog niet bekend" (geel) | tekst "(nog niet bekend)" achter waarde |
 | Conventie-afwijking / waarschuwing | label "!" (geel) met meldingstekst | `(!)` achter waarde, melding in hoofdstuk Bevindingen |
@@ -1686,7 +1694,7 @@ Overgenomen uit de Excel-template (versienummer + datum + omschrijving + auteur)
 | NFR-035 | Logging | Applicatielog (Python `logging`) naar een roterend bestand (10 MB × 10), niveau instelbaar (standaard INFO), met tijdstip, niveau, request-ID, gebruiker, route en duur. Geen persoonsgegevens behalve de gebruikersnaam; geen request-bodies. | P |
 | NFR-036 | Logging | Onverwachte fouten worden met stacktrace gelogd; de gebruiker ziet een Nederlandse foutpagina met het request-ID. | — |
 | NFR-040 | Toegankelijkheid | Voldoet aan WCAG 2.1 niveau AA (overheidsstandaard): toetsenbordbediening van alle functies, zichtbare focus, labels bij alle invoervelden, contrast ≥ 4,5:1, informatie nooit alleen via kleur. Getoetst met een geautomatiseerde axe-scan (of gelijkwaardig) op S-01, S-03, S-10 zonder kritieke bevindingen, plus handmatige toetsenbordtest. | P |
-| NFR-041 | Taal | Alle UI-teksten, meldingen, PDF's en documentatie zijn in het Nederlands; datums `dd-mm-jjjj`, tijden 24-uurs, tijdzone Europe/Amsterdam (opslag in UTC) (A-34, A-42). | P |
+| NFR-041 | Taal | Alle UI-teksten, meldingen, PDF's en documentatie zijn in het Nederlands, zonder codes uit dit PRD (zoals DR-003) in de zichtbare tekst; datums `dd-mm-jjjj`, tijden 24-uurs, tijdzone Europe/Amsterdam (opslag in UTC) (A-34, A-42). | P |
 | NFR-042 | Browsers | Werkt in de actuele versies van Microsoft Edge en Google Chrome (A-27). | A-27 |
 | NFR-043 | Gebruik | De applicatie heeft geen internettoegang nodig tijdens gebruik: alle CSS/JS (incl. HTMX) wordt lokaal meegeleverd (A-28). | A-28 |
 | NFR-050 | Onderhoudbaarheid | Lagenscheiding volgens §12.3; de domeinmodule (`isk.domain`) importeert niets uit `flask`, `sqlalchemy`, `isk.web`, `isk.persistence` of `isk.pdf`. Gecontroleerd met een test die de imports van `isk.domain` controleert. | P |

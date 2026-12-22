@@ -10,9 +10,9 @@ from dataclasses import dataclass, replace
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from isk.domain.codes import AuditActie, Omgeving
-from isk.domain.derivation.tenant import derive_tenant_ap, derive_tenant_ot, resolve_tenant_ap
-from isk.domain.overrides import Veld, apply_choice, apply_derivation, check_override_drift
+from isk.domain.codes import AuditActie, Omgeving, VeldStatusCode
+from isk.domain.derivation.tenant import GEEN, derive_tenant_ap, derive_tenant_ot, resolve_tenant
+from isk.domain.overrides import Veld, check_override_drift
 from isk.domain.refdata import ReferenceData
 from isk.domain.validation.findings import Bevinding, fout, waarschuwing
 from isk.domain.validation.rules import (
@@ -66,8 +66,8 @@ class ProductState:
             productnaam: Productnaam (getrimd).
             product_code: Product_code (genormaliseerd).
             kavel: Kavelcode.
-            tenant_ap: Gekozen tenant-ID.
-            tenant_ot: Handmatig gekozen Tenant_OT, of None voor automatisch (DR-003).
+            tenant_ap: Gekozen tenant-ID, `GEEN`, of None voor automatisch (DR-002).
+            tenant_ot: Gekozen tenant-ID, `GEEN`, of None voor automatisch (DR-003).
             kubernetes_cluster_ota: Clustercode voor O, T en A.
             kubernetes_cluster_p: Clustercode voor P.
 
@@ -122,18 +122,29 @@ def apply_input(
     Returns:
         De nieuwe stand.
     """
-    tenant_ap = resolve_tenant_ap(
+    tenant_ap = resolve_tenant(
         oud.tenant_ap if oud else Veld(),
         invoer.tenant_ap.waarde,
         derive_tenant_ap(invoer.kavel, refdata),
     )
-    tenant_ot = apply_choice(
-        apply_derivation(
-            oud.tenant_ot if oud else Veld(), derive_tenant_ot(tenant_ap.waarde, refdata)
-        ),
+    tenant_ot = resolve_tenant(
+        oud.tenant_ot if oud else Veld(),
         invoer.tenant_ot.waarde,
+        derive_tenant_ot(tenant_ap.waarde, refdata),
     )
     return replace(invoer, tenant_ap=tenant_ap, tenant_ot=tenant_ot)
+
+
+def explicitly_none(veld: Veld[str]) -> bool:
+    """FR-005: heeft de gebruiker bewust "geen" gekozen?
+
+    Args:
+        veld: Tenant_AP of Tenant_OT.
+
+    Returns:
+        True bij een handmatig leeg veld.
+    """
+    return veld.waarde is None and veld.status is VeldStatusCode.OVERSCHREVEN
 
 
 def _existing_codes(session: Session, product_id: int | None) -> list[str]:
@@ -239,7 +250,8 @@ def state_findings(refdata: ReferenceData, state: ProductState) -> list[Bevindin
         "productnaam": state.productnaam,
         "product_code": state.product_code,
         "kavel": state.kavel,
-        "tenant_ap": state.tenant_ap.waarde,
+        # Bewust "geen" is ingevuld en dus niet onvolledig (FR-063, besluit 1.10).
+        "tenant_ap": GEEN if explicitly_none(state.tenant_ap) else state.tenant_ap.waarde,
     }
     return [
         *check_product_code(state.product_code, ()),

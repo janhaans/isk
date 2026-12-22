@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from isk.domain.codes import Niveau, Omgeving, Rol, VeldStatusCode
-from isk.domain.derivation.tenant import normalize_product_code
+from isk.domain.derivation.tenant import GEEN, normalize_product_code
 from isk.domain.overrides import Veld
 from isk.domain.refdata import ReferenceData
 from isk.domain.validation.findings import Bevinding, can_save, count_by_level
@@ -34,6 +34,7 @@ from isk.services.product_state import (
     ProductState,
     ProductWriter,
     apply_input,
+    explicitly_none,
     input_findings,
     load_state,
     state_findings,
@@ -51,7 +52,10 @@ TENANTVELDEN = {"tenant_ap": "Tenant_AP", "tenant_ot": "Tenant_OT"}
 
 @dataclass(frozen=True)
 class ProductInvoer:
-    """Invoer van het productformulier (S-02, S-03); codes zoals in de referentiedata."""
+    """Invoer van het productformulier (S-02, S-03); codes zoals in de referentiedata.
+
+    Bij Tenant_AP en Tenant_OT betekent None automatisch (DR-002, DR-003) en `GEEN` bewust geen.
+    """
 
     productnaam: str
     product_code: str
@@ -60,18 +64,23 @@ class ProductInvoer:
     kubernetes_cluster_ota: str | None = None
     kubernetes_cluster_p: str | None = None
     tenant_ot: str | None = None
-    """Alleen gevuld bij een handmatige keuze; None is automatisch (DR-003)."""
 
 
 @dataclass(frozen=True)
 class FormOptions:
-    """Keuzelijsten van het productformulier (FR-004, FR-005, FR-007)."""
+    """Keuzelijsten van het productformulier (FR-004, FR-005, FR-007).
+
+    `tenant_ap_leeg` en `tenant_ot_leeg` zijn de teksten van de lege keuze: de automatische
+    tenant, of wat er nog nodig is om hem te bepalen (FR-022).
+    """
 
     kavels: tuple[Keuze, ...]
     tenants: tuple[Keuze, ...]
     tenants_ot: tuple[Keuze, ...]
     kubernetes_clusters_ota: tuple[Keuze, ...]
     kubernetes_clusters_p: tuple[Keuze, ...]
+    tenant_ap_leeg: str
+    tenant_ot_leeg: str
 
 
 @dataclass(frozen=True)
@@ -153,6 +162,31 @@ def _label(refdata: ReferenceData, lijst: str, code: str | None) -> str:
     return cluster.naam if cluster else code
 
 
+def _tenant_text(refdata: ReferenceData, state: ProductState, veld: str) -> str:
+    """De tenant als tekst; "geen" als dat bewust is gekozen, leeg als hij nog ontbreekt."""
+    waarde: Veld[str] = getattr(state, veld)
+    if waarde.waarde is not None:
+        return _label(refdata, "tenant", waarde.waarde)
+    # Zonder Tenant_AP is er ook geen Tenant_OT af te leiden (DR-003).
+    return "geen" if explicitly_none(waarde) or explicitly_none(state.tenant_ap) else ""
+
+
+def _empty_texts(refdata: ReferenceData, state: ProductState) -> tuple[str, str]:
+    """FR-005, FR-022: teksten van de lege keuze bij Tenant_AP en Tenant_OT."""
+    ap, ot = state.tenant_ap.afgeleide_waarde, state.tenant_ot.afgeleide_waarde
+    if ap:
+        tekst_ap = f"automatisch: {_label(refdata, 'tenant', ap)}"
+    else:
+        tekst_ap = "kies een tenant" if state.kavel else "kies eerst een kavel"
+    if ot:
+        tekst_ot = f"automatisch: {_label(refdata, 'tenant', ot)}"
+    elif explicitly_none(state.tenant_ap):
+        tekst_ot = "automatisch: geen"
+    else:
+        tekst_ot = "kies een tenant" if state.tenant_ap.waarde else "volgt uit Tenant_AP"
+    return f"— {tekst_ap} —", f"— {tekst_ot} —"
+
+
 def _preferred(keuzes: Iterable[tuple[Keuze, bool]], toelichting: str) -> tuple[Keuze, ...]:
     """Zet de passende keuzes vooraan en geef de overige een toelichting (AR-10)."""
     lijst = list(keuzes)
@@ -181,7 +215,7 @@ def _tenant_options(
 
 
 def form_options(
-    factory: sessionmaker[Session], kavel: str | None, huidige_tenant: str | None = None
+    factory: sessionmaker[Session], invoer: ProductInvoer, huidige_tenant: str | None = None
 ) -> FormOptions:
     """Geef de keuzelijsten van het productformulier: eerst wat past, dan de rest (AR-10).
 
@@ -190,7 +224,7 @@ def form_options(
 
     Args:
         factory: Sessiefabriek.
-        kavel: De gekozen kavel; bepaalt de tenants (FR-005).
+        invoer: De invoer tot nu toe; de kavel bepaalt de tenants (FR-005).
         huidige_tenant: De huidige Tenant_AP; blijft kiesbaar na een kavelwissel (FR-009).
 
     Returns:
@@ -198,14 +232,22 @@ def form_options(
     """
     with factory() as session:
         refdata = load_reference_data(session)
+    kavel = invoer.kavel
+    leeg_ap, leeg_ot = _empty_texts(refdata, apply_input(None, invoer_to_state(invoer), refdata))
+    geen = Keuze(GEEN, "— geen —")
     kavels = [k for k in refdata.kavels.values() if k.actief or k.code == kavel]
     clusters = refdata.kubernetes_clusters.values()
     return FormOptions(
         kavels=_preferred(
             ((Keuze(k.code, k.label), k.productkavel) for k in kavels), "geen productkavel"
         ),
-        tenants=_tenant_options(refdata, kavel, huidige_tenant),
-        tenants_ot=tuple(Keuze(t.tenant_id, t.label) for t in refdata.tenants.values() if t.actief),
+        tenants=(geen, *_tenant_options(refdata, kavel, huidige_tenant)),
+        tenants_ot=(
+            geen,
+            *(Keuze(t.tenant_id, t.label) for t in refdata.tenants.values() if t.actief),
+        ),
+        tenant_ap_leeg=leeg_ap,
+        tenant_ot_leeg=leeg_ot,
         kubernetes_clusters_ota=_preferred(
             ((Keuze(c.code, c.naam), c.omgevingen >= OTA) for c in clusters),
             "bedient niet O, T en A",
@@ -281,7 +323,7 @@ def _row(
         product_code=state.product_code,
         productnaam=state.productnaam,
         kavel=_label(refdata, "kavel", state.kavel),
-        tenant_ap=state.tenant_ap.waarde or "",
+        tenant_ap=state.tenant_ap.waarde or _tenant_text(refdata, state, "tenant_ap"),
         versie=_versie_text(session, product.id),
         waarschuwingen=count_by_level(bevindingen, Niveau.WAARSCHUWING),
         blokkerend=count_by_level(bevindingen, Niveau.FOUT)
@@ -315,8 +357,8 @@ def get_product(factory: sessionmaker[Session], product_code: str) -> ProductVie
         return ProductView(
             state=state,
             kavel=_label(refdata, "kavel", state.kavel),
-            tenant_ap=_label(refdata, "tenant", state.tenant_ap.waarde),
-            tenant_ot=_label(refdata, "tenant", state.tenant_ot.waarde),
+            tenant_ap=_tenant_text(refdata, state, "tenant_ap"),
+            tenant_ot=_tenant_text(refdata, state, "tenant_ot"),
             kubernetes_cluster_ota=_label(refdata, "cluster", state.kubernetes_cluster_ota),
             kubernetes_cluster_p=_label(refdata, "cluster", state.kubernetes_cluster_p),
             versie=_versie_text(session, product.id),
@@ -350,7 +392,7 @@ def create_product(factory: sessionmaker[Session], actor: Actor, invoer: Product
         product = product_repo.create_product(
             session, ProductWriter.new_product(nieuw, ids), actor.gebruiker_id
         )
-        gekozen = {"tenant_ap"} if invoer.tenant_ap is not None else set()
+        gekozen = {v for v in TENANTVELDEN if getattr(invoer, v) is not None}
         writer = ProductWriter(session, AuditWriter(session, actor), ids, gekozen=gekozen)
         writer.create(product, nieuw)
         return nieuw.product_code
@@ -485,10 +527,11 @@ def _impact(
 def _chosen_tenants(invoer: ProductInvoer, oud: ProductState, nieuw: ProductState) -> set[str]:
     """Welke tenantvelden heeft de gebruiker zelf gezet of teruggezet?"""
     gekozen = set()
-    if (invoer.tenant_ap or None) != oud.tenant_ap.waarde:
-        gekozen.add("tenant_ap")
-    if oud.tenant_ot.status != nieuw.tenant_ot.status:
-        gekozen.add("tenant_ot")
+    for veld in TENANTVELDEN:
+        voor, na = getattr(oud, veld), getattr(nieuw, veld)
+        zelf_gezet = getattr(invoer, veld) is not None and voor.waarde != na.waarde
+        if zelf_gezet or voor.status != na.status:
+            gekozen.add(veld)
     return gekozen
 
 
@@ -549,17 +592,22 @@ def current_input(state: ProductState) -> ProductInvoer:
         state: De productstand.
 
     Returns:
-        De invoer; Tenant_OT alleen als die handmatig is overschreven.
+        De invoer; de tenants alleen als die handmatig zijn overschreven.
     """
-    automatisch = state.tenant_ot.status is VeldStatusCode.AUTOMATISCH
+
+    def keuze(veld: Veld[str]) -> str | None:
+        if veld.status is VeldStatusCode.AUTOMATISCH:
+            return None
+        return veld.waarde or GEEN
+
     return ProductInvoer(
         productnaam=state.productnaam,
         product_code=state.product_code,
         kavel=state.kavel,
-        tenant_ap=state.tenant_ap.waarde,
+        tenant_ap=keuze(state.tenant_ap),
         kubernetes_cluster_ota=state.kubernetes_cluster_ota,
         kubernetes_cluster_p=state.kubernetes_cluster_p,
-        tenant_ot=None if automatisch else state.tenant_ot.waarde,
+        tenant_ot=keuze(state.tenant_ot),
     )
 
 
@@ -615,8 +663,8 @@ def tenant_revert_preview(
             product.product_code,
             veld,
             TENANTVELDEN[veld],
-            _label(refdata, "tenant", huidig.waarde),
-            _label(refdata, "tenant", getattr(nieuw, veld).waarde),
+            _tenant_text(refdata, state, veld),
+            _tenant_text(refdata, nieuw, veld),
             product.versie_teller,
         )
 

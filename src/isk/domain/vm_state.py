@@ -50,16 +50,6 @@ VM_AFGELEID: Mapping[str, str] = {
 }
 """Automatisch afgeleide, overschrijfbare VM-velden met hun v2-naam (FR-024)."""
 
-HERKOMST: Mapping[str, str] = {
-    "omgeving": "DR-007",
-    "tier": "DR-006",
-    "os": "DR-008",
-    "tier_block_storage": "DR-010",
-    "tenant": "DR-004",
-    "ad_domain": "DR-009",
-}
-"""De afleidingsregel per veld, voor de markering "A" (§9.1)."""
-
 type Keuzes = Mapping[str, str | None]
 """Per veld uit `VM_AFGELEID` de handmatige waarde, of None voor "automatisch"."""
 
@@ -276,12 +266,12 @@ def vm_waits_for(state: VmState, eigenaar: Eigenaar) -> dict[str, str]:
         eigenaar: Het eigenaar-product.
 
     Returns:
-        Per leeg veld een tekst, bijv. `Wacht op: Tenant_AP`.
+        Per leeg veld een tekst, bijv. `Product heeft geen Tenant_AP`.
     """
     teksten: dict[str, str] = {}
     if state.tenant.waarde is None:
         in_ot = state.omgeving_code in OMGEVINGEN_OT and eigenaar.tenant_ap is not None
-        teksten["tenant"] = f"Wacht op: {'Tenant_OT' if in_ot else 'Tenant_AP'}"
+        teksten["tenant"] = f"Product heeft geen {'Tenant_OT' if in_ot else 'Tenant_AP'}"
     if state.tier.waarde is None:
         teksten["tier"] = "Niet uit Server_naam af te leiden; kies handmatig"
     if state.os.waarde is None:

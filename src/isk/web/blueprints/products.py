@@ -58,7 +58,7 @@ def index() -> str:
 def _render_form(
     invoer: ProductInvoer, huidige_tenant: str | None = None, **context: object
 ) -> str:
-    opties = form_options(sessions(), invoer.kavel, huidige_tenant)
+    opties = form_options(sessions(), invoer, huidige_tenant)
     return render_template("products/form.html", invoer=invoer, opties=opties, **context)
 
 

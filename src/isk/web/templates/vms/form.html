@@ -39,7 +39,7 @@
     </div>
   </fieldset>
   {% with bevindingen=f.bevindingen, kop='Controle van deze VM' %}{% include "_bevindingen.html" %}{% endwith %}
-  {% if f.naam and not f.bevindingen %}<p class="uitleg">✓ voldoet aan NC-01</p>{% endif %}
+  {% if f.naam and not f.bevindingen %}<p class="uitleg">✓ De naam voldoet aan de naamgevingsconventie.</p>{% endif %}
   {{ bijwerk_knop('Formulier bijwerken') }}
   <fieldset>
     <legend>Afgeleide velden (automatisch of handmatig)</legend>

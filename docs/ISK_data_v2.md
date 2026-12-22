@@ -77,8 +77,8 @@ Elk product hoort bij precies één kavel en wordt gedeployed in Ontwikkel, Test
 | Productnaam | D | PSA | Handmatig | Verplicht | |
 | Product_code | D | PSA | Handmatig | Verplicht, uniek. Wordt opgeslagen in **kleine letters**. | bijv. `ada` |
 | Kavel | D | PSA | Selectie (enkel) | Verplicht | RD-01 |
-| Tenant_AP | D | PSA | Selectie (enkel) | Bij voorkeur een tenant die bij de kavel hoort (RD-02); een andere tenant geeft een waarschuwing | RD-02 |
-| Tenant_OT | D | | Automatisch | Is Tenant_AP een Landingzone-tenant, dan de O&T-tenant (10000067). Is het een Greenfield-tenant, dan gelijk aan Tenant_AP. | RD-02 |
+| Tenant_AP | D | PSA | Automatisch | De tenant van de kavel (RD-02) als dat er één is; heeft de kavel er meer, dan kiest de gebruiker. "Geen" is mogelijk, bijv. voor een product dat alleen op het Kubernetes-platform draait. Bij voorkeur een tenant die bij de kavel hoort (RD-02); een andere tenant geeft een waarschuwing | RD-02 |
+| Tenant_OT | D | | Automatisch | Is Tenant_AP een Landingzone-tenant, dan de O&T-tenant (10000067). Is het een Greenfield-tenant, dan gelijk aan Tenant_AP. Heeft het product geen Tenant_AP, dan ook geen Tenant_OT. "Geen" is ook apart te kiezen. | RD-02 |
 | Kubernetes_cluster_OTA | D | PSA | Selectie (enkel), optioneel | Geldt voor Ontwikkel, Test en Acceptatie | RD-03 |
 | Kubernetes_cluster_P | D | PSA | Selectie (enkel), optioneel | Geldt voor Productie | RD-03 |
 

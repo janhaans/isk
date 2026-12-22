@@ -2,9 +2,9 @@
 {% from "_product.html" import tabs, markering %}
 {% block title %}{{ pagina.product_code }} – VM's{% endblock %}
 {% set mag_wijzigen = g.actor.has_role(rollen.INVOERDER) %}
-{% macro cel(r, veld, regel) %}
+{% macro cel(r, veld, volgt_uit) %}
 {% set v = r.state[veld] %}
-<td>{{ r.labels[veld] or '(leeg)' }} {{ markering(v, regel) }}
+<td>{{ r.labels[veld] or '(leeg)' }} {{ markering(v, volgt_uit) }}
   {% if r.wacht_op[veld] %}<span class="uitleg">{{ r.wacht_op[veld] }}</span>{% endif %}
   {% if mag_wijzigen and v.status.value == 'overschreven' and v.afgeleide_waarde %}
   <a class="uitleg" href="{{ url_for('vms.revert', product_code=pagina.product_code, object_id=r.id, veld=veld) }}">Terugzetten</a>
@@ -38,14 +38,14 @@
     {% for r in pagina.rijen %}
     <tr>
       <th scope="row">{{ r.state.naam }}{% if r.bevindingen %} <abbr class="label label-w" title="{{ r.bevindingen | map(attribute='melding') | join(' ') }}">!</abbr>{% endif %}</th>
-      {{ cel(r, 'omgeving', 'DR-007') }}
-      {{ cel(r, 'tier', 'DR-006') }}
+      {{ cel(r, 'omgeving', 'Server_naam') }}
+      {{ cel(r, 'tier', 'de rol in Server_naam') }}
       <td>{{ r.labels.beheer or '(leeg)' }}</td>
-      {{ cel(r, 'os', 'DR-008') }}
+      {{ cel(r, 'os', 'Server_naam') }}
       <td>{{ r.labels.os_versie or '(leeg)' }}</td>
-      {{ cel(r, 'ad_domain', 'DR-009') }}
-      {{ cel(r, 'tenant', 'DR-004') }}
-      {{ cel(r, 'tier_block_storage', 'DR-010') }}
+      {{ cel(r, 'ad_domain', 'kavel en omgeving') }}
+      {{ cel(r, 'tenant', 'de tenant van het product en de omgeving') }}
+      {{ cel(r, 'tier_block_storage', 'de standaardwaarde') }}
       <td>{{ r.state.vlan or '' }}</td>
       <td>— (koppeling Zabbix on hold)</td>
       <td>{% if r.producten | length > 1 %}{{ r.producten | join(', ') }}<br><span class="uitleg">eigenaar: {{ r.eigenaar }}</span>{% endif %}</td>

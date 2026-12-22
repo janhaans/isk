@@ -7,9 +7,9 @@
 </ul></nav>
 {% endmacro %}
 
-{% macro markering(veld, regel, afgeleid=None) %}
+{% macro markering(veld, volgt_uit, afgeleid=None) %}
   {%- if veld.status.value == 'automatisch' -%}
-  <abbr class="label label-a" title="Automatisch ({{ regel }})">A</abbr>
+  <abbr class="label label-a" title="Automatisch ingevuld; volgt uit {{ volgt_uit }}">A</abbr>
   {%- else -%}
   <abbr class="label label-h" title="Handmatig overschreven; afgeleide waarde: {{ afgeleid or veld.afgeleide_waarde or '(leeg)' }}">H</abbr>
   {%- endif -%}

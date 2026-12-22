@@ -21,6 +21,7 @@ Een interne webapplicatie die per product precies één Infrastamkaart (ISK) bij
 ## Taal
 
 - UI-teksten, meldingen, PDF's, documentatie, docstrings, commentaar en commitboodschappen: **Nederlands**.
+- Schermen en meldingen tonen geen codes uit het PRD (zoals DR-003); die zeggen een gebruiker niets (NFR-041).
 - Identifiers: **Engels**, behalve domeinbegrippen (zie Stijl en naamgeving).
 - Datums `dd-mm-jjjj`, 24-uurs tijden, tijdzone Europe/Amsterdam; opslag in UTC.
 

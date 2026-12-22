@@ -27,8 +27,8 @@
       <tr><th scope="row">Productnaam</th><td>{{ view.state.productnaam }}</td></tr>
       <tr><th scope="row">Product_code</th><td>{{ view.state.product_code }}</td></tr>
       <tr><th scope="row">Kavel</th><td>{{ view.kavel }}</td></tr>
-      <tr><th scope="row">Tenant_AP</th><td>{{ view.tenant_ap or '(leeg)' }} {{ markering(view.state.tenant_ap, 'DR-002') }}{{ terugzetten('tenant_ap') }}</td></tr>
-      <tr><th scope="row">Tenant_OT</th><td>{{ view.tenant_ot or '(leeg)' }} {{ markering(view.state.tenant_ot, 'DR-003') }}{{ terugzetten('tenant_ot') }}
+      <tr><th scope="row">Tenant_AP</th><td>{{ view.tenant_ap or '(leeg)' }} {{ markering(view.state.tenant_ap, 'de kavel') }}{{ terugzetten('tenant_ap') }}</td></tr>
+      <tr><th scope="row">Tenant_OT</th><td>{{ view.tenant_ot or '(leeg)' }} {{ markering(view.state.tenant_ot, 'Tenant_AP') }}{{ terugzetten('tenant_ot') }}
         {% if not view.tenant_ot and not view.tenant_ap %}<span class="uitleg">Wacht op: Tenant_AP</span>{% endif %}</td></tr>
       <tr><th scope="row">Kubernetes_cluster_OTA</th><td>{{ view.kubernetes_cluster_ota or '(geen)' }}</td></tr>
       <tr><th scope="row">Kubernetes_cluster_P</th><td>{{ view.kubernetes_cluster_p or '(geen)' }}</td></tr>
