@@ -39,7 +39,11 @@ def test_us0202_voorstel_overnemen_en_opslaan(client: FlaskClient) -> None:
     leeg = _tekst(client.get(f"{VMS}/nieuw?omgeving_tab=P"))
     assert "— (koppeling Zabbix on hold)" in leeg
     assert "DFW" not in leeg
-    keuze = {"platform": "MS", "alias": "APP", "omgeving_tab": "P", "versie_teller": 1}
+    assert 'id="platform"' not in leeg
+    assert leeg.count(">Omgeving") == 1
+    assert "— automatisch: Productie —" in leeg
+    assert 'placeholder="— automatisch: MSP —"' in leeg
+    keuze = {"os": "WINDOWS", "alias": "APP", "omgeving_tab": "P", "versie_teller": 1}
     pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="verversen", **keuze))
     assert "<strong>MS-APPP-A01</strong>" in pagina
     pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="overnemen", **keuze))
@@ -65,7 +69,8 @@ def test_vr020_beheerserver_volgt_de_omgeving_uit_het_formulier(client: FlaskCli
         client,
         f"{VMS}/nieuw?omgeving_tab=P",
         server_naam="MS-APPB-A01",
-        omgeving_tab="A",
+        omgeving_tab="P",
+        omgeving="A",
         versie_teller=1,
     )
     assert antwoord.headers["Location"] == f"{VMS}?omgeving_tab=A"

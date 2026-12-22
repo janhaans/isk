@@ -21,6 +21,8 @@ thead th { background: #eef2f7; }
 .formulier { max-width: 40rem; }
 .veld { margin-bottom: 1rem; display: flex; flex-direction: column; gap: .25rem; }
 input, select { font: inherit; padding: .35rem; border: 1px solid var(--rand); }
+/* De automatische waarde staat als placeholder in het veld en leest als bij een keuzelijst. */
+::placeholder { color: var(--tekst); opacity: 1; }
 .uitleg, .toelichting { font-size: .9rem; color: #444; margin: .25rem 0; }
 .knoppen { display: flex; gap: 1rem; align-items: center; margin: 1rem 0; }
 button, .knop { font: inherit; padding: .45rem .9rem; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; text-decoration: none; display: inline-block; }

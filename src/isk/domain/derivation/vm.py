@@ -35,7 +35,7 @@ def propose_server_name(  # noqa: PLR0913 - DR-005 heeft precies deze zes invoer
     """DR-005: stel een Server_naam voor met het laagste vrije volgnummer (NC-01, B-3, A-04).
 
     Args:
-        platform: Gekozen platformcode.
+        platform: Platformcode bij het OS (`platform_for_os`).
         alias: Gekozen alias (RD-06).
         omgeving: Gekozen omgeving.
         kavel_code: Kavel van het product (KT-01 levert de kavel-letter).
@@ -131,19 +131,19 @@ def derive_alias(server_naam: str, regelset: Regelset) -> str | None:
     return parts.alias if parts else None
 
 
-def vm_platforms(refdata: ReferenceData) -> frozenset[str]:
-    """DR-005: de platforms waarmee een VM kan worden toegevoegd (FR-041, PRD 1.5).
-
-    Een VM draait een besturingssysteem; RD-10 bevat ook platforms zonder OS-koppeling
-    (loadbalancer, virtual appliance, namespace, pod) en dat zijn geen VM's.
+def platform_for_os(os: str | None, refdata: ReferenceData) -> str | None:
+    """DR-005: het platform voor Server_naam bij een gekozen OS (omgekeerde van DR-008).
 
     Args:
+        os: De OS-code.
         refdata: Actuele referentiedata (platforms).
 
     Returns:
-        De platformcodes met een OS-koppeling.
+        De eerste platformcode in RD-10 met dit OS, of None als die er niet is.
     """
-    return frozenset(code for code, p in refdata.platforms.items() if p.os is not None)
+    if os is None:
+        return None
+    return next((code for code, p in refdata.platforms.items() if p.os == os), None)
 
 
 def derive_os(platform: str | None, refdata: ReferenceData) -> str | None:

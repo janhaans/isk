@@ -18,9 +18,11 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 ### Gewijzigd — Stap 1.4
 
 - Geen restricties op handmatige invoer (AR-10, PRD 1.5): afwijkende invoer wordt opgeslagen met een waarschuwing. Dat geldt nu ook voor beheerservers (`B`), `OTA` en DEVO-machines (VR-020), het formaat van Product_code (VR-001), Kavel (VR-002), Tenant_AP (VR-003), Kubernetes-clusters (FR-007), een Database_server van een ander product (VR-011) en een OS_versie van een ander OS (nieuw: VR-025). Keuzelijsten tonen eerst wat past en daarna de overige waarden. Alleen invoer die technisch niet op te slaan is, geeft nog een fout.
-- OS_versie toont alleen versies van het OS: bij platform `MS` alleen Windows, bij `LX` alleen Ubuntu, ook als er nog geen rol of Server_naam is (FR-056, DR-008, PRD 1.6). Past een gekozen versie niet meer na een ander platform of OS, dan vervalt zij in het formulier; een al opgeslagen afwijkende versie blijft zichtbaar met waarschuwing VR-025. Handmatige teststap: "VM toevoegen" → Platform MS → OS_versie toont alleen Windows-versies.
+- VM-formulier zonder dubbele velden (FR-041, DR-005, DR-007, PRD 1.7): OS vervangt Platform en er is één veld Omgeving, standaard die van het tabblad. Beide bepalen het voorstel; volgt dezelfde waarde uit de Server_naam, dan blijft het veld automatisch, anders is het een overschrijving.
+- AD_domain toont de automatische waarde in het veld zelf, zoals de andere afgeleide velden (FR-024).
+- OS_versie toont alleen versies van het OS: bij Windows alleen Windows, bij Ubuntu alleen Ubuntu, ook als er nog geen rol of Server_naam is (FR-056, PRD 1.6). Past een gekozen versie niet meer na een ander OS, dan vervalt zij in het formulier; een al opgeslagen afwijkende versie blijft zichtbaar met waarschuwing VR-025. Handmatige teststap: "VM toevoegen" → OS Windows → OS_versie toont alleen Windows-versies.
 - OS terugzetten laat een gekozen OS_versie staan, met waarschuwing VR-025; voorheen werd zij gewist.
-- NC-01 en RD-10 kennen alleen nog de platforms `MS` en `LX`; `LB`, `VA`, `NS` en `PD` zijn geen VM's en vervallen als keuze (NC-01, RD-10, FR-041, DR-005, PRD 1.5). Een zelf ingevoerde naam met zo'n platform geeft waarschuwing VR-004. De beginwaarden (versie 1 van NC-01) zijn gecorrigeerd omdat er nog geen productiedatabase is; een bestaande testdatabase houdt de oude waarden en moet opnieuw worden aangemaakt. Handmatige teststap: "VM toevoegen" → Platform toont alleen MS en LX; de naam `PD-APPP-A01` geeft een waarschuwing.
+- NC-01 en RD-10 kennen alleen nog de platforms `MS` en `LX`; `LB`, `VA`, `NS` en `PD` zijn geen VM's en vervallen (NC-01, RD-10, FR-041, DR-005, PRD 1.5). Een zelf ingevoerde naam met zo'n platform geeft waarschuwing VR-004. De beginwaarden (versie 1 van NC-01) zijn gecorrigeerd omdat er nog geen productiedatabase is; een bestaande testdatabase houdt de oude waarden en moet opnieuw worden aangemaakt. Handmatige teststap: de naam `PD-APPP-A01` geeft een waarschuwing.
 - Bevindingen noemen het onderdeel (bijv. de Server_naam); productoverzicht en product tellen de bevindingen van VM's mee.
 - De audit trail legt een gewijzigde veldstatus vast als aparte regel (`<veld>.veldstatus`, FR-134).
 - De gekozen omgeving op het VM-formulier gaat voor de omgeving in het webadres; zonder HTMX won het webadres.
@@ -28,7 +30,7 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 ### Opmerkingen — Stap 1.4
 
-- Omgeving volgt uit Server_naam (DR-007). De omgeving op het toevoegformulier dient voor het voorstel en geldt alleen als de naam er geen oplevert; bewust afwijken kan bij "Afgeleide velden".
+- Omgeving volgt uit Server_naam (DR-007). Kiest de gebruiker op het formulier een andere omgeving dan die in de naam, dan geldt de keuze, met waarschuwing VR-004.
 - Het voorstel bij een bestaande VM wordt niet opnieuw bewaard als er andere VM's bijkomen; anders zou elke vrije naam VR-015 geven. VR-007 meldt een kavel-letter die niet (meer) past.
 - Een VM is te wijzigen vanuit elk gekoppeld product; alle gekoppelde producten krijgen dan een nieuwe `versie_teller`.
 - Bij "Product verwijderen" staat de eigenaarsoverdracht in de ene auditregel van FR-105; aparte (automatische) regels ontstaan alleen als Tenant of AD_domain echt wijzigt (FR-136).
@@ -37,7 +39,7 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 ### Handmatige teststappen — Stap 1.4
 
 1. `uv run isk db upgrade`, `uv run isk serve --dev`, aanmelden als beheerder, product `tstada` (Algemeen, 10000083 VGA) en `tstuzi` (ZorgTSP (UZI), 10000111) aanmaken.
-2. `tstada` → VM's → P → "VM toevoegen": platform MS, rol DBS → voorstel → "Overnemen" → OS_versie 2022, Beheer Managed → Opslaan → DB, MSP, 10000083 (A).
+2. `tstada` → VM's → P → "VM toevoegen": OS Windows, rol DBS → voorstel → "Overnemen" → OS_versie 2022, Beheer Managed → Opslaan → DB, MSP, 10000083 (A).
 3. "Wijzigen", Tier FE → markering H → "Terugzetten" → bevestigen → DB (A).
 4. Omgeving A kiezen en naam `MS-APPB-A01` toevoegen → opgeslagen in A met de beheerdomein-waarschuwing; hetzelfde voor `MS-DEVO-001`.
 5. `tstuzi` → "Bestaande VM koppelen" → zoeken op `DBS` → Koppelen → kolom Gedeeld toont beide producten.

@@ -14,11 +14,12 @@
   {% with bevindingen=fouten, kop='Opslaan is niet gelukt' %}{% include "_bevindingen.html" %}{% endwith %}
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="versie_teller" value="{{ versie_teller or f.versie_teller }}">
+  <input type="hidden" name="omgeving_tab" value="{{ f.invoer.gekozen_omgeving }}">
   <fieldset>
     <legend>Voorstel voor Server_naam</legend>
-    {{ select('platform', 'Platform', f.keuzelijsten.platform, f.invoer.platform, '— kies —', bijwerken=True) }}
+    {{ afleidbaar('os', 'OS') }}
     {{ select('alias', 'Rol', f.keuzelijsten.alias, f.invoer.alias, '— kies —', bijwerken=True) }}
-    {{ select('omgeving_tab', 'Omgeving voor het voorstel', f.keuzelijsten.omgeving, f.invoer.gekozen_omgeving, none, bijwerken=True) }}
+    {{ afleidbaar('omgeving', 'Omgeving') }}
     <p id="voorstel" aria-live="polite">Voorstel: <strong>{{ f.voorstel.server_naam or '—' }}</strong>
       {% if f.voorstel.melding %}<span class="uitleg">{{ f.voorstel.melding }}</span>{% endif %}
       {% if f.voorstel.server_naam %}
@@ -30,7 +31,7 @@
     <label for="server_naam">Server_naam</label>
     <input id="server_naam" name="server_naam" maxlength="30" value="{{ f.invoer.server_naam }}"
            aria-describedby="server_naam-uitleg" hx-post="{{ request.path | urlencode }}" hx-trigger="change">
-    <p class="uitleg" id="server_naam-uitleg">Omgeving, Tier en OS volgen uit de naam. Een afwijkende naam mag, met een waarschuwing.</p>
+    <p class="uitleg" id="server_naam-uitleg">OS, Omgeving en Tier volgen uit de naam, tenzij je ze zelf kiest. Een afwijkende naam mag, met een waarschuwing.</p>
   </div>
   {% with bevindingen=f.bevindingen, kop='Controle van deze VM' %}{% include "_bevindingen.html" %}{% endwith %}
   {% if f.invoer.server_naam and not f.bevindingen %}<p class="uitleg">✓ voldoet aan NC-01</p>{% endif %}
@@ -38,18 +39,17 @@
              hx-post="{{ request.path | urlencode }}">Formulier bijwerken</button></p>
   <fieldset>
     <legend>Afgeleide velden (automatisch of handmatig)</legend>
-    {{ afleidbaar('omgeving', 'Omgeving') }}
     {{ afleidbaar('tier', 'Tier') }}
-    {{ afleidbaar('os', 'OS') }}
     {{ afleidbaar('tenant', 'Tenant') }}
     <div class="veld">
       <label for="ad_domain">AD_domain</label>
-      <input id="ad_domain" name="ad_domain" maxlength="10" value="{{ f.invoer.keuze('ad_domain') or '' }}" aria-describedby="ad_domain-uitleg">
-      <p class="uitleg" id="ad_domain-uitleg">Leeg = automatisch: {{ f.afgeleid.ad_domain or '(leeg)' }}. {{ f.wacht_op.ad_domain or '' }}</p>
+      <input id="ad_domain" name="ad_domain" maxlength="10" value="{{ f.invoer.keuze('ad_domain') or '' }}"
+             placeholder="— automatisch: {{ f.afgeleid.ad_domain or '(leeg)' }} —" aria-describedby="ad_domain-uitleg">
+      <p class="uitleg" id="ad_domain-uitleg">{{ f.wacht_op.ad_domain or 'Typ een waarde om af te wijken; maak het veld leeg voor automatisch.' }}</p>
     </div>
     {{ afleidbaar('tier_block_storage', 'Tier_block_storage') }}
   </fieldset>
-  {{ select('os_versie', 'OS_versie', f.keuzelijsten.os_versie, f.invoer.os_versie, '— nog niet gekozen —', ('Alleen versies van ' ~ f.versies_van ~ ', volgens het platform of het OS hierboven.') if f.versies_van else 'Kies een platform of OS; dan blijven alleen de passende versies over.') }}
+  {{ select('os_versie', 'OS_versie', f.keuzelijsten.os_versie, f.invoer.os_versie, '— nog niet gekozen —', ('Alleen versies van ' ~ f.versies_van ~ '.') if f.versies_van else 'Kies eerst een OS; dan blijven alleen de passende versies over.') }}
   {{ select('beheer', 'Beheer', f.keuzelijsten.beheer, f.invoer.beheer, '— nog niet gekozen —') }}
   <div class="veld">
     <label for="vlan">VLAN</label>

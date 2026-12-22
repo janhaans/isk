@@ -16,8 +16,8 @@ from isk.domain.derivation.vm import (
     derive_platform,
     derive_tier,
     derive_tier_block_storage,
+    platform_for_os,
     propose_server_name,
-    vm_platforms,
 )
 from isk.domain.refdata import Platform, ReferenceData
 
@@ -128,9 +128,13 @@ def test_dr008_os_uit_platform(platform: str, os: str, refdata: ReferenceData) -
     assert derive_os(platform, refdata) == os
 
 
-def test_dr005_alleen_platforms_met_een_os_zijn_vm_platforms(refdata: ReferenceData) -> None:
-    zonder_os = {**refdata.platforms, "ZZ": Platform("ZZ", "Geen VM", None)}
-    assert vm_platforms(replace(refdata, platforms=zonder_os)) == {"MS", "LX"}
+def test_dr005_platform_volgt_uit_het_os(refdata: ReferenceData) -> None:
+    zonder_os = {"ZZ": Platform("ZZ", "Geen VM", None), **refdata.platforms}
+    refdata = replace(refdata, platforms=zonder_os)
+    assert platform_for_os("WINDOWS", refdata) == "MS"
+    assert platform_for_os("UBUNTU", refdata) == "LX"
+    assert platform_for_os("ONBEKEND", refdata) is None
+    assert platform_for_os(None, refdata) is None
 
 
 @pytest.mark.parametrize("platform", ["LB", "VA", "NS", "PD", "XX", None])

@@ -16,6 +16,7 @@ from isk.domain.vm_state import (
     derive_from_owner,
     derive_vm,
     resolve_server_naam,
+    settle_name_choices,
     vm_waits_for,
 )
 
@@ -51,6 +52,24 @@ def test_dr007_onherkenbare_omgeving_volgt_het_tabblad_als_overschreven(
     assert vm.ad_domain.waarde == "MST"
     assert vm.tier.waarde is None
     assert set(vm_waits_for(vm, ada)) == {"tier", "os"}
+
+
+def test_dr005_os_en_omgeving_uit_de_naam_zijn_geen_overschrijving(
+    ada: Eigenaar, refdata: ReferenceData
+) -> None:
+    keuzes = {"os": "WINDOWS", "omgeving": "P", "tier": "BE"}
+    gelijk = settle_name_choices(None, "MS-APPP-A01", keuzes, ada.regelset, refdata)
+    assert gelijk == {"os": None, "omgeving": None, "tier": "BE"}
+    anders = settle_name_choices(None, "LX-APPT-A01", keuzes, ada.regelset, refdata)
+    assert anders == keuzes
+
+
+def test_ar3_al_overschreven_os_blijft_overschreven_bij_een_passende_naam(
+    ada: Eigenaar, refdata: ReferenceData
+) -> None:
+    vm = derive_vm(_vm("MS-APPP-A01"), {"os": "UBUNTU"}, ada, refdata)
+    keuzes = settle_name_choices(vm, "LX-APPP-A01", {"os": "UBUNTU"}, ada.regelset, refdata)
+    assert keuzes == {"os": "UBUNTU"}
 
 
 def test_ar10_afhankelijke_velden_volgen_de_overschreven_omgeving(

@@ -61,7 +61,7 @@ def test_us0202_dr005_voorstel_telt_door_en_wordt_overgenomen(
     seeded: Fabriek, invoerder: Actor
 ) -> None:
     maak(seeded, invoerder, ADA)
-    invoer = VmInvoer(platform="MS", alias="APP", gekozen_omgeving="P")
+    invoer = VmInvoer(keuzes={"os": "WINDOWS"}, alias="APP", gekozen_omgeving="P")
     formulier = vm_form(seeded, invoerder, "tstada", invoer)
     assert formulier.voorstel.server_naam == "MS-APPP-A01"
     assert formulier.invoer.server_naam == ""  # FR-023: niet zonder handeling
@@ -71,24 +71,61 @@ def test_us0202_dr005_voorstel_telt_door_en_wordt_overgenomen(
     add_vm(seeded, invoerder, "tstada", over.invoer, versie_teller=1)
     r = rij(seeded, "tstada", "P", "MS-APPP-A01")
     assert r.state.server_naam.status is VeldStatusCode.VOORSTEL_OVERGENOMEN
+    assert (r.state.os.status, r.state.omgeving.status) == (AUTO, AUTO)
     assert vm_form(seeded, invoerder, "tstada", invoer).voorstel.server_naam == "MS-APPP-A02"
 
 
-def test_fr041_alleen_ms_en_lx_zijn_te_kiezen_als_platform(
+@pytest.mark.parametrize(
+    ("keuzes", "tabblad", "naam"),
+    [
+        ({"os": "WINDOWS"}, "P", "MS-APPP-A01"),
+        ({"os": "UBUNTU"}, "T", "LX-APPT-A01"),
+        ({"os": "UBUNTU", "omgeving": "A"}, "P", "LX-APPA-A01"),  # keuze gaat voor het tabblad
+        ({"omgeving": "A"}, "P", None),  # zonder OS geen voorstel
+    ],
+)
+def test_fr041_dr005_os_en_omgeving_bepalen_het_voorstel(
+    seeded: Fabriek, invoerder: Actor, keuzes: dict[str, str], tabblad: str, naam: str | None
+) -> None:
+    maak(seeded, invoerder, ADA)
+    invoer = VmInvoer(alias="APP", gekozen_omgeving=tabblad, keuzes=keuzes)
+    formulier = vm_form(seeded, invoerder, "tstada", invoer)
+    assert formulier.voorstel.server_naam == naam
+    assert "platform" not in formulier.keuzelijsten
+
+
+def test_dr005_os_zonder_platform_geeft_een_melding(seeded: Fabriek, invoerder: Actor) -> None:
+    maak(seeded, invoerder, ADA)
+    with transaction(seeded) as session:
+        session.add(Os(code="AIX", label="AIX", volgorde=9, actief=True))
+    invoer = VmInvoer(alias="APP", keuzes={"os": "AIX"})
+    voorstel = vm_form(seeded, invoerder, "tstada", invoer).voorstel
+    assert (voorstel.server_naam, voorstel.melding) == (None, "OS AIX heeft geen platform (RD-10)")
+
+
+def test_ar10_vr004_vr006_afwijkende_os_en_omgeving_blijven_handmatig(
     seeded: Fabriek, invoerder: Actor
 ) -> None:
     maak(seeded, invoerder, ADA)
-    formulier = vm_form(seeded, invoerder, "tstada", VmInvoer())
-    assert [k.code for k in formulier.keuzelijsten["platform"]] == ["MS", "LX"]
+    vm(seeded, invoerder, "tstada", "LX-APPP-A01", keuzes={"os": "WINDOWS", "omgeving": "A"})
+    r = rij(seeded, "tstada", "A", "LX-APPP-A01")
+    assert (r.state.os.status, r.state.omgeving.status) == (HAND, HAND)
+    assert {"VR-004", "VR-006"} <= {b.regel for b in r.bevindingen}
 
 
-@pytest.mark.parametrize("platform", ["LB", "VA", "NS", "PD"])
-def test_fr041_platform_dat_geen_vm_is_geeft_geen_voorstel(
-    seeded: Fabriek, invoerder: Actor, platform: str
+def test_fr041_ander_os_bij_bestaande_vm_en_voorstel_overnemen_blijft_automatisch(
+    seeded: Fabriek, invoerder: Actor
 ) -> None:
     maak(seeded, invoerder, ADA)
-    invoer = VmInvoer(platform=platform, alias="APP", gekozen_omgeving="P")
-    assert vm_form(seeded, invoerder, "tstada", invoer).voorstel.server_naam is None
+    vm_id = vm(seeded, invoerder, "tstada", "MS-APPP-A01")
+    huidig = vm_form(seeded, invoerder, "tstada", None, vm_id).invoer
+    invoer = replace(huidig, keuzes={"os": "UBUNTU", "omgeving": "A"})
+    over = vm_form(seeded, invoerder, "tstada", invoer, vm_id, overnemen=True)
+    assert over.invoer.server_naam == "LX-APPA-A01"
+    versie = teller(seeded, "tstada")
+    update_vm(seeded, invoerder, "tstada", vm_id, over.invoer, versie_teller=versie)
+    r = rij(seeded, "tstada", "A", "LX-APPA-A01")
+    assert (r.state.os.status, r.state.omgeving.status) == (AUTO, AUTO)
 
 
 @pytest.mark.parametrize(
@@ -281,11 +318,10 @@ def test_fr056_fr090_os_versies_horen_bij_het_os_en_gedeactiveerd_blijft_zichtba
 @pytest.mark.parametrize(
     ("invoer", "os", "aantal"),
     [
-        (VmInvoer(platform="MS"), "Windows", 3),  # nog geen rol, dus nog geen naam
-        (VmInvoer(platform="LX"), "Ubuntu", 2),
-        (VmInvoer(platform="MS", alias="APP"), "Windows", 3),
-        (VmInvoer("LX-APPO-A01", platform="MS"), "Ubuntu", 2),  # de naam bepaalt het OS
-        (VmInvoer(platform="MS", keuzes={"os": "UBUNTU"}), "Ubuntu", 2),  # AR-10
+        (VmInvoer(keuzes={"os": "WINDOWS"}), "Windows", 3),  # nog geen rol, dus nog geen naam
+        (VmInvoer(keuzes={"os": "UBUNTU"}, alias="APP"), "Ubuntu", 2),
+        (VmInvoer("LX-APPO-A01"), "Ubuntu", 2),  # de naam bepaalt het OS
+        (VmInvoer("MS-APPO-A01", keuzes={"os": "UBUNTU"}), "Ubuntu", 2),  # AR-10
     ],
 )
 def test_fr056_os_versie_toont_alleen_versies_van_het_os(
@@ -308,7 +344,7 @@ def test_fr056_onbekend_os_toont_alle_versies_met_hun_os(seeded: Fabriek, invoer
     assert any(label.endswith("(Ubuntu)") for label in labels)
 
 
-def test_fr056_ander_platform_wist_de_niet_passende_versie_in_het_formulier(
+def test_fr056_ander_os_wist_de_niet_passende_versie_in_het_formulier(
     seeded: Fabriek, invoerder: Actor
 ) -> None:
     maak(seeded, invoerder, ADA)

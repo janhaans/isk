@@ -120,6 +120,39 @@ def resolve_server_naam(huidig: Veld[str], naam: str, voorstel: str | None) -> V
     return override(replace(huidig, afgeleide_waarde=voorstel), naam)
 
 
+def settle_name_choices(
+    huidig: VmState | None, naam: str, keuzes: Keuzes, regelset: Regelset, refdata: ReferenceData
+) -> dict[str, str | None]:
+    """DR-005, besluit 1.7: OS en Omgeving die uit Server_naam volgen, zijn geen overschrijving.
+
+    De gebruiker kiest OS en Omgeving vóór de naam, om een voorstel te krijgen. Levert de naam
+    dezelfde waarde op, dan is het veld automatisch. Een veld dat al overschreven was, blijft
+    dat tot het bewust wordt teruggezet (AR-3).
+
+    Args:
+        huidig: De opgeslagen VM, of None bij een nieuwe.
+        naam: De ingevoerde Server_naam.
+        keuzes: De handmatige keuzes per veld.
+        regelset: Regelset van het eigenaar-product.
+        refdata: Actuele referentiedata.
+
+    Returns:
+        De keuzes, met None (automatisch) waar de naam dezelfde waarde geeft.
+    """
+    uit_naam: Keuzes = {
+        "os": derive_os(derive_platform(naam, regelset, refdata), refdata),
+        "omgeving": derive_omgeving(naam, regelset),
+    }
+
+    def automatisch(veld: str, keuze: str | None) -> bool:
+        if veld not in uit_naam or keuze != uit_naam[veld]:
+            return False
+        oud: Veld[str] = getattr(huidig, veld) if huidig else Veld()
+        return oud.status is not VeldStatusCode.OVERSCHREVEN
+
+    return {veld: None if automatisch(veld, k) else k for veld, k in keuzes.items()}
+
+
 def _resolve_omgeving(
     veld: Veld[str], afgeleid: Omgeving | None, keuze: str | None, tabblad: str | None
 ) -> Veld[str]:

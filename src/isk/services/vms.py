@@ -15,9 +15,8 @@ from isk.domain.codes import AuditActie, Niveau, Omgeving, Rol, VeldStatusCode
 from isk.domain.conventions.server_name import normalize_server_name
 from isk.domain.derivation.vm import (
     ServerNameProposal,
-    derive_os,
+    platform_for_os,
     propose_server_name,
-    vm_platforms,
 )
 from isk.domain.overrides import Veld
 from isk.domain.validation.findings import Bevinding, can_save, fout
@@ -28,6 +27,7 @@ from isk.domain.vm_state import (
     current_choices,
     derive_vm,
     resolve_server_naam,
+    settle_name_choices,
     vm_waits_for,
 )
 from isk.persistence.models import Product, Vm
@@ -67,9 +67,9 @@ class VmInvoer:
 
     Attributes:
         server_naam: De naam.
-        platform: Keuze voor het voorstel (DR-005).
         alias: Keuze voor het voorstel (rol, RD-06).
-        gekozen_omgeving: Omgeving voor het voorstel; geldt ook als de naam er geen oplevert.
+        gekozen_omgeving: Omgeving van het tabblad; geldt zolang de gebruiker geen omgeving
+            kiest en de naam er geen oplevert (DR-007).
         keuzes: Handmatige waarde per veld uit `VM_AFGELEID`.
         beheer: Beheer (Q-10: geen standaardwaarde).
         os_versie: OS_versie.
@@ -77,7 +77,6 @@ class VmInvoer:
     """
 
     server_naam: str = ""
-    platform: str | None = None
     alias: str | None = None
     gekozen_omgeving: str = Omgeving.O.value
     keuzes: Mapping[str, str | None] | None = None
@@ -226,14 +225,24 @@ def list_vms(factory: sessionmaker[Session], product_code: str, omgeving: Omgevi
 
 
 def _propose(
-    context: VmContext, eigenaar: Eigenaar, invoer: VmInvoer, eigen_naam: str | None
+    context: VmContext, eigenaar: Eigenaar, invoer: VmInvoer, huidig: VmState | None
 ) -> ServerNameProposal:
+    """DR-005: voorstel uit OS en Omgeving: de keuze, anders de naam, anders het tabblad."""
+    eigen_naam = huidig.naam if huidig else None
+    basis = VmState(server_naam=Veld(waarde=invoer.server_naam))
+    tabblad = invoer.gekozen_omgeving
+    keuzes = invoer.keuzes or {}
+    effectief = derive_vm(basis, keuzes, eigenaar, context.refdata, tabblad=tabblad)
+    os = effectief.os.waarde
+    platform = platform_for_os(os, context.refdata)
+    if os and platform is None:
+        melding = f"OS {_label(context.refs, 'os', os)} heeft geen platform (RD-10)"
+        return ServerNameProposal(None, melding)
     namen = set(context.session.scalars(select(Vm.server_naam))) - {eigen_naam}
-    platform = invoer.platform if invoer.platform in vm_platforms(context.refdata) else None
     return propose_server_name(
         platform,
         invoer.alias,
-        Omgeving(invoer.gekozen_omgeving),
+        effectief.omgeving_code,
         eigenaar.kavel,
         bestaande_namen=namen,
         regelset=eigenaar.regelset,
@@ -287,11 +296,20 @@ def _os_version_errors(
     return []
 
 
+def _settled(
+    context: VmContext, eigenaar: Eigenaar, invoer: VmInvoer, huidig: VmState | None
+) -> VmInvoer:
+    keuzes = settle_name_choices(
+        huidig, invoer.server_naam, invoer.keuzes or {}, eigenaar.regelset, context.refdata
+    )
+    return replace(invoer, keuzes=keuzes)
+
+
 def _derive(
     context: VmContext, eigenaar: Eigenaar, invoer: VmInvoer, huidig: VmState | None
 ) -> tuple[VmState, ServerNameProposal]:
     basis = huidig or VmState()
-    voorstel = _propose(context, eigenaar, invoer, basis.naam or None)
+    voorstel = _propose(context, eigenaar, invoer, huidig)
     met_invoer = replace(
         basis,
         server_naam=resolve_server_naam(
@@ -322,6 +340,7 @@ def _checked_state(
     if fouten:
         # Eerst formeel geldige invoer (AR-10); daarna pas de regels.
         raise ValidationFailedError(fouten)
+    invoer = _settled(context, eigenaar, invoer, huidig)
     state, _ = _derive(context, eigenaar, invoer, huidig)
     fouten = [
         *_os_version_errors(context.refs, invoer, state, huidig),
@@ -350,7 +369,6 @@ def _normalize(invoer: VmInvoer) -> VmInvoer:
 def _invoer_from(state: VmState) -> VmInvoer:
     return VmInvoer(
         server_naam=state.naam,
-        platform=state.platform,
         alias=state.alias,
         gekozen_omgeving=state.omgeving.waarde or Omgeving.O.value,
         keuzes=current_choices(state),
@@ -390,12 +408,9 @@ def _choice_lists(
     lijsten = {
         veld: to_choices(refs.items(veld), huidige_code(veld)) for veld in (*KEUZEVELDEN, "alias")
     }
-    toegestaan = vm_platforms(context.refdata)
-    platforms = [i for i in refs.items("platform") if i.code in toegestaan]
     versies = _os_versions(refs, os, huidig)
     return {
         **lijsten,
-        "platform": to_choices(platforms, huidige_code("platform")),
         "os_versie": to_choices(versies, huidige_code("os_versie")),
     }
 
@@ -437,14 +452,14 @@ def vm_form(  # noqa: PLR0913 - invoer, VM en "overnemen" bepalen samen het form
         ongeldig = {b.veld for b in _choice_errors(context.refs, invoer, huidig)}
         keuzes = {v: None if v in ongeldig else k for v, k in (invoer.keuzes or {}).items()}
         invoer = replace(invoer, keuzes=keuzes)
-        voorstel = _propose(context, eigenaar, invoer, vm.server_naam if vm else None)
+        voorstel = _propose(context, eigenaar, invoer, huidig)
         if overnemen and voorstel.server_naam:
             invoer = replace(invoer, server_naam=voorstel.server_naam)
+        if invoer.server_naam:
+            invoer = _settled(context, eigenaar, invoer, huidig)
         met_naam = replace(invoer, server_naam=invoer.server_naam or voorstel.server_naam or "")
         state, _ = _derive(context, eigenaar, met_naam, huidig)
-        # Zonder rol is er nog geen naam, maar het gekozen platform bepaalt het OS al (DR-008).
-        os = state.os.waarde or derive_os(invoer.platform, context.refdata)
-        keuzelijsten = _choice_lists(context, os, huidig)
+        keuzelijsten = _choice_lists(context, state.os.waarde, huidig)
         if invoer.os_versie not in {k.code for k in keuzelijsten["os_versie"]}:
             # De eerder gekozen versie past niet meer bij het OS: opnieuw kiezen.
             invoer, state = replace(invoer, os_versie=None), replace(state, os_versie=None)
@@ -452,6 +467,8 @@ def vm_form(  # noqa: PLR0913 - invoer, VM en "overnemen" bepalen samen het form
         afgeleid = {
             v: _label(context.refs, v, getattr(state, v).afgeleide_waarde) for v in VM_AFGELEID
         }
+        if not afgeleid["omgeving"]:  # DR-007: dan geldt de omgeving van het tabblad.
+            afgeleid["omgeving"] = _label(context.refs, "omgeving", invoer.gekozen_omgeving)
         return VmForm(
             product_code=product.product_code,
             versie_teller=product.versie_teller,
@@ -465,7 +482,7 @@ def vm_form(  # noqa: PLR0913 - invoer, VM en "overnemen" bepalen samen het form
             wacht_op=vm_waits_for(state, eigenaar) if met_naam.server_naam else {},
             bevindingen=_name_findings(context, state, eigenaar) if invoer.server_naam else (),
             producten=tuple(p.product_code for ps in gekoppeld.values() for p in ps),
-            versies_van=_label(context.refs, "os", os) or None,
+            versies_van=_label(context.refs, "os", state.os.waarde) or None,
         )
 
 

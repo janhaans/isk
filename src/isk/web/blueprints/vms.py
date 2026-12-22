@@ -68,7 +68,6 @@ def index(product_code: str) -> str:
 def _invoer() -> VmInvoer:
     return VmInvoer(
         server_naam=text_value("server_naam") or "",
-        platform=text_value("platform"),
         alias=text_value("alias"),
         gekozen_omgeving=_omgeving().value,
         keuzes={veld: text_value(veld) for veld in AFLEIDBARE_VELDEN},
