@@ -88,18 +88,40 @@ def test_dr005_velden_zijn_al_ingevuld_zonder_volgnummer(seeded: Fabriek, invoer
 
 
 def test_fr040_dr005_bezet_volgnummer_wordt_geweigerd(seeded: Fabriek, invoerder: Actor) -> None:
-    maak(seeded, invoerder, ADA, DEL)
-    vm(seeded, invoerder, "tstdel", "MS-APPP-A01")  # ook bij een ander product telt mee
+    maak(seeded, invoerder, ADA)
+    vm(seeded, invoerder, "tstada", "MS-APPP-A01")
     formulier = vm_form(seeded, invoerder, "tstada", _nieuw("01"))
     (bevinding,) = (b for b in formulier.bevindingen if b.niveau is Niveau.FOUT)
     assert "Volgnummer is niet vrij: Server_naam MS-APPP-A01 bestaat al" in bevinding.melding
     assert "Eerstvolgende vrije nummer: 02" in bevinding.melding
+    assert formulier.bestaand is None  # al van dit product: er valt niets te koppelen
     with pytest.raises(ValidationFailedError, match="niet vrij"):
-        add_vm(seeded, invoerder, "tstada", _nieuw("01"), versie_teller=1)
+        add_vm(seeded, invoerder, "tstada", _nieuw("01"), versie_teller=2)
     assert vm_namen(seeded) == {"MS-APPP-A01"}
-    add_vm(seeded, invoerder, "tstada", _nieuw("02"), versie_teller=1)
+    add_vm(seeded, invoerder, "tstada", _nieuw("02"), versie_teller=2)
     andere_rol = vm_form(seeded, invoerder, "tstada", _nieuw("01", alias="WEB"))
     assert andere_rol.bevindingen == ()  # vrij per combinatie van OS, rol, omgeving en kavel
+
+
+@pytest.mark.parametrize("naam", ["", "ms-appp-a01"])
+def test_fr042_bestaande_vm_van_ander_product_is_te_koppelen_vanuit_toevoegen(
+    seeded: Fabriek, invoerder: Actor, naam: str
+) -> None:
+    maak(seeded, invoerder, ADA, DEL)
+    vm_id = vm(seeded, invoerder, "tstdel", "MS-APPP-A01")
+    invoer = _nieuw("01", server_naam=naam)
+    formulier = vm_form(seeded, invoerder, "tstada", invoer)
+    assert formulier.bevindingen == ()  # nog geen fout: het kan dezelfde VM zijn
+    bestaand = formulier.bestaand
+    assert bestaand is not None
+    assert (bestaand.id, bestaand.naam) == (vm_id, "MS-APPP-A01")
+    assert (bestaand.producten, bestaand.omgevingen) == (("tstdel",), ("P",))
+    with pytest.raises(ValidationFailedError, match="bestaat al"):  # geen tweede VM met die naam
+        add_vm(seeded, invoerder, "tstada", invoer, versie_teller=1)
+    link_object(seeded, invoerder, VM_SOORT, "tstada", bestaand.id, versie_teller=1)
+    assert rij(seeded, "tstada", "P", "MS-APPP-A01").producten == ("tstada", "tstdel")
+    assert vm_namen(seeded) == {"MS-APPP-A01"}
+    assert vm_form(seeded, invoerder, "tstada", invoer).bestaand is None
 
 
 @pytest.mark.parametrize("nummer", ["0", "100", "A1"])

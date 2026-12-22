@@ -8,6 +8,7 @@ from isk.services.errors import ConfirmationError, ValidationFailedError
 from isk.services.file_shares import (
     FileShareInvoer,
     add_file_share,
+    existing_file_share,
     get_file_share,
     list_file_shares,
     update_file_share,
@@ -55,6 +56,7 @@ def _form(
         invoer=invoer,
         object_id=object_id,
         omgevingen=list(Omgeving),
+        soort=FILE_SHARE_SOORT,
         **context,
     )
 
@@ -72,8 +74,16 @@ def _save(product_code: str, object_id: int | None) -> Response | str:
                 factory, actor, product_code, object_id, invoer, versie_teller=teller
             )
     except ValidationFailedError as exc:
+        nieuw = object_id is None
         return _form(
-            product_code, invoer, object_id, versie_teller=teller, bevindingen=exc.bevindingen
+            product_code,
+            invoer,
+            object_id,
+            versie_teller=teller,
+            bevindingen=exc.bevindingen,
+            bestaand=existing_file_share(factory, product_code, invoer.file_share)
+            if nieuw
+            else None,
         )
     flash(f"File Share {naam} is opgeslagen.", "succes")
     return redirect(_tab_url(product_code))
@@ -124,7 +134,7 @@ def link(product_code: str) -> Response | str:
         De zoekpagina of een doorverwijzing naar het tabblad.
     """
     if request.method == "POST":
-        naam = link_object(
+        share = link_object(
             sessions(),
             current_actor(),
             FILE_SHARE_SOORT,
@@ -132,7 +142,7 @@ def link(product_code: str) -> Response | str:
             int_value("object_id"),
             versie_teller=int_value("versie_teller"),
         )
-        flash(f"File Share {naam} is gekoppeld.", "succes")
+        flash(f"File Share {share.naam} is gekoppeld.", "succes")
         return redirect(_tab_url(product_code))
     zoekterm = request.args.get("q", "")
     return render_template(

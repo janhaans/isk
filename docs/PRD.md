@@ -3,10 +3,16 @@
 | Kenmerk | Waarde |
 |-|-|
 | Document | PRD Infrastamkaart-applicatie |
-| Versie | 1.10 |
+| Versie | 1.11 |
 | Datum | 2026-12-22 |
 | Status | Concept; alle open vragen beantwoord |
 | Bronnen | `docs/ISK_data_v2.md` (leidend datamodel), `docs/Prompt_PRD_Infrastamkaart.md` (beslissingen B-1 t/m B-11), `Template_Infrastamkaart_v0.51.xlsx` (alleen referentie, niet geraadpleegd) |
+
+**Wijzigingen in versie 1.11** (besluit van de opdrachtgever, 2026-12-22):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Bestaande VM koppelen vanuit "VM toevoegen" | Is een ingevoerde Server_naam al in gebruik bij een ander product, dan is dat alleen een fout als het om een andere VM gaat. Draait het product op dezelfde VM, dan moet het daaraan gekoppeld kunnen worden. | Het formulier meldt dat de VM bestaat, met omgeving en producten, en biedt een knop om haar meteen te koppelen. Een tweede VM met dezelfde naam blijft onmogelijk. US-03.02, FR-041, FR-042 en DR-005 aangepast; geldt via FR-046 ook voor File Shares. |
 
 **Wijzigingen in versie 1.10** (besluit van de opdrachtgever, 2026-12-22):
 
@@ -329,6 +335,7 @@ Epics:
 
 **US-03.02 Bestaande VM delen.** Als invoerder wil ik een VM van een ander product aan mijn product koppelen.
 - *Gegeven* VM `MS-DBSP-A01` hoort bij product `ada`, *wanneer* ik hem via "Bestaande VM koppelen" aan product `dmo` koppel, *dan* toont de VM-detailpagina beide producten en is de VM niet gedupliceerd.
+- *Gegeven* VM `MS-WEBO-A01` hoort bij product `abc`, *wanneer* ik bij product `cef` een VM toevoeg waarvan de naam op `MS-WEBO-A01` uitkomt, *dan* meldt het formulier dat deze VM al bestaat en kan ik haar met één knop aan `cef` koppelen, of een ander volgnummer kiezen.
 
 **US-03.03 Database toevoegen in alle omgevingen.** Als invoerder wil ik een database in één handeling in O, T, A en P aanmaken.
 - *Gegeven* product `ada` zonder databases, *wanneer* ik een MSSQL OLTP-database toevoeg en "In alle vier de omgevingen aanmaken" aangevinkt laat, *dan* ontstaan `ADA_DEV`, `ADA_TST`, `ADA_ACC`, `ADA_PRD` met RDBMS_licentie Standard, en ontstaan in A en P de AG's `ADA_AG` met listeners `ADA_AGLA` resp. `ADA_AGLP` (poort 1433).
@@ -468,8 +475,8 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | ID | Requirement | Prio | Herkomst |
 |-|-|-|-|
 | FR-040 | VM: velden volgens v2 §3.3 en §6.3.2. Een VM wordt eenmalig vastgelegd (`Server_naam` globaal uniek) en kan aan 1..n producten gekoppeld zijn. | M | v2 §3.3, P |
-| FR-041 | Bij het toevoegen van een VM kiest de gebruiker OS, rol (alias) en omgeving (standaard die van het tabblad), elk één keer op het formulier; het platform (`MS` of `LX`) volgt uit het OS (RD-10). De gebruiker vult het volgnummer zelf in; de applicatie stelt daarmee `Server_naam` samen en weigert een volgnummer dat niet vrij is (DR-005). De gebruiker kan ook een vrije naam invoeren; die wordt gevalideerd (VR-004 t/m VR-007). | M | B-3, v2 NC-01 |
-| FR-042 | "Bestaande VM koppelen": zoeken op `Server_naam` en een bestaande VM aan het product koppelen. Ontkoppelen verwijdert de VM alleen als geen enkel product hem meer gebruikt en de gebruiker dat bevestigt. De knop heet "Verwijderen" als geen ander product de VM gebruikt en anders "Ontkoppelen"; het bevestigingsscherm noemt het gevolg en bij ontkoppelen de producten waarvoor de VM blijft bestaan. | M | P (veel-op-veel), besluit 1.9 |
+| FR-041 | Bij het toevoegen van een VM kiest de gebruiker OS, rol (alias) en omgeving (standaard die van het tabblad), elk één keer op het formulier; het platform (`MS` of `LX`) volgt uit het OS (RD-10). De gebruiker vult het volgnummer zelf in; de applicatie stelt daarmee `Server_naam` samen en weigert een volgnummer dat niet vrij is (DR-005). Is de naam van een VM van een ander product, dan biedt het formulier aan die VM te koppelen (FR-042). De gebruiker kan ook een vrije naam invoeren; die wordt gevalideerd (VR-004 t/m VR-007). | M | B-3, v2 NC-01 |
+| FR-042 | "Bestaande VM koppelen": zoeken op `Server_naam` en een bestaande VM aan het product koppelen. Hetzelfde kan vanuit "VM toevoegen" zodra de ingevoerde naam van een bestaande VM van een ander product is. Een gekoppelde VM houdt haar eigen omgeving; na het koppelen opent het tabblad van die omgeving. Ontkoppelen verwijdert de VM alleen als geen enkel product hem meer gebruikt en de gebruiker dat bevestigt. De knop heet "Verwijderen" als geen ander product de VM gebruikt en anders "Ontkoppelen"; het bevestigingsscherm noemt het gevolg en bij ontkoppelen de producten waarvoor de VM blijft bestaan. | M | P (veel-op-veel), besluit 1.9, 1.11 |
 | FR-043 | Een VM hoort bij precies één omgeving (kolom `vm.omgeving`, O/T/A/P). Servers met omgevingsdeel `OTA` of `B` geven een waarschuwing (VR-020); de omgeving is dan de omgeving die de gebruiker kiest. | M | v2 §3.3, Q-01 |
 | FR-044 | `DFW_tag` bestaat in het datamodel, wordt in invoerschermen niet getoond en in de ISK-weergave/PDF niet opgenomen; in het datamodeloverzicht (docs) gemarkeerd als "toekomstig". | M | B-11 |
 | FR-045 | `IP` bestaat in het datamodel (State Live, Bron Zabbix), is in v1 alleen-lezen en leeg, en wordt in de UI getoond als "— (koppeling Zabbix on hold)". | M | P, v2 §3.3 |
@@ -943,7 +950,7 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 
 #### DR-005 Server_naam samenstellen
 - **Invoer:** OS (keuze, anders uit de al ingevoerde naam), waaruit het platform volgt (het eerste platform in RD-10 met dat OS: Windows → `MS`, Ubuntu → `LX`), alias (keuze uit RD-06), omgeving (keuze, anders uit de al ingevoerde naam, anders het tabblad waarin de VM wordt toegevoegd), volgnummer (handmatig), kavel-letter van de kavel van het product (KT-01), bestaande Server_namen; NC-01 uit de regelset.
-- **Uitvoer:** `{PLATFORM}-{ALIAS}{OMGEVING}-{KAVEL}{VOLGNUMMER}` in hoofdletters, waarbij VOLGNUMMER het ingevoerde nummer is, aangevuld met voorloopnullen (`1` → `01`). Het nummer is vrij als de samengestelde naam nog niet bestaat, bij welk product dan ook; anders wordt opslaan geweigerd: "Volgnummer is niet vrij: Server_naam {naam} bestaat al." Als hulp toont het formulier het eerstvolgende vrije nummer. Alleen bij het toevoegen; de naam van een bestaande VM wijzigt niet vanzelf.
+- **Uitvoer:** `{PLATFORM}-{ALIAS}{OMGEVING}-{KAVEL}{VOLGNUMMER}` in hoofdletters, waarbij VOLGNUMMER het ingevoerde nummer is, aangevuld met voorloopnullen (`1` → `01`). Het nummer is vrij als de samengestelde naam nog niet bestaat, bij welk product dan ook; anders wordt opslaan geweigerd: "Volgnummer is niet vrij: Server_naam {naam} bestaat al." Is het een VM van een ander product, dan biedt het formulier aan haar te koppelen (FR-042). Als hulp toont het formulier het eerstvolgende vrije nummer. Alleen bij het toevoegen; de naam van een bestaande VM wijzigt niet vanzelf.
 - **Voorbeelden:** Windows, APP, P, Algemeen (A), 1 → `MS-APPP-A01`. Bestaat `MS-APPP-A01` al → geweigerd, met 02 als eerstvolgende vrije nummer. Ubuntu, DBS, A, ZorgTSP (UZI) (U), 01 → `LX-DBSA-U01`.
 - **Ontbrekende invoer:** OS, alias of volgnummer ontbreekt → geen naam, met de melding "Wacht op: …"; ontbreekt alleen het volgnummer, dan worden Tier, Tenant, AD_domain en de andere velden al wel ingevuld. Een volgnummer dat geen getal van 01 t/m 99 is → geweigerd. OS zonder platform in RD-10 → geen naam, met de melding "OS {os} heeft geen platform in de referentiedata". Kavel zonder kavel-letter → geen naam, met de melding "Kavel heeft geen kavel-letter".
 - **Overschrijving:** de gebruiker mag een andere naam invoeren; VR-004 t/m VR-007 en VR-020 gelden en het volgnummer telt dan niet mee. Status `overschreven`; een samengestelde naam krijgt `voorstel_overgenomen`. Een gekozen OS of Omgeving die ook uit de naam volgt, is geen overschrijving en blijft `automatisch`; een veld dat al overschreven was, blijft dat (AR-3).

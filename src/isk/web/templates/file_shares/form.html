@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_koppelen.html" import koppel_voorstel, koppel_formulier %}
 {% block title %}{{ 'File Share wijzigen' if object_id else 'File Share toevoegen' }}{% endblock %}
 {% block content %}
 <h1>{{ pagina.product_code }} — {{ 'File Share wijzigen' if object_id else 'File Share toevoegen' }}</h1>
@@ -6,6 +7,10 @@
 <p class="melding melding-waarschuwing">Deze File Share wordt gedeeld door {{ r.producten | join(', ') }}. Een wijziging geldt voor al deze producten.</p>
 {% endfor %}
 {% with kop='Opslaan is niet gelukt' %}{% include "_bevindingen.html" %}{% endwith %}
+{% if bestaand %}
+{{ koppel_voorstel(bestaand, soort, pagina.product_code, 'Kies dan een andere naam.') }}
+{{ koppel_formulier(url_for('file_shares.link', product_code=pagina.product_code), versie_teller) }}
+{% endif %}
 <form method="post" class="formulier">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="versie_teller" value="{{ versie_teller }}">

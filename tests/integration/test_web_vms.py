@@ -10,6 +10,7 @@ from tests.integration.conftest import make_actor
 from tests.integration.vm_helpers import (
     ADA,
     DEL,
+    SHARE,
     Fabriek,
     deel_share,
     deel_vm,
@@ -155,6 +156,41 @@ def test_fr042_koppelen_en_ontkoppelen_via_schermen(client: FlaskClient, seeded:
     assert "bevestig dat de VM wordt verwijderd" in onbevestigd
     _post(client, los, versie_teller=teller(seeded, "tstdel"), bevestigd="ja")
     assert "VM MS-DBSP-A01 is verwijderd." in _tekst(client.get(ander))
+
+
+def test_fr042_koppelen_vanuit_vm_toevoegen(client: FlaskClient, seeded: Fabriek) -> None:
+    vm_id = vm(seeded, make_actor(seeded, Rol.INVOERDER), "tstdel", "MS-WEBO-A01")
+    knop = f'form="koppelformulier" name="object_id" value="{vm_id}"'
+    keuze = {"os": "WINDOWS", "alias": "WEB", "omgeving_tab": "O", "versie_teller": 1}
+    vrij = _tekst(_post(client, f"{VMS}/nieuw", actie="verversen", volgnummer="02", **keuze))
+    assert 'id="koppelvoorstel"' not in vrij
+    bezet = _tekst(_post(client, f"{VMS}/nieuw", actie="verversen", volgnummer="01", **keuze))
+    assert knop in bezet
+    assert "in omgeving O en wordt gebruikt door tstdel" in bezet
+    assert "02 is vrij" in bezet
+    assert ">Fout<" not in bezet
+    assert "voldoet aan de naamgevingsconventie" not in bezet
+    geweigerd = _tekst(_post(client, f"{VMS}/nieuw", actie="opslaan", volgnummer="01", **keuze))
+    assert "Opslaan is niet gelukt" in geweigerd
+    assert knop in geweigerd
+    # Ook vanaf een ander tabblad opent daarna de omgeving waarin de VM staat.
+    antwoord = _post(client, f"{VMS}/koppelen", object_id=vm_id, versie_teller=1, omgeving_tab="P")
+    assert antwoord.location.endswith("omgeving_tab=O")
+    tabel = _tekst(client.get(antwoord.location))
+    assert "VM MS-WEBO-A01 is gekoppeld en staat in omgeving O." in tabel
+    assert "tstada, tstdel" in tabel
+
+
+def test_fr046_koppelen_vanuit_file_share_toevoegen(client: FlaskClient, seeded: Fabriek) -> None:
+    share_id = share(seeded, make_actor(seeded, Rol.INVOERDER), "tstdel")
+    invoer = {"file_share": SHARE, "omgevingen": "O"}
+    pagina = _tekst(_post(client, f"{SHARES}/nieuw", versie_teller=1, **invoer))
+    assert f'name="object_id" value="{share_id}"' in pagina
+    assert "in omgeving O, P en wordt gebruikt door tstdel" in pagina
+    _post(client, f"{SHARES}/koppelen", object_id=share_id, versie_teller=1)
+    pagina = _tekst(_post(client, f"{SHARES}/nieuw", versie_teller=2, **invoer))
+    assert "bestaat al." in pagina
+    assert 'id="koppelvoorstel"' not in pagina
 
 
 def test_fr042_knop_heet_verwijderen_of_ontkoppelen_naar_wat_er_gebeurt(

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "products/_select.html" import select, bijwerk_attributen, bijwerk_knop %}
+{% from "_koppelen.html" import koppel_voorstel, koppel_formulier %}
 {% block title %}{{ 'VM wijzigen' if f.vm_id else 'VM toevoegen' }}{% endblock %}
 {% macro afleidbaar(veld, label) %}
 {{ select(veld, label, f.keuzelijsten[veld], f.invoer.keuze(veld),
@@ -38,8 +39,12 @@
       <p class="uitleg" id="server_naam-uitleg">{% if f.vm_id %}De naam wijzigt niet vanzelf mee met OS of Omgeving.{% else %}{{ (f.opbouw.melding ~ '.') if f.opbouw.melding and not f.invoer.server_naam else '' }} Typ zelf een naam om af te wijken; dat mag, met een waarschuwing.{% endif %}</p>
     </div>
   </fieldset>
+  {% if f.bestaand %}
+  {{ koppel_voorstel(f.bestaand, soort, f.product_code,
+                     ('Kies dan een ander volgnummer; ' ~ f.opbouw.vrij_volgnummer ~ ' is vrij.') if f.opbouw.vrij_volgnummer and not f.invoer.server_naam else 'Kies dan een andere naam.') }}
+  {% endif %}
   {% with bevindingen=f.bevindingen, kop='Controle van deze VM' %}{% include "_bevindingen.html" %}{% endwith %}
-  {% if f.naam and not f.bevindingen %}<p class="uitleg">✓ De naam voldoet aan de naamgevingsconventie.</p>{% endif %}
+  {% if f.naam and not f.bevindingen and not f.bestaand %}<p class="uitleg">✓ De naam voldoet aan de naamgevingsconventie.</p>{% endif %}
   {{ bijwerk_knop('Formulier bijwerken') }}
   <fieldset>
     <legend>Afgeleide velden (automatisch of handmatig)</legend>
@@ -65,4 +70,5 @@
     <a href="{{ url_for('vms.index', product_code=f.product_code, omgeving_tab=f.invoer.gekozen_omgeving) }}">Annuleren</a>
   </div>
 </form>
+{% if not f.vm_id %}{{ koppel_formulier(url_for('vms.link', product_code=f.product_code), versie_teller or f.versie_teller) }}{% endif %}
 {% endblock %}

@@ -8,8 +8,8 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from isk.domain.codes import AuditActie, Rol
-from isk.persistence.models import Product, Vm
+from isk.domain.codes import AuditActie, Omgeving, Rol
+from isk.persistence.models import FileShare, Product, Vm
 from isk.persistence.repositories import sharing as repo
 from isk.persistence.repositories.sharing import GedeeldObject, Soort
 from isk.services.aggregate import (
@@ -33,11 +33,12 @@ ZOEK_LIMIET = 50
 
 @dataclass(frozen=True)
 class Gevonden:
-    """Een zoekresultaat bij "Bestaande VM/File Share koppelen" (FR-042)."""
+    """Een bestaande VM of File Share die te koppelen is of net gekoppeld is (FR-042)."""
 
     id: int
     naam: str
     producten: tuple[str, ...]
+    omgevingen: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -167,6 +168,52 @@ def link_doel(soort: Soort, naam: str, object_id: int, product: Product) -> Audi
     )
 
 
+def environments(obj: GedeeldObject) -> tuple[str, ...]:
+    """Geef de omgevingen van een object: één bij een VM, één of meer bij een File Share.
+
+    Args:
+        obj: De VM of File Share.
+
+    Returns:
+        De omgevingscodes, in de volgorde O, T, A, P.
+    """
+    if isinstance(obj, FileShare):
+        gekozen = {o.omgeving for o in obj.omgevingen}
+        return tuple(o.value for o in Omgeving if o.value in gekozen)
+    return (obj.omgeving,)
+
+
+def _found(session: Session, soort: Soort, objecten: list[GedeeldObject]) -> tuple[Gevonden, ...]:
+    gekoppeld = repo.linked_products(session, soort, [o.id for o in objecten])
+    return tuple(
+        Gevonden(
+            o.id,
+            soort.naam(o),
+            tuple(p.product_code for p in gekoppeld.get(o.id, [])),
+            environments(o),
+        )
+        for o in objecten
+    )
+
+
+def linkable_object(session: Session, soort: Soort, product: Product, naam: str) -> Gevonden | None:
+    """FR-042: zoek het bestaande object met precies deze naam, om het te koppelen.
+
+    Args:
+        session: Open sessie.
+        soort: VM of File Share.
+        product: Het product.
+        naam: De naam die de gebruiker wil toevoegen.
+
+    Returns:
+        Het object, of None als de naam vrij is of het object al aan het product is gekoppeld.
+    """
+    obj = repo.find_by_name(session, soort, naam) if naam else None
+    if obj is None or repo.is_linked(session, soort, product.id, obj.id):
+        return None
+    return _found(session, soort, [obj])[0]
+
+
 def search_objects(
     factory: sessionmaker[Session], actor: Actor, soort: Soort, product_code: str, zoekterm: str
 ) -> tuple[Gevonden, ...]:
@@ -189,11 +236,7 @@ def search_objects(
         if not zoekterm:
             return ()
         objecten = repo.search_unlinked(session, soort, product.id, zoekterm, ZOEK_LIMIET)
-        gekoppeld = repo.linked_products(session, soort, [o.id for o in objecten])
-        return tuple(
-            Gevonden(o.id, soort.naam(o), tuple(p.product_code for p in gekoppeld.get(o.id, [])))
-            for o in objecten
-        )
+        return _found(session, soort, objecten)
 
 
 def link_object(  # noqa: PLR0913 - product, object en versie_teller horen bij de handeling.
@@ -204,7 +247,7 @@ def link_object(  # noqa: PLR0913 - product, object en versie_teller horen bij d
     object_id: int,
     *,
     versie_teller: int,
-) -> str:
+) -> Gevonden:
     """FR-042, FR-046: koppel een bestaande VM of File Share; de eigenaar blijft gelijk (A-06).
 
     Args:
@@ -216,7 +259,7 @@ def link_object(  # noqa: PLR0913 - product, object en versie_teller horen bij d
         versie_teller: De stand van het product op het scherm (NFR-021).
 
     Returns:
-        De naam van het object.
+        Het gekoppelde object.
 
     Raises:
         NotFoundError: als het product of object niet bestaat.
@@ -235,7 +278,7 @@ def link_object(  # noqa: PLR0913 - product, object en versie_teller horen bij d
         doel = link_doel(soort, naam, object_id, product)
         AuditWriter(session, actor).record(AuditActie.AANMAKEN, doel, nieuwe_waarde=naam)
         touch_products(session, [product], actor.gebruiker_id)
-        return naam
+        return _found(session, soort, [obj])[0]
 
 
 def unlink_preview(

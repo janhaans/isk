@@ -50,7 +50,7 @@ from isk.services.audit import AuditWriter
 from isk.services.choices import Keuze, item_label, to_choices
 from isk.services.context import Actor, require_role
 from isk.services.errors import NotFoundError, ServiceError, ValidationFailedError
-from isk.services.sharing import link_doel, linked_object
+from isk.services.sharing import Gevonden, link_doel, linkable_object, linked_object
 from isk.services.vm_aggregate import VmContext, store_vm, vm_findings
 
 MAX_LENGTE = {"server_naam": 30, "vlan": 100, "ad_domain": 10}
@@ -131,6 +131,7 @@ class VmForm:
     `versies_van` is het label van het OS waarvan de lijst OS_versie de versies toont, of None
     zolang het OS onbekend is. `naam` is de getypte of anders de samengestelde Server_naam;
     `opbouw` is leeg bij een bestaande VM, want haar naam wijzigt niet vanzelf (DR-005).
+    `bestaand` is de VM van een ander product die al zo heet en gekoppeld kan worden (FR-042).
     """
 
     product_code: str
@@ -147,6 +148,7 @@ class VmForm:
     bevindingen: tuple[Bevinding, ...]
     producten: tuple[str, ...]
     versies_van: str | None
+    bestaand: Gevonden | None
 
 
 @dataclass(frozen=True)
@@ -272,18 +274,14 @@ def _name_errors(
     naam = invoer.server_naam
     if not naam and opbouw.bezet:
         vrij = opbouw.vrij_volgnummer
-        advies = f"Eerstvolgende vrije nummer: {vrij}. " if vrij else "Alle nummers zijn bezet. "
-        melding = (
-            f"Volgnummer is niet vrij: Server_naam {opbouw.server_naam} bestaat al. {advies}"
-            "Gebruik 'Bestaande VM koppelen' om die VM te delen."
-        )
+        advies = f"Eerstvolgende vrije nummer: {vrij}." if vrij else "Alle nummers zijn bezet."
+        melding = f"Volgnummer is niet vrij: Server_naam {opbouw.server_naam} bestaat al. {advies}"
         return [fout("FR-040", melding, "volgnummer")]
     if naam:
         bestaand = find_by_name(context.session, VM, naam)
         if bestaand is None or bestaand.id == vm_id:
             return []
-        melding = f"Server_naam {naam} bestaat al. Gebruik 'Bestaande VM koppelen' om te delen."
-        return [fout("FR-040", melding, "server_naam")]
+        return [fout("FR-040", f"Server_naam {naam} bestaat al.", "server_naam")]
     if opbouw.server_naam:
         return []
     cijfers = eigenaar.regelset.server_naam.volgnummer_cijfers
@@ -515,6 +513,7 @@ def vm_form(
             # De eerder gekozen versie past niet meer bij het OS: opnieuw kiezen.
             invoer, state = replace(invoer, os_versie=None), replace(state, os_versie=None)
         gekoppeld = linked_products(session, VM, [vm.id]) if vm else {}
+        bestaand = linkable_object(session, VM, product, naam) if vm is None else None
         # Een ontbrekende naam is tijdens het invullen nog geen nuttige melding.
         begonnen = naam or (invoer.volgnummer and not opbouw.melding)
         afgeleid = {
@@ -534,12 +533,16 @@ def vm_form(
             labels=_labels(context.refs, state),
             afgeleid=afgeleid,
             wacht_op=vm_waits_for(state, eigenaar) if state.naam else {},
-            bevindingen=(
+            # Bestaat de VM al, dan is de vraag eerst of het dezelfde VM is (FR-042).
+            bevindingen=()
+            if bestaand
+            else (
                 *(_name_errors(context, eigenaar, invoer, opbouw, vm_id) if begonnen else ()),
                 *(_name_findings(context, state, eigenaar) if naam else ()),
             ),
             producten=tuple(p.product_code for ps in gekoppeld.values() for p in ps),
             versies_van=_label(context.refs, "os", state.os.waarde) or None,
+            bestaand=bestaand,
         )
 
 

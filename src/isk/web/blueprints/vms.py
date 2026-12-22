@@ -81,7 +81,7 @@ def _render_form(
     product_code: str, invoer: VmInvoer | None, vm_id: int | None, **context: object
 ) -> str:
     formulier = vm_form(sessions(), current_actor(), product_code, invoer, vm_id)
-    return render_template("vms/form.html", f=formulier, **context)
+    return render_template("vms/form.html", f=formulier, soort=VM_SOORT, **context)
 
 
 def _handle_form(product_code: str, vm_id: int | None) -> Response | str:
@@ -179,7 +179,7 @@ def link(product_code: str) -> Response | str:
         De zoekpagina of een doorverwijzing naar het tabblad.
     """
     if request.method == "POST":
-        naam = link_object(
+        vm = link_object(
             sessions(),
             current_actor(),
             VM_SOORT,
@@ -187,8 +187,9 @@ def link(product_code: str) -> Response | str:
             int_value("object_id"),
             versie_teller=int_value("versie_teller"),
         )
-        flash(f"VM {naam} is gekoppeld.", "succes")
-        return redirect(_tab_url(product_code, _omgeving().value))
+        (omgeving,) = vm.omgevingen
+        flash(f"VM {vm.naam} is gekoppeld en staat in omgeving {omgeving}.", "succes")
+        return redirect(_tab_url(product_code, omgeving))
     zoekterm = request.args.get("q", "")
     pagina = list_vms(sessions(), product_code, _omgeving())
     return render_template(

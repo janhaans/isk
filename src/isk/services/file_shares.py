@@ -27,7 +27,7 @@ from isk.services.aggregate import (
 from isk.services.audit import AuditDoel, AuditWriter
 from isk.services.context import Actor, require_role
 from isk.services.errors import NotFoundError, ValidationFailedError
-from isk.services.sharing import link_doel, linked_object
+from isk.services.sharing import Gevonden, environments, link_doel, linkable_object, linked_object
 
 MAX_FILE_SHARE = 260
 
@@ -61,11 +61,6 @@ class FileSharePage:
     rijen: tuple[FileShareRow, ...]
 
 
-def _omgevingen(share: FileShare) -> tuple[str, ...]:
-    aanwezig = {o.omgeving for o in share.omgevingen}
-    return tuple(o.value for o in Omgeving if o.value in aanwezig)
-
-
 def list_file_shares(factory: sessionmaker[Session], product_code: str) -> FileSharePage:
     """S-03, tabblad File Shares.
 
@@ -87,7 +82,7 @@ def list_file_shares(factory: sessionmaker[Session], product_code: str) -> FileS
             FileShareRow(
                 s.id,
                 s.file_share,
-                _omgevingen(s),
+                environments(s),
                 tuple(sorted(p.product_code for p in gekoppeld[s.id])),
                 session.get_one(Product, s.eigenaar_product_id).product_code,
             )
@@ -116,7 +111,26 @@ def get_file_share(
     """
     with factory() as session:
         share = _share(session, find_product(session, product_code), file_share_id)
-        return FileShareInvoer(share.file_share, _omgevingen(share))
+        return FileShareInvoer(share.file_share, environments(share))
+
+
+def existing_file_share(
+    factory: sessionmaker[Session], product_code: str, naam: str
+) -> Gevonden | None:
+    """FR-042, FR-046: zoek de File Share van een ander product die al zo heet.
+
+    Args:
+        factory: Sessiefabriek.
+        product_code: Het product.
+        naam: De ingevoerde File_Share.
+
+    Returns:
+        De File Share om te koppelen, of None.
+    """
+    with factory() as session:
+        return linkable_object(
+            session, FILE_SHARE, find_product(session, product_code), naam.strip()
+        )
 
 
 def _share(session: Session, product: Product, file_share_id: int) -> FileShare:
@@ -138,11 +152,7 @@ def _refuse_errors(
     else:
         bestaand = find_by_name(session, FILE_SHARE, naam)
         if bestaand is not None and bestaand.id != file_share_id:
-            melding = (
-                f"File_Share {naam} bestaat al. Gebruik 'Bestaande File Share koppelen' om te "
-                "delen."
-            )
-            fouten.append(fout("FR-046", melding, "file_share"))
+            fouten.append(fout("FR-046", f"File_Share {naam} bestaat al.", "file_share"))
     if not omgevingen:
         fouten.append(fout("FR-046", "Kies minstens één omgeving.", "omgeving"))
     elif set(omgevingen) - {o.value for o in Omgeving}:
@@ -209,7 +219,7 @@ def add_file_share(
             AuditActie.WIJZIGEN,
             _doel(share, product),
             veld="omgeving",
-            nieuwe_waarde=", ".join(_omgevingen(share)),
+            nieuwe_waarde=", ".join(environments(share)),
         )
         doel = link_doel(FILE_SHARE, naam, share.id, product)
         audit.record(AuditActie.AANMAKEN, doel, nieuwe_waarde=naam)
@@ -250,10 +260,10 @@ def update_file_share(  # noqa: PLR0913 - File Share, invoer en versie_teller ho
         product = open_for_change(session, product_code, versie_teller)
         share = _share(session, product, file_share_id)
         _refuse_errors(session, naam, invoer.omgevingen, file_share_id)
-        oud = {"file_share": share.file_share, "omgeving": ", ".join(_omgevingen(share))}
+        oud = {"file_share": share.file_share, "omgeving": ", ".join(environments(share))}
         share.file_share = naam
         _set_environments(share, invoer.omgevingen)
-        nieuw = {"file_share": naam, "omgeving": ", ".join(_omgevingen(share))}
+        nieuw = {"file_share": naam, "omgeving": ", ".join(environments(share))}
         if oud == nieuw:
             return naam
         share.gewijzigd_door = actor.gebruiker_id
