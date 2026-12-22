@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "products/_select.html" import select, bijwerk_attributen %}
+{% from "products/_select.html" import select, bijwerk_attributen, bijwerk_knop %}
 {% block title %}{{ 'VM wijzigen' if f.vm_id else 'VM toevoegen' }}{% endblock %}
 {% macro afleidbaar(veld, label) %}
 {{ select(veld, label, f.keuzelijsten[veld], f.invoer.keuze(veld),
@@ -40,8 +40,7 @@
   </fieldset>
   {% with bevindingen=f.bevindingen, kop='Controle van deze VM' %}{% include "_bevindingen.html" %}{% endwith %}
   {% if f.naam and not f.bevindingen %}<p class="uitleg">✓ voldoet aan NC-01</p>{% endif %}
-  <p><button type="submit" name="actie" value="verversen" class="secundair" formnovalidate
-             hx-post="{{ request.path | urlencode }}">Formulier bijwerken</button></p>
+  {{ bijwerk_knop('Formulier bijwerken') }}
   <fieldset>
     <legend>Afgeleide velden (automatisch of handmatig)</legend>
     {{ afleidbaar('tier', 'Tier') }}

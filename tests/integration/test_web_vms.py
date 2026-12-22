@@ -7,7 +7,17 @@ import pytest
 from flask.testing import FlaskClient
 from sqlalchemy import Engine
 from tests.integration.conftest import make_actor
-from tests.integration.vm_helpers import ADA, DEL, Fabriek, maak, share, teller, vm
+from tests.integration.vm_helpers import (
+    ADA,
+    DEL,
+    Fabriek,
+    deel_share,
+    deel_vm,
+    maak,
+    share,
+    teller,
+    vm,
+)
 from tests.integration.web_helpers import csrf, login, make_app
 from werkzeug.test import TestResponse
 
@@ -144,7 +154,53 @@ def test_fr042_koppelen_en_ontkoppelen_via_schermen(client: FlaskClient, seeded:
     onbevestigd = _tekst(_post(client, los, versie_teller=teller(seeded, "tstdel")))
     assert "bevestig dat de VM wordt verwijderd" in onbevestigd
     _post(client, los, versie_teller=teller(seeded, "tstdel"), bevestigd="ja")
-    assert "ontkoppeld en verwijderd" in _tekst(client.get(ander))
+    assert "VM MS-DBSP-A01 is verwijderd." in _tekst(client.get(ander))
+
+
+def test_fr042_knop_heet_verwijderen_of_ontkoppelen_naar_wat_er_gebeurt(
+    client: FlaskClient, seeded: Fabriek
+) -> None:
+    actor = make_actor(seeded, Rol.INVOERDER)
+    vm_id = vm(seeded, actor, "tstada", "MS-DBSP-A01")
+    share_id = share(seeded, actor, "tstada")
+    paden = (f"{VMS}?omgeving_tab=P", SHARES)
+    schermen = (f"{VMS}/{vm_id}/ontkoppelen", f"{SHARES}/{share_id}/ontkoppelen")
+    for pad in paden:
+        pagina = _tekst(client.get(pad))
+        assert ">Verwijderen<" in pagina
+        assert ">Ontkoppelen<" not in pagina
+    for scherm in schermen:
+        pagina = _tekst(client.get(scherm))
+        assert ">Verwijderen</button>" in pagina
+        assert "verdwijnen definitief" in pagina
+    deel_vm(seeded, actor, "tstdel", vm_id)
+    deel_share(seeded, actor, "tstdel", share_id)
+    for pad in paden:
+        pagina = _tekst(client.get(pad))
+        assert ">Ontkoppelen<" in pagina
+        assert ">Verwijderen<" not in pagina
+    for scherm in schermen:
+        pagina = _tekst(client.get(scherm))
+        assert ">Ontkoppelen</button>" in pagina
+        assert "blijft bestaan voor tstdel" in pagina
+
+
+@pytest.mark.parametrize(
+    ("pad", "knop"),
+    [
+        (f"{VMS}/nieuw", "Formulier bijwerken"),
+        ("/producten/nieuw", "Tenants van deze kavel tonen"),
+    ],
+)
+def test_fr056_bijwerkknop_alleen_zonder_javascript(
+    client: FlaskClient, pad: str, knop: str
+) -> None:
+    blokken = re.findall(r"<noscript>(.*?)</noscript>", _tekst(client.get(pad)), re.DOTALL)
+    assert [knop in blok for blok in blokken] == [True]
+    data = {"csrf_token": csrf(client), "actie": "verversen"}
+    htmx = _tekst(client.post(pad, data=data, headers={"HX-Request": "true"}))
+    assert 'id="formulier"' in htmx
+    assert knop not in htmx
 
 
 def test_fr046_file_share_via_schermen(client: FlaskClient, seeded: Fabriek) -> None:
@@ -182,7 +238,7 @@ def test_fr133_lezer_ziet_vms_zonder_knoppen(client: FlaskClient, seeded: Fabrie
     login(client, "DOMEIN\\lezer")
     pagina = _tekst(client.get(f"{VMS}?omgeving_tab=P"))
     assert "MS-APPP-A01" in pagina
-    for knop in ("VM toevoegen", "Wijzigen", "Ontkoppelen", "koppelen</a>"):
+    for knop in ("VM toevoegen", "Wijzigen", "Ontkoppelen", "Verwijderen", "koppelen</a>"):
         assert knop not in pagina
     assert "toevoegen" not in _tekst(client.get(SHARES))
     assert client.get(f"{VMS}/nieuw").status_code == 403

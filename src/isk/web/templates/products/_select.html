@@ -12,6 +12,14 @@
 </div>
 {% endmacro %}
 
+{# Vangnet zonder JavaScript (§9.1). Niet in een HTMX-antwoord: een verborgen knop zou daar de
+   standaardknop voor Enter worden. #}
+{% macro bijwerk_knop(tekst) %}
+{% if not request.headers.get('HX-Request') %}
+<noscript><p><button type="submit" name="actie" value="verversen" class="secundair" formnovalidate>{{ tekst }}</button></p></noscript>
+{% endif %}
+{% endmacro %}
+
 {# Attributen op <form>: een veld met hx-post vervangt alleen het formulier. #}
 {% macro bijwerk_attributen() -%}
 hx-target="#formulier" hx-select="#formulier" hx-swap="outerHTML" hx-sync="#formulier:replace" hx-vals='{"actie": "verversen"}'

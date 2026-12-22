@@ -3,10 +3,17 @@
 | Kenmerk | Waarde |
 |-|-|
 | Document | PRD Infrastamkaart-applicatie |
-| Versie | 1.8 |
+| Versie | 1.9 |
 | Datum | 2026-12-22 |
 | Status | Concept; alle open vragen beantwoord |
 | Bronnen | `docs/ISK_data_v2.md` (leidend datamodel), `docs/Prompt_PRD_Infrastamkaart.md` (beslissingen B-1 t/m B-11), `Template_Infrastamkaart_v0.51.xlsx` (alleen referentie, niet geraadpleegd) |
+
+**Wijzigingen in versie 1.9** (besluit van de opdrachtgever, 2026-12-22):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Verwijderen en ontkoppelen | De knop zegt wat er gebeurt: "Verwijderen" als alleen dit product de VM of File Share gebruikt, "Ontkoppelen" als een ander product hem ook gebruikt. | FR-042 aangevuld; geldt via FR-046 ook voor File Shares. |
+| Knoppen om een formulier bij te werken | "Formulier bijwerken" en "Tenants van deze kavel tonen" zijn overbodig als het formulier zichzelf bijwerkt. Ze zijn alleen zichtbaar als JavaScript uitstaat. | FR-056 aangevuld. |
 
 **Wijzigingen in versie 1.8** (besluit van de opdrachtgever, 2026-12-22):
 
@@ -454,7 +461,7 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 |-|-|-|-|
 | FR-040 | VM: velden volgens v2 §3.3 en §6.3.2. Een VM wordt eenmalig vastgelegd (`Server_naam` globaal uniek) en kan aan 1..n producten gekoppeld zijn. | M | v2 §3.3, P |
 | FR-041 | Bij het toevoegen van een VM kiest de gebruiker OS, rol (alias) en omgeving (standaard die van het tabblad), elk één keer op het formulier; het platform (`MS` of `LX`) volgt uit het OS (RD-10). De gebruiker vult het volgnummer zelf in; de applicatie stelt daarmee `Server_naam` samen en weigert een volgnummer dat niet vrij is (DR-005). De gebruiker kan ook een vrije naam invoeren; die wordt gevalideerd (VR-004 t/m VR-007). | M | B-3, v2 NC-01 |
-| FR-042 | "Bestaande VM koppelen": zoeken op `Server_naam` en een bestaande VM aan het product koppelen. Ontkoppelen verwijdert de VM alleen als geen enkel product hem meer gebruikt en de gebruiker dat bevestigt. | M | P (veel-op-veel) |
+| FR-042 | "Bestaande VM koppelen": zoeken op `Server_naam` en een bestaande VM aan het product koppelen. Ontkoppelen verwijdert de VM alleen als geen enkel product hem meer gebruikt en de gebruiker dat bevestigt. De knop heet "Verwijderen" als geen ander product de VM gebruikt en anders "Ontkoppelen"; het bevestigingsscherm noemt het gevolg en bij ontkoppelen de producten waarvoor de VM blijft bestaan. | M | P (veel-op-veel), besluit 1.9 |
 | FR-043 | Een VM hoort bij precies één omgeving (kolom `vm.omgeving`, O/T/A/P). Servers met omgevingsdeel `OTA` of `B` geven een waarschuwing (VR-020); de omgeving is dan de omgeving die de gebruiker kiest. | M | v2 §3.3, Q-01 |
 | FR-044 | `DFW_tag` bestaat in het datamodel, wordt in invoerschermen niet getoond en in de ISK-weergave/PDF niet opgenomen; in het datamodeloverzicht (docs) gemarkeerd als "toekomstig". | M | B-11 |
 | FR-045 | `IP` bestaat in het datamodel (State Live, Bron Zabbix), is in v1 alleen-lezen en leeg, en wordt in de UI getoond als "— (koppeling Zabbix on hold)". | M | P, v2 §3.3 |
@@ -468,7 +475,7 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | FR-053 | Bij `Type` ∈ {RestAPI, SoapService} en bij een backend-context wordt `Endpoint_FE` niet afgeleid (leeg). De invoerder mag het veld wel handmatig vullen; dat geeft waarschuwing VR-024. | M | B-5, v2 NC-02, besluit 1.4 |
 | FR-054 | Bij een backend-context (RD-05, "Alleen backend" = Ja) hoort `Type` RestAPI of SoapService te zijn; een ander Type mag, maar geeft waarschuwing VR-008; `Endpoint_extern_koppelvlak` is één waarde op portaal/API-niveau (DR-014). Bij overige contexten is `Endpoint_extern_koppelvlak` per omgeving (DR-013). | M | B-5, B-6, v2 RD-05 |
 | FR-055 | `Authenticatiemiddel` is een meervoudige selectie uit RD-09; `JWT_authenticatie` een enkele selectie Ja/Nee. | M | v2 §3.10 |
-| FR-056 | Afhankelijke keuzelijsten passen zich in de UI direct aan zonder volledige paginaherlaad: `OS_versie` na `OS`, `RDBMS_versie` en `RDBMS_licentie` na `RDBMS`, `Tenant_AP` na `Kavel`. `OS_versie` toont alleen versies van het OS (het overschreven OS, anders het OS uit Server_naam); een gekozen versie die niet meer past, vervalt in het formulier. Alleen een al opgeslagen versie van een ander OS blijft zichtbaar, met waarschuwing VR-025. Zolang het OS onbekend is, staan alle versies in de lijst, met hun OS erbij. `RDBMS_versie` en `RDBMS_licentie` tonen op dezelfde manier alleen waarden van het gekozen RDBMS. | M | P, besluit 1.6 |
+| FR-056 | Afhankelijke keuzelijsten passen zich in de UI direct aan zonder volledige paginaherlaad: `OS_versie` na `OS`, `RDBMS_versie` en `RDBMS_licentie` na `RDBMS`, `Tenant_AP` na `Kavel`. `OS_versie` toont alleen versies van het OS (het overschreven OS, anders het OS uit Server_naam); een gekozen versie die niet meer past, vervalt in het formulier. Alleen een al opgeslagen versie van een ander OS blijft zichtbaar, met waarschuwing VR-025. Zolang het OS onbekend is, staan alle versies in de lijst, met hun OS erbij. `RDBMS_versie` en `RDBMS_licentie` tonen op dezelfde manier alleen waarden van het gekozen RDBMS. Een knop om het formulier bij te werken is er alleen als vangnet en is alleen zichtbaar als JavaScript uitstaat (§9.1). | M | P, besluiten 1.6 en 1.9 |
 | FR-057 | Bij hosting op Kubernetes gelden dezelfde `Endpoint_FE`/`Endpoint_BE` als bij VM's; de applicatie maakt geen onderscheid in endpointafleiding. | M | B-5 |
 
 ### 5.4 Validatie en volledigheid (E4)

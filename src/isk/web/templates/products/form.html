@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "products/_select.html" import select, bijwerk_attributen %}
+{% from "products/_select.html" import select, bijwerk_attributen, bijwerk_knop %}
 {% block title %}{{ 'Nieuw product' if nieuw else 'Product wijzigen' }}{% endblock %}
 {% block content %}
 <h1>{% if nieuw %}Nieuw product{% else %}{{ view.state.product_code }} wijzigen{% endif %}</h1>
@@ -19,7 +19,7 @@
       letter; anders volgt een waarschuwing. Wordt opgeslagen in kleine letters.</p>
   </div>
   {{ select('kavel', 'Kavel', opties.kavels, invoer.kavel, '— kies een kavel —', bijwerken=True) }}
-  <p><button type="submit" name="actie" value="verversen" class="secundair" formnovalidate hx-post="{{ request.path | urlencode }}">Tenants van deze kavel tonen</button></p>
+  {{ bijwerk_knop('Tenants van deze kavel tonen') }}
   {{ select('tenant_ap', 'Tenant_AP', opties.tenants, invoer.tenant_ap, '— automatisch / nog niet gekozen —',
             'De tenants van de gekozen kavel staan bovenaan; een andere tenant geeft een waarschuwing. Heeft de kavel één tenant, dan wordt die automatisch gekozen.') }}
   {{ select('tenant_ot', 'Tenant_OT', opties.tenants_ot, invoer.tenant_ot, '— automatisch (DR-003) —',

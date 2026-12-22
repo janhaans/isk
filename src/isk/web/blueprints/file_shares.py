@@ -152,7 +152,7 @@ def link(product_code: str) -> Response | str:
 @bp.route("/<int:object_id>/ontkoppelen", methods=["GET", "POST"])
 @requires_role(Rol.INVOERDER)
 def unlink(product_code: str, object_id: int) -> Response | str:
-    """FR-046: File Share ontkoppelen; verwijderen alleen als niemand hem nog gebruikt.
+    """FR-046: File Share verwijderen, of ontkoppelen als een ander product hem gebruikt.
 
     Args:
         product_code: Het product.
@@ -176,7 +176,7 @@ def unlink(product_code: str, object_id: int) -> Response | str:
         except ConfirmationError as exc:
             fout = str(exc)
         else:
-            gedaan = "ontkoppeld en verwijderd" if plan.verdwijnt else "ontkoppeld"
+            gedaan = "verwijderd" if plan.verdwijnt else "ontkoppeld"
             flash(f"File Share {plan.naam} is {gedaan}.", "succes")
             return redirect(_tab_url(product_code))
     voorbeeld = unlink_preview(

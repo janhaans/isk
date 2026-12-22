@@ -1,6 +1,6 @@
 """Tabblad VM's van een product (S-03): tonen, toevoegen, wijzigen, terugzetten en delen.
 
-Het formulier werkt zonder JavaScript met de knop "Formulier bijwerken"; met HTMX gebeurt
+Zonder JavaScript is er de knop "Formulier bijwerken" (FR-056, PRD 1.9); met HTMX gebeurt
 hetzelfde verzoek vanzelf na een keuze en wordt alleen het formulier vervangen (§9.1, FR-056).
 """
 
@@ -206,7 +206,7 @@ def link(product_code: str) -> Response | str:
 @bp.route("/<int:object_id>/ontkoppelen", methods=["GET", "POST"])
 @requires_role(Rol.INVOERDER)
 def unlink(product_code: str, object_id: int) -> Response | str:
-    """FR-042: VM ontkoppelen; verwijderen alleen als niemand haar nog gebruikt.
+    """FR-042: VM verwijderen, of ontkoppelen als een ander product haar nog gebruikt.
 
     Args:
         product_code: Het product.
@@ -231,7 +231,7 @@ def unlink(product_code: str, object_id: int) -> Response | str:
         except ConfirmationError as exc:
             fout = str(exc)
         else:
-            gedaan = "ontkoppeld en verwijderd" if plan.verdwijnt else "ontkoppeld"
+            gedaan = "verwijderd" if plan.verdwijnt else "ontkoppeld"
             flash(f"VM {plan.naam} is {gedaan}.", "succes")
             return redirect(terug)
     voorbeeld = unlink_preview(sessions(), current_actor(), VM_SOORT, product_code, object_id)
