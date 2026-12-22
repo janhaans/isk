@@ -126,21 +126,30 @@ def check_tenant_ap(
 
 
 def check_tier(
-    alias: str | None, tier: str | None, refdata: ReferenceData
+    alias: str | None, tier: str | None, refdata: ReferenceData, labels: Mapping[str, str]
 ) -> tuple[Bevinding, ...]:
-    """VR-005: de alias heeft een Tier-koppeling in RD-06 (B-3).
+    """VR-005: de Tier is die van de rol; elke rol heeft precies één Tier (RD-06, B-3).
 
     Args:
         alias: Alias uit de Server_naam.
         tier: Effectieve Tier van de VM.
         refdata: Actuele referentiedata.
+        labels: Label per Tier.
 
     Returns:
-        Een waarschuwing, plus Onvolledig zolang de Tier leeg is.
+        Een waarschuwing, plus Onvolledig zolang de Tier van een rol zonder koppeling leeg is.
     """
-    rol = refdata.serverrollen.get(alias) if alias else None
-    if alias is None or (rol is not None and rol.tier is not None):
+    if alias is None:
         return ()
+    rol = refdata.serverrollen.get(alias)
+    if rol is not None and rol.tier is not None:
+        if tier is None or tier == rol.tier:
+            return ()
+        hoort = labels.get(rol.tier, rol.tier)
+        melding = (
+            f"Tier {labels.get(tier, tier)} past niet bij rol {alias}; daar hoort {hoort} bij."
+        )
+        return (waarschuwing("VR-005", melding, "tier"),)
     melding = f"Alias {alias} heeft geen Tier-koppeling; kies de Tier handmatig."
     bevindingen = [waarschuwing("VR-005", melding, "tier")]
     if tier is None:
@@ -219,12 +228,13 @@ def check_kavel_letter(
     )
 
 
-def check_shared_tenant(
-    tenants: Mapping[str, str | None], labels: Mapping[str, str]
+def check_vm_tenant(
+    vm_tenant: str | None, tenants: Mapping[str, str | None], labels: Mapping[str, str]
 ) -> Bevinding | None:
-    """VR-019: alle producten op een VM staan in dezelfde tenant (Q-07, besluit 1.12).
+    """VR-019: een VM en alle producten erop staan in dezelfde tenant (Q-07, besluit 1.13).
 
     Args:
+        vm_tenant: De tenant van de VM; None (nog onbekend) geeft geen bevinding.
         tenants: Per Product_code de tenant die bij de omgeving van de VM hoort; None telt niet
             mee, dan is de tenant van dat product nog onbekend of bewust "geen".
         labels: Label per tenant.
@@ -232,14 +242,14 @@ def check_shared_tenant(
     Returns:
         Een waarschuwing, of None.
     """
-    bekend = {code: tenant for code, tenant in tenants.items() if tenant is not None}
-    if len(set(bekend.values())) <= 1:
+    anders = {code: t for code, t in tenants.items() if t is not None and t != vm_tenant}
+    if vm_tenant is None or not anders:
         return None
-    lijst = ", ".join(f"{code} in {labels.get(t, t)}" for code, t in bekend.items())
+    lijst = ", ".join(f"{code} in {labels.get(t, t)}" for code, t in anders.items())
     return waarschuwing(
         "VR-019",
-        f"De producten op deze VM staan in verschillende tenants: {lijst}. Een VM staat in één "
-        "tenant; controleer de tenant van deze producten.",
+        f"De VM staat in tenant {labels.get(vm_tenant, vm_tenant)}, maar product {lijst}. Een VM "
+        "en de producten erop horen in dezelfde tenant.",
         "tenant",
     )
 

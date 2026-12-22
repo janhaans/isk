@@ -37,8 +37,8 @@ from isk.domain.validation.rules import (
     check_os_platform,
     check_os_versie,
     check_required,
-    check_shared_tenant,
     check_tier,
+    check_vm_tenant,
 )
 
 VM_AFGELEID: Mapping[str, str] = {
@@ -50,6 +50,9 @@ VM_AFGELEID: Mapping[str, str] = {
     "ad_domain": "AD_domain",
 }
 """Automatisch afgeleide, overschrijfbare VM-velden met hun v2-naam (FR-024)."""
+
+VM_VAST = ("os", "omgeving", "tier")
+"""Velden die na het opslaan vastliggen, net als Server_naam en de rol daarin (FR-040)."""
 
 type Keuzes = Mapping[str, str | None]
 """Per veld uit `VM_AFGELEID` de handmatige waarde, of None voor "automatisch"."""
@@ -293,6 +296,32 @@ def derive_vm(
     )
 
 
+def fixed_fields(state: VmState) -> frozenset[str]:
+    """FR-040: de velden van een opgeslagen VM die niet meer te wijzigen zijn.
+
+    Args:
+        state: De opgeslagen VM.
+
+    Returns:
+        De velden uit `VM_VAST` met een waarde; een leeg veld mag nog worden ingevuld.
+    """
+    return frozenset(veld for veld in VM_VAST if getattr(state, veld).waarde is not None)
+
+
+def keep_fixed(oud: VmState, nieuw: VmState) -> VmState:
+    """FR-040: laat de vaste velden staan, ook als de referentiedata intussen is gewijzigd.
+
+    Args:
+        oud: De opgeslagen VM.
+        nieuw: De opnieuw afgeleide VM.
+
+    Returns:
+        De nieuwe VM met de vaste velden van de opgeslagen VM.
+    """
+    vast = {veld: getattr(oud, veld) for veld in fixed_fields(oud)}
+    return replace(nieuw, **vast)
+
+
 def current_choices(state: VmState) -> dict[str, str | None]:
     """Geef de handmatige keuzes die bij een VM horen (de overschreven waarden).
 
@@ -365,7 +394,9 @@ def check_vm(
             check_kavel_letter(state.naam, p.kavel, p.regelset, refdata)
             for p in producten.producten
         ),
-        check_shared_tenant(producten.tenants(state.omgeving_code), labels.get("tenant", {})),
+        check_vm_tenant(
+            state.tenant.waarde, producten.tenants(state.omgeving_code), labels.get("tenant", {})
+        ),
     ]
     if os_per_versie is not None:
         os_codes = os_per_versie.get(state.os_versie or "", ())
@@ -383,7 +414,7 @@ def check_vm(
     }
     bevindingen = (
         *check_server_name(state.naam, state.omgeving_code, regelset.server_naam),
-        *check_tier(state.alias, state.tier.waarde, refdata),
+        *check_tier(state.alias, state.tier.waarde, refdata, labels.get("tier", {})),
         *(b for b in losse if b is not None),
         *check_required("vm", velden),
     )

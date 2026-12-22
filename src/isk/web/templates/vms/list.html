@@ -2,11 +2,11 @@
 {% from "_product.html" import tabs, markering %}
 {% block title %}{{ pagina.product_code }} – VM's{% endblock %}
 {% set mag_wijzigen = g.actor.has_role(rollen.INVOERDER) %}
-{% macro cel(r, veld, volgt_uit) %}
+{% macro cel(r, veld, volgt_uit, vast=False) %}
 {% set v = r.state[veld] %}
-<td>{{ r.labels[veld] or '(leeg)' }} {{ markering(v, volgt_uit) }}
+<td>{{ r.labels[veld] or '(leeg)' }} {{ markering(v, volgt_uit, r.afgeleid[veld]) }}
   {% if r.wacht_op[veld] %}<span class="uitleg">{{ r.wacht_op[veld] }}</span>{% endif %}
-  {% if mag_wijzigen and v.status.value == 'overschreven' and v.afgeleide_waarde %}
+  {% if mag_wijzigen and not vast and v.status.value == 'overschreven' and v.afgeleide_waarde %}
   <a class="uitleg" href="{{ url_for('vms.revert', product_code=pagina.product_code, object_id=r.id, veld=veld) }}">Terugzetten</a>
   {% endif %}
 </td>
@@ -38,10 +38,10 @@
     {% for r in pagina.rijen %}
     <tr>
       <th scope="row">{{ r.state.naam }}{% if r.bevindingen %} <abbr class="label label-w" title="{{ r.bevindingen | map(attribute='melding') | join(' ') }}">!</abbr>{% endif %}</th>
-      {{ cel(r, 'omgeving', 'Server_naam') }}
-      {{ cel(r, 'tier', 'de rol in Server_naam') }}
+      {{ cel(r, 'omgeving', 'Server_naam', vast=True) }}
+      {{ cel(r, 'tier', 'de rol in Server_naam', vast=True) }}
       <td>{{ r.labels.beheer or '(leeg)' }}</td>
-      {{ cel(r, 'os', 'Server_naam') }}
+      {{ cel(r, 'os', 'Server_naam', vast=True) }}
       <td>{{ r.labels.os_versie or '(leeg)' }}</td>
       {{ cel(r, 'ad_domain', 'kavel en omgeving') }}
       {{ cel(r, 'tenant', 'de tenant van het product en de omgeving') }}

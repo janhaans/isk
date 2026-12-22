@@ -16,6 +16,8 @@ from isk.domain.vm_state import (
     current_choices,
     derive_from_products,
     derive_vm,
+    fixed_fields,
+    keep_fixed,
     resolve_server_naam,
     settle_name_choices,
     vm_waits_for,
@@ -188,7 +190,7 @@ def test_vr019_andere_tenant_geeft_waarschuwing_en_de_vm_verhuist_niet(
     labels = {"tenant": {"10000083": "10000083 VGA"}}
     (bevinding,) = (b for b in check_vm(vm, samen, refdata, labels) if b.regel == "VR-019")
     assert bevinding.niveau is Niveau.WAARSCHUWING
-    assert "ada in 10000083 VGA, uzi in 10000111." in bevinding.melding
+    assert "staat in tenant 10000083 VGA, maar product uzi in 10000111." in bevinding.melding
     # Eén passende kavel is genoeg voor de kavel-letter in de naam.
     assert "VR-007" not in {b.regel for b in check_vm(vm, samen, refdata, {})}
 
@@ -218,3 +220,27 @@ def test_ar2_vm_volgt_zodra_alle_producten_dezelfde_nieuwe_tenant_hebben(
     vm = derive_vm(_vm("MS-APPP-A01"), {}, ada, refdata)
     beide = _samen(_met(ada, tenant_ap="10000087"), product_code="cef")
     assert derive_from_products(vm, beide).tenant.waarde == "10000087"
+
+
+def test_vr019_handmatige_tenant_die_afwijkt_van_het_product_geeft_waarschuwing(
+    ada: VmProducten, refdata: ReferenceData
+) -> None:
+    vm = derive_vm(_vm("MS-APPP-A01"), {"tenant": "10000141"}, ada, refdata)
+    assert "VR-019" in {b.regel for b in check_vm(vm, ada, refdata, {})}
+
+
+def test_fr040_alleen_ingevulde_bepalende_velden_liggen_vast(
+    ada: VmProducten, refdata: ReferenceData
+) -> None:
+    vm = derive_vm(_vm("MS-APPP-A01"), {}, ada, refdata)
+    assert fixed_fields(vm) == {"os", "omgeving", "tier"}
+    zonder = derive_vm(_vm("AFWIJKEND"), {}, ada, refdata, tabblad="P")
+    assert fixed_fields(zonder) == {"omgeving"}
+
+
+def test_fr040_vaste_velden_wijzigen_niet_door_andere_referentiedata(
+    ada: VmProducten, refdata: ReferenceData
+) -> None:
+    vm = derive_vm(_vm("MS-APPP-A01"), {}, ada, refdata)
+    anders = replace(vm, tier=Veld("FE", AUTO, "FE"), vlan="v12")
+    assert keep_fixed(vm, anders) == replace(vm, vlan="v12")

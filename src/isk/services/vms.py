@@ -27,6 +27,8 @@ from isk.domain.vm_state import (
     VmState,
     current_choices,
     derive_vm,
+    fixed_fields,
+    keep_fixed,
     resolve_server_naam,
     settle_name_choices,
     vm_waits_for,
@@ -105,6 +107,7 @@ class VmRow:
 
     id: int
     state: VmState
+    afgeleid: Mapping[str, str]
     labels: Mapping[str, str]
     producten: tuple[str, ...]
     wacht_op: Mapping[str, str]
@@ -130,6 +133,7 @@ class VmForm:
     `versies_van` is het label van het OS waarvan de lijst OS_versie de versies toont, of None
     zolang het OS onbekend is. `naam` is de getypte of anders de samengestelde Server_naam;
     `opbouw` is leeg bij een bestaande VM, want haar naam wijzigt niet vanzelf (DR-005).
+    `vast` zijn de velden van een opgeslagen VM die niet meer te wijzigen zijn (FR-040).
     `bestaand` is de VM van een ander product die al zo heet en gekoppeld kan worden (FR-042).
     """
 
@@ -147,6 +151,7 @@ class VmForm:
     bevindingen: tuple[Bevinding, ...]
     producten: tuple[str, ...]
     versies_van: str | None
+    vast: frozenset[str]
     bestaand: Gevonden | None
 
 
@@ -181,9 +186,14 @@ def _labels(refs: VmRefs, state: VmState) -> dict[str, str]:
     velden: dict[str, Veld[str]] = {v: getattr(state, v) for v in VM_AFGELEID}
     return {
         **{naam: _label(refs, naam, veld.waarde) for naam, veld in velden.items()},
+        "alias": _label(refs, "alias", state.alias),
         "beheer": _label(refs, "beheer", state.beheer),
         "os_versie": _label(refs, "os_versie", state.os_versie, state.os.waarde),
     }
+
+
+def _derived_labels(refs: VmRefs, state: VmState) -> dict[str, str]:
+    return {v: _label(refs, v, getattr(state, v).afgeleide_waarde) for v in VM_AFGELEID}
 
 
 def list_vms(factory: sessionmaker[Session], product_code: str, omgeving: Omgeving) -> VmPage:
@@ -212,6 +222,7 @@ def list_vms(factory: sessionmaker[Session], product_code: str, omgeving: Omgevi
             VmRow(
                 id=vm.id,
                 state=standen[vm.id],
+                afgeleid=_derived_labels(context.refs, standen[vm.id]),
                 labels=_labels(context.refs, standen[vm.id]),
                 producten=tuple(sorted(gekoppeld[vm.id].codes)),
                 wacht_op=vm_waits_for(standen[vm.id], gekoppeld[vm.id]),
@@ -359,7 +370,8 @@ def _derive(
     )
     tabblad = huidig.omgeving.waarde if huidig else invoer.gekozen_omgeving
     keuzes = invoer.keuzes or {}
-    return derive_vm(met_invoer, keuzes, producten, context.refdata, tabblad=tabblad)
+    nieuw = derive_vm(met_invoer, keuzes, producten, context.refdata, tabblad=tabblad)
+    return keep_fixed(huidig, nieuw) if huidig else nieuw
 
 
 def _checked_state(
@@ -414,6 +426,15 @@ def _invoer_from(state: VmState) -> VmInvoer:
         os_versie=state.os_versie,
         vlan=state.vlan,
     )
+
+
+def _with_fixed(invoer: VmInvoer, huidig: VmState | None) -> VmInvoer:
+    """FR-040: Server_naam, OS, Omgeving en Tier van een opgeslagen VM blijven wat ze zijn."""
+    if huidig is None:
+        return invoer
+    opgeslagen = current_choices(huidig)
+    vast = {veld: opgeslagen[veld] for veld in fixed_fields(huidig)}
+    return replace(invoer, server_naam=huidig.naam, keuzes={**(invoer.keuzes or {}), **vast})
 
 
 def _os_versions(refs: VmRefs, os: str | None, huidig: VmState | None) -> list[RefItem]:
@@ -497,6 +518,7 @@ def vm_form(
         context = VmContext.load(session)
         vm, huidig, producten = _current(context, product, vm_id)
         invoer = _normalize(invoer or (_invoer_from(huidig) if huidig else VmInvoer()))
+        invoer = _with_fixed(invoer, huidig)
         ongeldig = {b.veld for b in _choice_errors(context.refs, invoer, huidig)}
         keuzes = {v: None if v in ongeldig else k for v, k in (invoer.keuzes or {}).items()}
         invoer = replace(invoer, keuzes=keuzes)
@@ -513,9 +535,7 @@ def vm_form(
         bestaand = linkable_object(session, VM, product, naam) if vm is None else None
         # Een ontbrekende naam is tijdens het invullen nog geen nuttige melding.
         begonnen = naam or (invoer.volgnummer and not opbouw.melding)
-        afgeleid = {
-            v: _label(context.refs, v, getattr(state, v).afgeleide_waarde) for v in VM_AFGELEID
-        }
+        afgeleid = _derived_labels(context.refs, state)
         if not afgeleid["omgeving"]:  # DR-007: dan geldt de omgeving van het tabblad.
             afgeleid["omgeving"] = _label(context.refs, "omgeving", invoer.gekozen_omgeving)
         return VmForm(
@@ -539,6 +559,7 @@ def vm_form(
             ),
             producten=producten.codes,
             versies_van=_label(context.refs, "os", state.os.waarde) or None,
+            vast=fixed_fields(huidig) if huidig else frozenset(),
             bestaand=bestaand,
         )
 
@@ -629,7 +650,7 @@ def update_vm(  # noqa: PLR0913 - VM, invoer en versie_teller horen bij de hande
     *,
     versie_teller: int,
 ) -> SavedVm:
-    """FR-024, FR-028: wijzig een VM; de afleidingen volgen de producten op de VM.
+    """FR-024, FR-028: wijzig de gegevens van een VM die niet vastliggen (FR-040).
 
     Args:
         factory: Sessiefabriek.
@@ -654,6 +675,7 @@ def update_vm(  # noqa: PLR0913 - VM, invoer en versie_teller horen bij de hande
         context = VmContext.load(session)
         vm, oud, producten = _current(context, product, vm_id)
         assert vm is not None and oud is not None
+        invoer = _with_fixed(invoer, oud)
         nieuw = _checked_state(context, producten, invoer, oud, vm_id)
         _save_existing(context, AuditWriter(session, actor), product, vm, (oud, nieuw))
         return SavedVm(vm.id, vm.server_naam, vm.omgeving)
@@ -663,18 +685,17 @@ def _reverted(context: VmContext, producten: VmProducten, oud: VmState, veld: st
     """AR-4: de stand na terugzetten van één veld, met de actuele afgeleide waarde (FR-027)."""
     if veld not in VM_AFGELEID:
         raise NotFoundError("Dit veld heeft geen afgeleide waarde.")
+    if veld in fixed_fields(oud):
+        raise ServiceError(f"{VM_AFGELEID[veld]} van een opgeslagen VM ligt vast.")
     keuzes = {**current_choices(oud), veld: None}
     tabblad = oud.omgeving.waarde
-    return derive_vm(oud, keuzes, producten, context.refdata, tabblad=tabblad)
+    nieuw = derive_vm(oud, keuzes, producten, context.refdata, tabblad=tabblad)
+    return keep_fixed(oud, nieuw)
 
 
-def _check_revertable(oud: VmState, nieuw: VmState, veld: str) -> None:
+def _check_revertable(oud: VmState, veld: str) -> None:
     if getattr(oud, veld).status is VeldStatusCode.AUTOMATISCH:
         raise ServiceError(f"{VM_AFGELEID[veld]} is al automatisch.")
-    if getattr(nieuw, veld).status is not VeldStatusCode.AUTOMATISCH:
-        raise ServiceError(
-            f"{VM_AFGELEID[veld]} is niet uit Server_naam af te leiden; de waarde blijft staan."
-        )
 
 
 def revert_preview(
@@ -703,7 +724,7 @@ def revert_preview(
         vm, oud, producten = _current(context, product, vm_id)
         assert vm is not None and oud is not None
         nieuw = _reverted(context, producten, oud, veld)
-        _check_revertable(oud, nieuw, veld)
+        _check_revertable(oud, veld)
         return RevertPreview(
             naam=vm.server_naam,
             veld=veld,
@@ -749,6 +770,6 @@ def revert_vm_field(  # noqa: PLR0913 - VM, veld en versie_teller horen bij de h
         vm, oud, producten = _current(context, product, vm_id)
         assert vm is not None and oud is not None
         nieuw = _reverted(context, producten, oud, veld)
-        _check_revertable(oud, nieuw, veld)
+        _check_revertable(oud, veld)
         _save_existing(context, AuditWriter(session, actor), product, vm, (oud, nieuw))
         return SavedVm(vm.id, vm.server_naam, vm.omgeving)

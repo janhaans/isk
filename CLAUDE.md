@@ -76,6 +76,7 @@ Deze regels lopen door het hele PRD; wie ze mist, bouwt het verkeerd.
   - dubbele namen (Product_code, Server_naam, File_Share, Database_naam binnen product en omgeving, één database per AG);
   - een verwijzing naar iets dat niet bestaat of is gedeactiveerd, of naar een cluster van een ander product;
   - lege sleutelvelden, te lange tekst en een Product_code die niet in een webadres past (VR-001).
+- **Wat een VM bepaalt, ligt na opslaan vast** (FR-040, besluit 1.13): Server_naam, OS, rol, Tier en Omgeving zijn niet te wijzigen, ook niet automatisch; de rest wel. Dit is een uitzondering op Q-13 en AR-10.
 - **Drie bevindingniveaus:** Fout (technisch niet op te slaan), Onvolledig (alleen definitief publiceren geblokkeerd), Waarschuwing (niets geblokkeerd; bij definitief publiceren bewust bevestigen).
 - **Regelset per product.** Bij het aanmaken van een product worden de actuele versies van alle NC's en KT's vastgelegd. Een nieuwe conventieversie raakt bestaande producten nooit (FR-085). Versies van conventies zijn onveranderlijk: geen UPDATE of DELETE.
 - **Gepubliceerde ISK-versies zijn onveranderlijk** (snapshot + PDF). Een oude PDF wordt nooit opnieuw gegenereerd. Alleen bewust publiceren maakt een versie.

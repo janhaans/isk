@@ -187,21 +187,45 @@ def test_ar10_vr004_vr006_afwijkende_os_en_omgeving_blijven_handmatig(
     assert {"VR-004", "VR-006"} <= {b.regel for b in r.bevindingen}
 
 
-def test_dr005_naam_van_bestaande_vm_wijzigt_niet_vanzelf(
+def test_fr040_bepalende_gegevens_van_een_opgeslagen_vm_liggen_vast(
     seeded: Fabriek, invoerder: Actor
 ) -> None:
     maak(seeded, invoerder, ADA)
-    vm_id = vm(seeded, invoerder, "tstada", "MS-APPP-A01")
-    invoer = vm_form(seeded, invoerder, "tstada", None, vm_id).invoer
-    invoer = replace(invoer, keuzes={"os": "UBUNTU"})
+    vm_id = vm(seeded, invoerder, "tstada", "MS-APPP-A01", os_versie="2019")
+    voor = rij(seeded, "tstada", "P", "MS-APPP-A01").state
+    # Ook een verzoek buiten het formulier om wijzigt alleen wat gewijzigd mag worden.
+    invoer = VmInvoer(
+        server_naam="LX-WEBT-A05",
+        keuzes={"os": "UBUNTU", "omgeving": "T", "tenant": "10000141", "tier": "FE"},
+        beheer="MANAGED",
+        os_versie="2022",
+        vlan="v12",
+    )
     formulier = vm_form(seeded, invoerder, "tstada", invoer, vm_id)
-    assert (formulier.naam, formulier.opbouw.server_naam) == ("MS-APPP-A01", None)
-    assert "VR-006" in {b.regel for b in formulier.bevindingen}
-    # Hernoemen naar een passende naam: het OS volgt dan weer uit de naam.
-    hernoemd = replace(invoer, server_naam="LX-APPP-A01")
-    versie = teller(seeded, "tstada")
-    update_vm(seeded, invoerder, "tstada", vm_id, hernoemd, versie_teller=versie)
-    assert rij(seeded, "tstada", "P", "LX-APPP-A01").state.os.status is AUTO
+    assert formulier.vast == {"os", "omgeving", "tier"}
+    assert (formulier.naam, formulier.labels["alias"][:3]) == ("MS-APPP-A01", "APP")
+    stand = teller(seeded, "tstada")
+    update_vm(seeded, invoerder, "tstada", vm_id, invoer, versie_teller=stand)
+    na = rij(seeded, "tstada", "P", "MS-APPP-A01").state
+    assert (na.server_naam, na.os, na.omgeving, na.tier, na.alias) == (
+        voor.server_naam,
+        voor.os,
+        voor.omgeving,
+        voor.tier,
+        voor.alias,
+    )
+    assert (na.beheer, na.os_versie, na.vlan) == ("MANAGED", "2022", "v12")
+    assert (na.tenant.waarde, na.tenant.status) == ("10000141", HAND)
+
+
+def test_fr040_leeg_os_is_na_opslaan_nog_een_keer_in_te_vullen(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    vm_id = vm(seeded, invoerder, "tstada", "AFWIJKEND", gekozen_omgeving="P")
+    _wijzig(seeded, invoerder, vm_id, os="UBUNTU")
+    _wijzig(seeded, invoerder, vm_id, os="WINDOWS")
+    assert rij(seeded, "tstada", "P", "AFWIJKEND").state.os.waarde == "UBUNTU"
 
 
 @pytest.mark.parametrize(
@@ -342,31 +366,12 @@ def test_us0203_us0204_overschrijven_melding_en_terugzetten(
     ]
 
 
-def test_ar4_terugzetten_van_os_laat_de_gekozen_versie_staan(
-    seeded: Fabriek, invoerder: Actor
-) -> None:
-    maak(seeded, invoerder, ADA)
-    ubuntu = vm_form(seeded, invoerder, "tstada", VmInvoer("LX-APPP-A01"))
-    versie = ubuntu.keuzelijsten["os_versie"][0].code
-    vm_id = vm(
-        seeded, invoerder, "tstada", "MS-APPP-A01", keuzes={"os": "UBUNTU"}, os_versie=versie
-    )
-    assert "VR-006" in {b.regel for b in rij(seeded, "tstada", "P", "MS-APPP-A01").bevindingen}
-    revert_vm_field(
-        seeded, invoerder, "tstada", vm_id, "os", versie_teller=teller(seeded, "tstada")
-    )
-    r = rij(seeded, "tstada", "P", "MS-APPP-A01")
-    assert (r.state.os.waarde, r.state.os_versie) == ("WINDOWS", versie)
-    assert "VR-025" in {b.regel for b in r.bevindingen}
-
-
-def test_fr027_terugzetten_zonder_afleiding_of_overschrijving_wordt_geweigerd(
+def test_fr027_fr040_terugzetten_van_een_vast_of_automatisch_veld_wordt_geweigerd(
     seeded: Fabriek, invoerder: Actor
 ) -> None:
     maak(seeded, invoerder, ADA)
     vm_id = vm(seeded, invoerder, "tstada", "AFWIJKEND", gekozen_omgeving="T")
-    assert rij(seeded, "tstada", "T", "AFWIJKEND").state.omgeving.status is HAND
-    with pytest.raises(ServiceError, match="niet uit Server_naam af te leiden"):
+    with pytest.raises(ServiceError, match="ligt vast"):
         revert_preview(seeded, invoerder, "tstada", vm_id, "omgeving")
     with pytest.raises(ServiceError, match="al automatisch"):
         revert_preview(seeded, invoerder, "tstada", vm_id, "tenant")
@@ -386,7 +391,7 @@ def test_fr056_fr090_os_versies_horen_bij_het_os_en_gedeactiveerd_blijft_zichtba
     assert [k.label for k in versies] == ["2022", "2025"]
     bestaand = vm_form(seeded, invoerder, "tstada", None, vm_id)
     assert "2019 (gedeactiveerd)" in [k.label for k in bestaand.keuzelijsten["os_versie"]]
-    _wijzig(seeded, invoerder, vm_id, tier="FE")  # ongewijzigde versie blijft toegestaan
+    _wijzig(seeded, invoerder, vm_id, ad_domain="X")  # ongewijzigde versie blijft toegestaan
     with pytest.raises(ValidationFailedError, match="gedeactiveerd"):
         vm(seeded, invoerder, "tstada", "MS-APPP-A03", os_versie="2019")
 
@@ -573,7 +578,7 @@ def test_nfr021_wijziging_van_gedeelde_vm_geeft_conflict_bij_het_andere_product(
     deel_vm(seeded, invoerder, "tstdel", vm_id)
     oud = teller(seeded, "tstdel")
     formulier = vm_form(seeded, invoerder, "tstdel", None, vm_id)
-    _wijzig(seeded, invoerder, vm_id, tier="BE")
+    _wijzig(seeded, invoerder, vm_id, ad_domain="X")
     with pytest.raises(ConflictError):
         update_vm(seeded, invoerder, "tstdel", vm_id, formulier.invoer, versie_teller=oud)
 

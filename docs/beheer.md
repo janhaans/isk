@@ -61,7 +61,8 @@ uv run isk seed         # beginwaarden uit PRD §8 toevoegen
 ## VM's en File Shares (stap 1.4)
 
 - **Update naar stap 1.4:** draai `uv run isk db upgrade` (migraties `0002` en `0003`) vóór het starten.
-- **Delen:** een VM of File Share heeft geen eigenaar; alle producten erop zijn gelijkwaardig. Producten op dezelfde VM horen in dezelfde tenant te staan. Zo niet, dan toont de VM een waarschuwing en houdt zij de tenant die zij had (VR-019). Bij een verhuizing volgt de VM zodra alle producten de nieuwe tenant hebben.
+- **Delen:** een VM of File Share heeft geen eigenaar; alle producten erop zijn gelijkwaardig. Producten op dezelfde VM horen in dezelfde tenant te staan. Zo niet, dan toont de VM een waarschuwing en houdt zij de tenant die zij had (VR-019). Bij een verhuizing volgt de VM zodra alle producten de nieuwe tenant hebben, tenzij de tenant van de VM handmatig is gekozen.
+- **Wijzigen:** Server_naam, OS, rol, Tier en omgeving van een opgeslagen VM liggen vast (FR-040); de overige gegevens zijn te wijzigen. Klopt een van die gegevens niet, verwijder de VM dan en voeg hem opnieuw toe; bij een gedeelde VM moeten eerst alle producten hem loslaten.
 - **Verwijderen:** een VM of File Share verdwijnt alleen als geen enkel product hem meer gebruikt. Bij "Product verwijderen" toont het overzicht vooraf wat verdwijnt en wat blijft; de namen van wat blijft staan ook in de auditregel.
 
 ## Applicatie starten

@@ -17,7 +17,9 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 ### Gewijzigd — Stap 1.4
 
-- Een VM of File Share heeft geen eigenaar-product meer; producten worden erop gehost (A-06, FR-103, PRD 1.12). De kolom Gedeeld toont alleen de producten. Tenant en AD_domain volgen uit alle producten op de VM. Staan die in verschillende tenants, dan volgt waarschuwing VR-019 en houdt de VM haar tenant (DR-004, DR-009). Migratie `0003` verwijdert de kolommen; draai `uv run isk db upgrade`.
+- Server_naam, OS, rol, Tier en omgeving van een opgeslagen VM zijn niet meer te wijzigen; Tenant, AD_domain, Tier_block_storage, OS_versie, Beheer en VLAN wel (FR-040, PRD 1.13).
+- Een Tier die niet bij de rol past, geeft een waarschuwing (VR-005), net als een VM in een andere tenant dan een product erop (VR-019).
+- Een VM of File Share heeft geen eigenaar-product meer; producten worden erop gehost (A-06, FR-103, PRD 1.12). De kolom Gedeeld toont alleen de producten. Tenant en AD_domain volgen uit de producten op de VM; staat een product in een andere tenant dan de VM, dan volgt waarschuwing VR-019 (DR-004, DR-009). Migratie `0003` verwijdert de kolommen; draai `uv run isk db upgrade`.
 - `isk db upgrade` voert migraties alles-of-niets uit en controleert daarna de verwijzingen tussen tabellen (NFR-033).
 - Bestaat een ingevoerde Server_naam of File_Share al bij een ander product, dan biedt het toevoegformulier een knop om die VM of File Share meteen te koppelen (FR-041, FR-042, FR-046, DR-005, PRD 1.11). Na het koppelen opent het tabblad van de omgeving waarin de VM staat; de zoekresultaten bij "Bestaande ... koppelen" tonen nu ook de omgeving.
 - Tenant_AP en Tenant_OT tonen op het productformulier de automatisch bepaalde tenant zodra de kavel bekend is, en hebben een keuze "geen" voor producten zonder tenant, bijvoorbeeld alleen op het Kubernetes-platform (FR-005, FR-006, FR-063, DR-002, DR-003, PRD 1.10). Een automatische Tenant_AP volgt een kavelwissel; een gekozen tenant blijft staan (FR-009).
@@ -29,7 +31,6 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 - VM-formulier zonder dubbele velden (FR-041, DR-005, DR-007, PRD 1.7): OS vervangt Platform en er is één veld Omgeving, standaard die van het tabblad. Beide bepalen de naam; volgt dezelfde waarde uit de Server_naam, dan blijft het veld automatisch, anders is het een overschrijving.
 - AD_domain toont de automatische waarde in het veld zelf, zoals de andere afgeleide velden (FR-024).
 - OS_versie toont alleen versies van het OS: bij Windows alleen Windows, bij Ubuntu alleen Ubuntu, ook als er nog geen rol of Server_naam is (FR-056, PRD 1.6). Past een gekozen versie niet meer na een ander OS, dan vervalt zij in het formulier; een al opgeslagen afwijkende versie blijft zichtbaar met waarschuwing VR-025. Handmatige teststap: "VM toevoegen" → OS Windows → OS_versie toont alleen Windows-versies.
-- OS terugzetten laat een gekozen OS_versie staan, met waarschuwing VR-025; voorheen werd zij gewist.
 - NC-01 en RD-10 kennen alleen nog de platforms `MS` en `LX`; `LB`, `VA`, `NS` en `PD` zijn geen VM's en vervallen (NC-01, RD-10, FR-041, DR-005, PRD 1.5). Een zelf ingevoerde naam met zo'n platform geeft waarschuwing VR-004. De beginwaarden (versie 1 van NC-01) zijn gecorrigeerd omdat er nog geen productiedatabase is; een bestaande testdatabase houdt de oude waarden en moet opnieuw worden aangemaakt. Handmatige teststap: de naam `PD-APPP-A01` geeft een waarschuwing.
 - Bevindingen noemen het onderdeel (bijv. de Server_naam); productoverzicht en product tellen de bevindingen van VM's mee.
 - De audit trail legt een gewijzigde veldstatus vast als aparte regel (`<veld>.veldstatus`, FR-134).
@@ -48,7 +49,7 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 1. `uv run isk db upgrade`, `uv run isk serve --dev`, aanmelden als beheerder, product `tstada` (Algemeen, 10000083 VGA) en `tstuzi` (ZorgTSP (UZI), 10000111) aanmaken.
 2. `tstada` → VM's → P → "VM toevoegen": OS Windows, rol DBS, volgnummer 91 → Server_naam `MS-DBSP-A91` → OS_versie 2022, Beheer Managed → Opslaan → DB, MSP, 10000083 (A). Nogmaals met volgnummer 91 → geweigerd: niet vrij.
-3. "Wijzigen", Tier FE → markering H → "Terugzetten" → bevestigen → DB (A).
+3. "Wijzigen": Server_naam, OS, rol, Tier en omgeving staan er als tekst. Tier_block_storage Tier2 → markering H → "Terugzetten" → bevestigen → Tier1 (A).
 4. Omgeving A kiezen en naam `MS-APPB-A01` toevoegen → opgeslagen in A met de beheerdomein-waarschuwing; hetzelfde voor `MS-DEVO-001`.
 5. `tstuzi` → "Bestaande VM koppelen" → zoeken op `DBS` → Koppelen → kolom Gedeeld toont beide producten; waarschuwing: verschillende tenants.
 6. File Share `\\test-fs01\gedeeld` (O, P) toevoegen bij `tstada`.

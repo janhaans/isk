@@ -52,6 +52,7 @@ def test_us0202_naam_samenstellen_en_opslaan(client: FlaskClient) -> None:
     assert "DFW" not in leeg
     assert 'id="platform"' not in leeg
     assert leeg.count(">Omgeving") == 1
+    assert "zijn na het opslaan niet meer te wijzigen" in leeg
     assert "— automatisch: Productie —" in leeg
     assert 'placeholder="— automatisch: MSP —"' in leeg
     keuze = {"os": "WINDOWS", "alias": "APP", "omgeving_tab": "P", "versie_teller": 1}
@@ -115,22 +116,28 @@ def test_us0204_overschrijven_en_terugzetten_via_schermen(
 ) -> None:
     vm_id = vm(seeded, make_actor(seeded, Rol.INVOERDER), "tstada", "MS-APPP-A01")
     formulier = _tekst(client.get(f"{VMS}/{vm_id}/wijzigen"))
-    assert "— automatisch: BE —" in formulier
+    assert "— automatisch: Tier1 —" in formulier
+    assert "Deze gegevens liggen vast." in formulier
+    for vast in ("server_naam", "volgnummer", "alias", "os", "omgeving", "tier"):
+        assert f'id="{vast}"' not in formulier
+    for vrij in ("tenant", "ad_domain", "tier_block_storage", "os_versie", "beheer", "vlan"):
+        assert f'id="{vrij}"' in formulier
     _post(
         client,
         f"{VMS}/{vm_id}/wijzigen",
-        server_naam="MS-APPP-A01",
         tier="FE",
+        tier_block_storage="TIER2",
         versie_teller=teller(seeded, "tstada"),
     )
     tabel = _tekst(client.get(f"{VMS}?omgeving_tab=P"))
-    assert "Handmatig overschreven; afgeleide waarde: BE" in tabel
+    assert "Handmatig overschreven; afgeleide waarde: Tier1" in tabel
+    assert "afgeleide waarde: BE" not in tabel  # Tier ligt vast
     pad = f"{VMS}/{vm_id}/terugzetten"
-    assert f'{pad}?veld=tier"' in tabel
-    assert "Wordt (automatisch)" in _tekst(client.get(f"{pad}?veld=tier"))
-    _post(client, pad, veld="tier", versie_teller=teller(seeded, "tstada"))
+    assert f'{pad}?veld=tier_block_storage"' in tabel
+    assert "Wordt (automatisch)" in _tekst(client.get(f"{pad}?veld=tier_block_storage"))
+    _post(client, pad, veld="tier_block_storage", versie_teller=teller(seeded, "tstada"))
     tabel = _tekst(client.get(f"{VMS}?omgeving_tab=P"))
-    assert "Tier van MS-APPP-A01 is teruggezet." in tabel
+    assert "Tier_block_storage van MS-APPP-A01 is teruggezet." in tabel
     assert "Handmatig overschreven" not in tabel
     assert client.get(f"{pad}?veld=tier").status_code == 400
 

@@ -3,8 +3,13 @@
 {% from "_koppelen.html" import koppel_voorstel, koppel_formulier %}
 {% block title %}{{ 'VM wijzigen' if f.vm_id else 'VM toevoegen' }}{% endblock %}
 {% macro afleidbaar(veld, label) %}
+{% if veld in f.vast %}{{ vast(label, f.labels[veld]) }}{% else %}
 {{ select(veld, label, f.keuzelijsten[veld], f.invoer.keuze(veld),
           '— automatisch: ' ~ (f.afgeleid[veld] or '(leeg)') ~ ' —', f.wacht_op[veld], bijwerken=True) }}
+{% endif %}
+{% endmacro %}
+{% macro vast(label, waarde) %}
+<p class="veld"><strong>{{ label }}</strong>: {{ waarde or '(leeg)' }}</p>
 {% endmacro %}
 {% block content %}
 <h1>{{ f.product_code }} — {{ 'VM wijzigen' if f.vm_id else 'VM toevoegen' }}</h1>
@@ -18,10 +23,15 @@
   <input type="hidden" name="omgeving_tab" value="{{ f.invoer.gekozen_omgeving }}">
   <fieldset>
     <legend>Server_naam</legend>
+    <p class="uitleg">{% if f.vm_id %}Deze gegevens liggen vast. Klopt er iets niet, verwijder de VM dan en voeg hem opnieuw toe.{% else %}Let op: Server_naam, OS, rol, Tier en omgeving zijn na het opslaan niet meer te wijzigen. De rest wel.{% endif %}</p>
+    {% if f.vm_id %}{{ vast('Server_naam', f.naam) }}{% endif %}
     {{ afleidbaar('os', 'OS') }}
     {% if not f.vm_id %}
     {{ select('alias', 'Rol', f.keuzelijsten.alias, f.invoer.alias, '— kies —', bijwerken=True) }}
+    {% else %}
+    {{ vast('Rol', f.labels.alias) }}
     {% endif %}
+    {{ afleidbaar('tier', 'Tier') }}
     {{ afleidbaar('omgeving', 'Omgeving') }}
     {% if not f.vm_id %}
     <div class="veld">
@@ -30,14 +40,14 @@
              aria-describedby="volgnummer-uitleg" hx-post="{{ request.path | urlencode }}" hx-trigger="change">
       <p class="uitleg" id="volgnummer-uitleg">{% if f.opbouw.vrij_volgnummer %}Eerstvolgende vrije nummer: {{ f.opbouw.vrij_volgnummer }}.{% else %}Vul zelf in; de applicatie controleert of het nummer vrij is.{% endif %}</p>
     </div>
-    {% endif %}
     <div class="veld">
       <label for="server_naam">Server_naam</label>
       <input id="server_naam" name="server_naam" maxlength="30" value="{{ f.invoer.server_naam }}"
-             {% if not f.vm_id %}placeholder="— automatisch: {{ f.opbouw.server_naam or '(leeg)' }} —"{% endif %}
+             placeholder="— automatisch: {{ f.opbouw.server_naam or '(leeg)' }} —"
              aria-describedby="server_naam-uitleg" hx-post="{{ request.path | urlencode }}" hx-trigger="change">
-      <p class="uitleg" id="server_naam-uitleg">{% if f.vm_id %}De naam wijzigt niet vanzelf mee met OS of Omgeving.{% else %}{{ (f.opbouw.melding ~ '.') if f.opbouw.melding and not f.invoer.server_naam else '' }} Typ zelf een naam om af te wijken; dat mag, met een waarschuwing.{% endif %}</p>
+      <p class="uitleg" id="server_naam-uitleg">{{ (f.opbouw.melding ~ '.') if f.opbouw.melding and not f.invoer.server_naam else '' }} Typ zelf een naam om af te wijken; dat mag, met een waarschuwing.</p>
     </div>
+    {% endif %}
   </fieldset>
   {% if f.bestaand %}
   {{ koppel_voorstel(f.bestaand, soort, f.product_code,
@@ -48,7 +58,6 @@
   {{ bijwerk_knop('Formulier bijwerken') }}
   <fieldset>
     <legend>Afgeleide velden (automatisch of handmatig)</legend>
-    {{ afleidbaar('tier', 'Tier') }}
     {{ afleidbaar('tenant', 'Tenant') }}
     <div class="veld">
       <label for="ad_domain">AD_domain</label>

@@ -121,12 +121,18 @@ def test_vr025_os_versie_van_ander_os_geeft_waarschuwing(refdata: ReferenceData)
 
 
 def test_vr005_alias_met_tier_geeft_geen_bevinding(refdata: ReferenceData) -> None:
-    assert check_tier("APP", "BE", refdata) == ()
-    assert check_tier(None, None, refdata) == ()
+    assert check_tier("APP", "BE", refdata, {}) == ()
+    assert check_tier(None, None, refdata, {}) == ()
+
+
+def test_vr005_tier_die_niet_bij_de_rol_hoort_geeft_waarschuwing(refdata: ReferenceData) -> None:
+    (bevinding,) = check_tier("APP", "FE", refdata, {"FE": "Voorkant"})
+    assert bevinding.niveau is Niveau.WAARSCHUWING
+    assert bevinding.melding == "Tier Voorkant past niet bij rol APP; daar hoort BE bij."
 
 
 def test_vr005_alias_zonder_tier_geeft_waarschuwing_en_onvolledig(refdata: ReferenceData) -> None:
-    bevindingen = check_tier("XYZ", None, refdata)
+    bevindingen = check_tier("XYZ", None, refdata, {})
     assert [b.niveau for b in bevindingen] == [Niveau.WAARSCHUWING, Niveau.ONVOLLEDIG]
     assert bevindingen[0].melding == (
         "Alias XYZ heeft geen Tier-koppeling; kies de Tier handmatig."
@@ -134,7 +140,7 @@ def test_vr005_alias_zonder_tier_geeft_waarschuwing_en_onvolledig(refdata: Refer
 
 
 def test_vr005_handmatig_gekozen_tier_laat_alleen_waarschuwing_over(refdata: ReferenceData) -> None:
-    assert [b.niveau for b in check_tier("XYZ", "BE", refdata)] == [Niveau.WAARSCHUWING]
+    assert [b.niveau for b in check_tier("XYZ", "BE", refdata, {})] == [Niveau.WAARSCHUWING]
 
 
 @pytest.mark.parametrize(
