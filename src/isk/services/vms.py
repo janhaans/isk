@@ -13,7 +13,12 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from isk.domain.codes import AuditActie, Niveau, Omgeving, Rol, VeldStatusCode
 from isk.domain.conventions.server_name import normalize_server_name
-from isk.domain.derivation.vm import ServerNameProposal, propose_server_name, vm_platforms
+from isk.domain.derivation.vm import (
+    ServerNameProposal,
+    derive_os,
+    propose_server_name,
+    vm_platforms,
+)
 from isk.domain.overrides import Veld
 from isk.domain.validation.findings import Bevinding, can_save, fout
 from isk.domain.vm_state import (
@@ -119,7 +124,11 @@ class VmPage:
 
 @dataclass(frozen=True)
 class VmForm:
-    """Alles wat het VM-formulier toont."""
+    """Alles wat het VM-formulier toont.
+
+    `versies_van` is het label van het OS waarvan de lijst OS_versie de versies toont, of None
+    zolang het OS onbekend is.
+    """
 
     product_code: str
     versie_teller: int
@@ -133,6 +142,7 @@ class VmForm:
     wacht_op: Mapping[str, str]
     bevindingen: tuple[Bevinding, ...]
     producten: tuple[str, ...]
+    versies_van: str | None
 
 
 @dataclass(frozen=True)
@@ -350,21 +360,26 @@ def _invoer_from(state: VmState) -> VmInvoer:
     )
 
 
-def _os_versions(refs: VmRefs, os: str | None) -> list[RefItem]:
-    """FR-056: eerst de versies van het OS; de overige blijven kiesbaar, met hun OS erbij."""
-    os_labels = {i.code: i.label for i in refs.items("os")}
+def _os_versions(refs: VmRefs, os: str | None, huidig: VmState | None) -> list[RefItem]:
+    """FR-056: alleen de versies van het OS (besluit 1.6).
+
+    Een al opgeslagen versie van een ander OS blijft zichtbaar; anders zou een andere wijziging
+    haar ongemerkt wissen. Is het OS onbekend, dan staan alle versies er, met hun OS erbij.
+    """
     alle = refs.items("os_versie")
     eigen = [i for i in alle if i.ouder == os]
-    codes = {i.code for i in eigen}
-    return eigen + [
-        replace(i, label=f"{i.label} ({os_labels.get(i.ouder or '', i.ouder)})")
-        for i in alle
-        if i.code not in codes
-    ]
+    if os is None:
+        overig = list(alle)
+    elif huidig and huidig.os_versie not in {i.code for i in eigen}:
+        opgeslagen = refs.find("os_versie", huidig.os_versie, huidig.os.waarde)
+        overig = [opgeslagen] if opgeslagen else []
+    else:
+        overig = []
+    return eigen + [replace(i, label=f"{i.label} ({_label(refs, 'os', i.ouder)})") for i in overig]
 
 
 def _choice_lists(
-    context: VmContext, state: VmState, huidig: VmState | None
+    context: VmContext, os: str | None, huidig: VmState | None
 ) -> dict[str, tuple[Keuze, ...]]:
     refs = context.refs
 
@@ -377,7 +392,7 @@ def _choice_lists(
     }
     toegestaan = vm_platforms(context.refdata)
     platforms = [i for i in refs.items("platform") if i.code in toegestaan]
-    versies = _os_versions(refs, state.os.waarde)
+    versies = _os_versions(refs, os, huidig)
     return {
         **lijsten,
         "platform": to_choices(platforms, huidige_code("platform")),
@@ -427,6 +442,12 @@ def vm_form(  # noqa: PLR0913 - invoer, VM en "overnemen" bepalen samen het form
             invoer = replace(invoer, server_naam=voorstel.server_naam)
         met_naam = replace(invoer, server_naam=invoer.server_naam or voorstel.server_naam or "")
         state, _ = _derive(context, eigenaar, met_naam, huidig)
+        # Zonder rol is er nog geen naam, maar het gekozen platform bepaalt het OS al (DR-008).
+        os = state.os.waarde or derive_os(invoer.platform, context.refdata)
+        keuzelijsten = _choice_lists(context, os, huidig)
+        if invoer.os_versie not in {k.code for k in keuzelijsten["os_versie"]}:
+            # De eerder gekozen versie past niet meer bij het OS: opnieuw kiezen.
+            invoer, state = replace(invoer, os_versie=None), replace(state, os_versie=None)
         gekoppeld = linked_products(session, VM, [vm.id]) if vm else {}
         afgeleid = {
             v: _label(context.refs, v, getattr(state, v).afgeleide_waarde) for v in VM_AFGELEID
@@ -436,7 +457,7 @@ def vm_form(  # noqa: PLR0913 - invoer, VM en "overnemen" bepalen samen het form
             versie_teller=product.versie_teller,
             vm_id=vm_id,
             invoer=invoer,
-            keuzelijsten=_choice_lists(context, state, huidig),
+            keuzelijsten=keuzelijsten,
             voorstel=voorstel,
             state=state,
             labels=_labels(context.refs, state),
@@ -444,6 +465,7 @@ def vm_form(  # noqa: PLR0913 - invoer, VM en "overnemen" bepalen samen het form
             wacht_op=vm_waits_for(state, eigenaar) if met_naam.server_naam else {},
             bevindingen=_name_findings(context, state, eigenaar) if invoer.server_naam else (),
             producten=tuple(p.product_code for ps in gekoppeld.values() for p in ps),
+            versies_van=_label(context.refs, "os", os) or None,
         )
 
 

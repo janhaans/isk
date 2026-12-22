@@ -96,7 +96,7 @@ Een product heeft per omgeving 0 of meer VM's. Producten kunnen VM's delen. Een 
 | VLAN | D | PSA | Handmatig | | |
 | IP | L | Zabbix | Automatisch | **On hold**, nu niet van toepassing | |
 | OS | D | PSA | Automatisch | Uit het PLATFORM-deel van Server_naam: `MS` → Windows, `LX` → Ubuntu | Windows \| Ubuntu |
-| OS_versie | D | PSA | Selectie (enkel) | Afhankelijk van OS; een versie van een ander OS geeft een waarschuwing | RD-07 |
+| OS_versie | D | PSA | Selectie (enkel) | Alleen versies van het OS (Windows bij platform `MS`, Ubuntu bij `LX`). Een andere versie kan door eerst het OS te wijzigen | RD-07 |
 | AD_domain | D | | Automatisch | Korte code (hoofdletters) van het domein bij kavel + omgeving (RD-04) | MSO \| MST \| MSA \| MSP \| UZIO \| UZIT \| UZIA \| UZIP |
 | Tier_block_storage | D | | Automatisch | Standaard Tier1 | Tier1 \| Tier2 \| Tier3 |
 | DFW_tag | D | | — | **Toekomstig**, nu niet van toepassing | |
@@ -148,8 +148,8 @@ Waar een database staat, hangt af van omgeving en Database_rol:
 | Omgeving | D | | Automatisch | OTAP | Uit het laatste deel van Database_naam | O \| T \| A \| P |
 | Beheer | D | PSA | Automatisch | OTAP | Standaard Unmanaged | Managed \| Unmanaged |
 | RDBMS | D | PSA | Selectie (enkel) | OTAP | | MSSQL \| MySQL |
-| RDBMS_versie | D | PSA | Selectie (enkel) | OTAP | Afhankelijk van RDBMS | RD-08 |
-| RDBMS_licentie | D | PSA | Automatisch | OTAP | MSSQL → Standard, MySQL → Standaard (RD-08) | RD-08 |
+| RDBMS_versie | D | PSA | Selectie (enkel) | OTAP | Alleen versies van het gekozen RDBMS | RD-08 |
+| RDBMS_licentie | D | PSA | Automatisch | OTAP | MSSQL → Standard, MySQL → Standaard (RD-08); alleen licenties van het gekozen RDBMS | RD-08 |
 | Database_server | D | | Voorstel | O, T; A, P bij Rapportage | Een VM van het product in dezelfde omgeving, OS passend bij RDBMS. OLTP: alias `DBS` (Tier=DB). Rapportage: altijd alias `DBE` (Tier=Reporting). | Server_naam |
 | Cluster | D | | Automatisch | A, P bij OLTP | MSSQL → de eigen AG van deze database, MySQL → het InnoDB Cluster van het product | AG_naam / InnoDB-cluster |
 

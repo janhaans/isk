@@ -49,7 +49,7 @@
     </div>
     {{ afleidbaar('tier_block_storage', 'Tier_block_storage') }}
   </fieldset>
-  {{ select('os_versie', 'OS_versie', f.keuzelijsten.os_versie, f.invoer.os_versie, '— nog niet gekozen —', 'Versies van ' ~ (f.labels.os or 'het gekozen OS') ~ '.') }}
+  {{ select('os_versie', 'OS_versie', f.keuzelijsten.os_versie, f.invoer.os_versie, '— nog niet gekozen —', ('Alleen versies van ' ~ f.versies_van ~ ', volgens het platform of het OS hierboven.') if f.versies_van else 'Kies een platform of OS; dan blijven alleen de passende versies over.') }}
   {{ select('beheer', 'Beheer', f.keuzelijsten.beheer, f.invoer.beheer, '— nog niet gekozen —') }}
   <div class="veld">
     <label for="vlan">VLAN</label>

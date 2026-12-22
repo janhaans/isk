@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import select, update
 from tests.integration.vm_helpers import (
     ADA,
     DEL,
@@ -20,7 +20,7 @@ from tests.integration.vm_helpers import (
 
 from isk.domain.codes import Niveau, VeldStatusCode
 from isk.persistence.db import transaction
-from isk.persistence.models import OsVersie, Vm
+from isk.persistence.models import Os, OsVersie, Vm
 from isk.services.context import Actor
 from isk.services.errors import (
     ConfirmationError,
@@ -270,13 +270,64 @@ def test_fr056_fr090_os_versies_horen_bij_het_os_en_gedeactiveerd_blijft_zichtba
         session.execute(update(OsVersie).where(OsVersie.code == "2019").values(actief=False))
     nieuw = vm_form(seeded, invoerder, "tstada", VmInvoer("MS-APPP-A02"))
     versies = nieuw.keuzelijsten["os_versie"]
-    assert [k.label for k in versies][:2] == ["2022", "2025"]
-    assert all(k.label.endswith("(Ubuntu)") for k in versies[2:])
+    assert [k.label for k in versies] == ["2022", "2025"]
     bestaand = vm_form(seeded, invoerder, "tstada", None, vm_id)
     assert "2019 (gedeactiveerd)" in [k.label for k in bestaand.keuzelijsten["os_versie"]]
     _wijzig(seeded, invoerder, vm_id, tier="FE")  # ongewijzigde versie blijft toegestaan
     with pytest.raises(ValidationFailedError, match="gedeactiveerd"):
         vm(seeded, invoerder, "tstada", "MS-APPP-A03", os_versie="2019")
+
+
+@pytest.mark.parametrize(
+    ("invoer", "os", "aantal"),
+    [
+        (VmInvoer(platform="MS"), "Windows", 3),  # nog geen rol, dus nog geen naam
+        (VmInvoer(platform="LX"), "Ubuntu", 2),
+        (VmInvoer(platform="MS", alias="APP"), "Windows", 3),
+        (VmInvoer("LX-APPO-A01", platform="MS"), "Ubuntu", 2),  # de naam bepaalt het OS
+        (VmInvoer(platform="MS", keuzes={"os": "UBUNTU"}), "Ubuntu", 2),  # AR-10
+    ],
+)
+def test_fr056_os_versie_toont_alleen_versies_van_het_os(
+    seeded: Fabriek, invoerder: Actor, invoer: VmInvoer, os: str, aantal: int
+) -> None:
+    maak(seeded, invoerder, ADA)
+    formulier = vm_form(seeded, invoerder, "tstada", invoer)
+    with transaction(seeded) as session:
+        verwacht = set(session.scalars(select(OsVersie.code).join(Os).where(Os.label == os)))
+    versies = {k.code for k in formulier.keuzelijsten["os_versie"]}
+    assert (formulier.versies_van, versies, len(versies)) == (os, verwacht, aantal)
+
+
+def test_fr056_onbekend_os_toont_alle_versies_met_hun_os(seeded: Fabriek, invoerder: Actor) -> None:
+    maak(seeded, invoerder, ADA)
+    formulier = vm_form(seeded, invoerder, "tstada", VmInvoer("AFWIJKEND"))
+    labels = [k.label for k in formulier.keuzelijsten["os_versie"]]
+    assert formulier.versies_van is None
+    assert "2022 (Windows)" in labels
+    assert any(label.endswith("(Ubuntu)") for label in labels)
+
+
+def test_fr056_ander_platform_wist_de_niet_passende_versie_in_het_formulier(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    past = vm_form(seeded, invoerder, "tstada", VmInvoer("MS-APPP-A01", os_versie="2022"))
+    assert past.invoer.os_versie == "2022"
+    weg = vm_form(seeded, invoerder, "tstada", VmInvoer("LX-APPP-A01", os_versie="2022"))
+    assert (weg.invoer.os_versie, weg.state.os_versie) == (None, None)
+    assert "VR-025" not in {b.regel for b in weg.bevindingen}
+
+
+def test_fr056_opgeslagen_versie_van_ander_os_blijft_zichtbaar_bij_wijzigen(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    vm_id = vm(seeded, invoerder, "tstada", "LX-APPP-A01", os_versie="2022")
+    formulier = vm_form(seeded, invoerder, "tstada", None, vm_id)
+    windows = [k.label for k in formulier.keuzelijsten["os_versie"] if "Windows" in k.label]
+    assert (formulier.invoer.os_versie, windows) == ("2022", ["2022 (Windows)"])
+    assert "VR-025" in {b.regel for b in formulier.bevindingen}
 
 
 def test_fr008_ar2_kavelwissel_toont_impact_en_herberekent_alleen_eigen_vms(

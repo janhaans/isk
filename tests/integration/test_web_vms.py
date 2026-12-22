@@ -78,7 +78,8 @@ def test_fr056_formulier_heeft_htmx_en_os_versies_volgen_het_os(client: FlaskCli
     pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="verversen", server_naam="LX-APPP-A01"))
     versies = re.split(r'<select id="os_versie"', pagina)[1].split("</select>")[0]
     assert "24.04 LTS" in versies
-    assert "2022 (Windows)" in versies
+    assert "2022" not in versies
+    assert "Alleen versies van Ubuntu" in pagina
     assert f'hx-post="{VMS}/nieuw"' in pagina
     script = re.search(r'<script src="([^"]+)"', pagina)
     assert script

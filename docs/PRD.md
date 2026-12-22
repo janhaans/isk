@@ -3,10 +3,17 @@
 | Kenmerk | Waarde |
 |-|-|
 | Document | PRD Infrastamkaart-applicatie |
-| Versie | 1.5 |
+| Versie | 1.6 |
 | Datum | 2026-12-22 |
 | Status | Concept; alle open vragen beantwoord |
 | Bronnen | `docs/ISK_data_v2.md` (leidend datamodel), `docs/Prompt_PRD_Infrastamkaart.md` (beslissingen B-1 t/m B-11), `Template_Infrastamkaart_v0.51.xlsx` (alleen referentie, niet geraadpleegd) |
+
+**Wijzigingen in versie 1.6** (besluit van de opdrachtgever, 2026-12-22):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Keuzelijst OS_versie | Is het OS bekend, bijvoorbeeld Windows bij platform `MS`, dan zijn alleen versies van dat OS te kiezen. Dit is een uitzondering op "eerst wat past, daarna de rest" uit besluit 1.5. | FR-056, AR-10 en §6.3.4 (OS_versie) aangepast. Het gekozen platform bepaalt het OS ook als er nog geen Server_naam is. Een andere OS_versie kan door eerst het OS te overschrijven. VR-025 blijft voor een versie die door een latere wijziging, terugzetten of import niet (meer) bij het OS past. |
+| Keuzelijsten RDBMS_versie en RDBMS_licentie | Hetzelfde geldt voor databases: is het RDBMS gekozen, dan zijn alleen versies en licenties van dat RDBMS te kiezen. | FR-056, AR-10 en de velden RDBMS_versie en RDBMS_licentie (§6.3) aangepast; te bouwen in stap 1.5. |
 
 **Wijzigingen in versie 1.5** (besluit van de opdrachtgever, 2026-12-22):
 
@@ -445,7 +452,7 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | FR-053 | Bij `Type` ∈ {RestAPI, SoapService} en bij een backend-context wordt `Endpoint_FE` niet afgeleid (leeg). De invoerder mag het veld wel handmatig vullen; dat geeft waarschuwing VR-024. | M | B-5, v2 NC-02, besluit 1.4 |
 | FR-054 | Bij een backend-context (RD-05, "Alleen backend" = Ja) hoort `Type` RestAPI of SoapService te zijn; een ander Type mag, maar geeft waarschuwing VR-008; `Endpoint_extern_koppelvlak` is één waarde op portaal/API-niveau (DR-014). Bij overige contexten is `Endpoint_extern_koppelvlak` per omgeving (DR-013). | M | B-5, B-6, v2 RD-05 |
 | FR-055 | `Authenticatiemiddel` is een meervoudige selectie uit RD-09; `JWT_authenticatie` een enkele selectie Ja/Nee. | M | v2 §3.10 |
-| FR-056 | Afhankelijke keuzelijsten passen zich in de UI direct aan zonder volledige paginaherlaad: `OS_versie` na `OS`, `RDBMS_versie` en `RDBMS_licentie` na `RDBMS`, `Tenant_AP` na `Kavel`. | M | P |
+| FR-056 | Afhankelijke keuzelijsten passen zich in de UI direct aan zonder volledige paginaherlaad: `OS_versie` na `OS`, `RDBMS_versie` en `RDBMS_licentie` na `RDBMS`, `Tenant_AP` na `Kavel`. `OS_versie` toont alleen versies van het OS (het overschreven OS, anders het OS uit Server_naam of het gekozen platform); een gekozen versie die niet meer past, vervalt in het formulier. Alleen een al opgeslagen versie van een ander OS blijft zichtbaar, met waarschuwing VR-025. Zolang het OS onbekend is, staan alle versies in de lijst, met hun OS erbij. `RDBMS_versie` en `RDBMS_licentie` tonen op dezelfde manier alleen waarden van het gekozen RDBMS. | M | P, besluit 1.6 |
 | FR-057 | Bij hosting op Kubernetes gelden dezelfde `Endpoint_FE`/`Endpoint_BE` als bij VM's; de applicatie maakt geen onderscheid in endpointafleiding. | M | B-5 |
 
 ### 5.4 Validatie en volledigheid (E4)
@@ -665,7 +672,7 @@ Versies zijn onveranderlijk: geen UPDATE of DELETE (afgedwongen in de repository
 | VLAN | tekst(100) | N | D | PSA | Handmatig | — | — |
 | IP | tekst(45) | N | L | Zabbix | Automatisch (on hold; in v1 alleen-lezen en leeg) | IPv4/IPv6 indien gevuld | — (FR-045) |
 | OS | FK `os` | D | D | PSA | Automatisch | VR-006 | DR-008 |
-| OS_versie | FK `os_versie` | D | D | PSA | Selectie (enkel), afhankelijk van OS | versie hoort bij OS | — |
+| OS_versie | FK `os_versie` | D | D | PSA | Selectie (enkel), alleen versies van het OS (FR-056) | VR-025 | — |
 | AD_domain | tekst(10) | — | D | — | Automatisch | — | DR-009 |
 | Tier_block_storage | FK keuzelijst `tier_block_storage` | J | D | — | Automatisch | — | DR-010 |
 | DFW_tag | tekst(100) | N | D | — | — (toekomstig, verborgen) | — | geen (B-11) |
@@ -714,8 +721,8 @@ Uniek op (`product_id`, `omgeving`, `database_naam`).
 | Omgeving | code O/T/A/P | J | D | — | Automatisch | VR-021 | DR-021 |
 | Beheer | FK keuzelijst `beheer` | J | D | PSA | Automatisch | — | DR-022 |
 | RDBMS | FK `rdbms` | J | D | PSA | Selectie (enkel) | — | — |
-| RDBMS_versie | FK `rdbms_versie` | D | D | PSA | Selectie (enkel), afhankelijk van RDBMS | versie hoort bij RDBMS | — |
-| RDBMS_licentie | FK `rdbms_licentie` | J | D | PSA | Automatisch | licentie hoort bij RDBMS | DR-023 |
+| RDBMS_versie | FK `rdbms_versie` | D | D | PSA | Selectie (enkel), alleen versies van het RDBMS (FR-056) | versie hoort bij RDBMS | — |
+| RDBMS_licentie | FK `rdbms_licentie` | J | D | PSA | Automatisch; keuze alleen uit licenties van het RDBMS (FR-056) | licentie hoort bij RDBMS | DR-023 |
 | Database_server | FK `vm`, null | voorwaardelijk (FR-049) | D | — | Voorstel | VR-011 | DR-024 |
 | Cluster | AG via `availability_group.database_id`, of FK `innodb_cluster_id` | voorwaardelijk (FR-049) | D | — | Automatisch | VR-012 | DR-025 |
 | product_id | FK | J | — | — | Systeem | | |
@@ -860,7 +867,7 @@ Gedeelde VM's: de herberekening van product X past velden van een gedeelde VM al
 
 **AR-9 Afleidingssleutel (Q-13).** Elk afgeleid object (loadbalancer, AG, InnoDB Cluster, Kubernetes-record) krijgt bij aanmaken een interne, niet-zichtbare `afleidingssleutel` die de aanmaakvoorwaarde vastlegt: `LB:{omgeving}:{tier}`, `AG:db={database-id}`, `INNODB:{omgeving}`, `K8S:{omgeving}`. De herberekening (AR-1, FR-030) koppelt objecten op deze sleutel, niet op hun velden. Daardoor kan elk zichtbaar veld, ook Omgeving, Tier en Database, worden overschreven zonder dat de applicatie het object kwijtraakt of dubbel aanmaakt. De sleutel zelf is geen ISK-gegeven en verschijnt niet in UI of PDF.
 
-**AR-10 Handmatige invoer gaat voor regels (Q-13, besluiten 1.4 en 1.5).** Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer. Elk automatisch afgeleid veld en elk voorstel is overschrijfbaar, zonder uitzondering. Wijkt handmatige invoer (een overschrijving of een handmatig veld) af van een conventie of regel, dan is dat een bewuste keuze van de invoerder. Een handmatige waarde moet alleen technisch op te slaan zijn. Schendt de handmatige waarde een naamgevings-, afleidings- of structuurregel (bijv. een AG in Test, een Database_server in een andere omgeving), dan wordt opslaan niet geweigerd: er volgt een waarschuwing. Afhankelijke afleidingen gebruiken de effectieve (dus ook de overschreven) waarde als invoer; zo volgt bij een overschreven Omgeving van een database ook `Database_naam` (als die niet zelf is overschreven). Keuzelijsten tonen eerst de waarden die volgens de regels passen en daarna de overige, met een toelichting. Fouten (niveau F) gelden alleen voor invoer die technisch niet op te slaan is:
+**AR-10 Handmatige invoer gaat voor regels (Q-13, besluiten 1.4 en 1.5).** Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer. Elk automatisch afgeleid veld en elk voorstel is overschrijfbaar, zonder uitzondering. Wijkt handmatige invoer (een overschrijving of een handmatig veld) af van een conventie of regel, dan is dat een bewuste keuze van de invoerder. Een handmatige waarde moet alleen technisch op te slaan zijn. Schendt de handmatige waarde een naamgevings-, afleidings- of structuurregel (bijv. een AG in Test, een Database_server in een andere omgeving), dan wordt opslaan niet geweigerd: er volgt een waarschuwing. Afhankelijke afleidingen gebruiken de effectieve (dus ook de overschreven) waarde als invoer; zo volgt bij een overschreven Omgeving van een database ook `Database_naam` (als die niet zelf is overschreven). Keuzelijsten tonen eerst de waarden die volgens de regels passen en daarna de overige, met een toelichting. Uitzondering: `OS_versie` toont alleen versies van het OS; wie een andere wil, overschrijft eerst het OS. Hetzelfde geldt voor `RDBMS_versie` en `RDBMS_licentie` bij het RDBMS (FR-056, besluit 1.6). Fouten (niveau F) gelden alleen voor invoer die technisch niet op te slaan is:
 - uniekheid (`Product_code`, `Server_naam`, `File_Share`, `Database_naam` binnen product en omgeving (VR-010), één database per AG);
 - een verwijzing naar iets dat niet bestaat of is gedeactiveerd: een waarde in een keuzelijst moet in de referentiedata staan (een beheerder kan haar toevoegen), en een database verwijst naar een cluster van hetzelfde product;
 - lege sleutelvelden: Productnaam, Product_code, Kavel, Server_naam, File_Share en minstens één omgeving bij een File Share;
@@ -2438,7 +2445,7 @@ Elke kolom uit `ISK_data_v2.md` §3 → entiteit/veld in dit PRD → requirement
 | VM | VLAN | vm.vlan | FR-040 | — |
 | VM | IP | vm.ip | FR-045, FR-145 | — (on hold) |
 | VM | OS | vm.os_id | FR-040 | DR-008, VR-006 |
-| VM | OS_versie | vm.os_versie_id | FR-040, FR-056 | VR-016 |
+| VM | OS_versie | vm.os_versie_id | FR-040, FR-056 | VR-016, VR-025 |
 | VM | AD_domain | vm.ad_domain | FR-040 | DR-009 |
 | VM | Tier_block_storage | vm.tier_block_storage_id | FR-040 | DR-010 |
 | VM | DFW_tag | vm.dfw_tag | FR-044 | — (toekomstig) |
