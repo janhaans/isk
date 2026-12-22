@@ -7,6 +7,7 @@ import pytest
 from isk.domain.codes import Niveau, Omgeving
 from isk.domain.conventions.regelset import Regelset
 from isk.domain.derivation.vm import (
+    ServerNameDerivation,
     check_domein,
     derive_ad_domain,
     derive_alias,
@@ -14,68 +15,86 @@ from isk.domain.derivation.vm import (
     derive_omgeving,
     derive_os,
     derive_platform,
+    derive_server_naam,
     derive_tier,
     derive_tier_block_storage,
+    normalize_volgnummer,
     platform_for_os,
-    propose_server_name,
 )
 from isk.domain.refdata import Platform, ReferenceData
 
 
 @pytest.mark.parametrize(
-    ("platform", "alias", "omgeving", "kavel", "bestaand", "verwacht"),
+    ("delen", "nummer", "naam"),
     [
-        ("MS", "APP", Omgeving.P, "ALGEMEEN", [], "MS-APPP-A01"),
-        ("MS", "APP", Omgeving.P, "ALGEMEEN", ["MS-APPP-A01"], "MS-APPP-A02"),
-        ("MS", "APP", Omgeving.P, "ALGEMEEN", ["ms-appp-a01", "MS-APPP-A03"], "MS-APPP-A02"),
-        ("LX", "DBS", Omgeving.A, "UZI", [], "LX-DBSA-U01"),
+        (("MS", "APP", Omgeving.P, "ALGEMEEN"), "01", "MS-APPP-A01"),
+        (("MS", "APP", Omgeving.P, "ALGEMEEN"), "17", "MS-APPP-A17"),
+        (("LX", "DBS", Omgeving.A, "UZI"), "01", "LX-DBSA-U01"),
     ],
 )
-def test_dr005_voorstel_met_laagste_vrije_volgnummer(  # noqa: PLR0913, PLR0917 - parametrisatie
-    platform: str,
-    alias: str,
-    omgeving: Omgeving,
-    kavel: str,
-    bestaand: list[str],
-    verwacht: str,
-    regelset: Regelset,
+def test_dr005_naam_met_handmatig_volgnummer(
+    delen: tuple[str, str, Omgeving, str], nummer: str, naam: str, regelset: Regelset
 ) -> None:
-    voorstel = propose_server_name(
-        platform, alias, omgeving, kavel, bestaande_namen=bestaand, regelset=regelset
+    opbouw = derive_server_naam(*delen, nummer, bestaande_namen=[], regelset=regelset)
+    assert (opbouw.server_naam, opbouw.bezet, opbouw.melding) == (naam, False, None)
+
+
+@pytest.mark.parametrize(
+    ("nummer", "bezet"), [("01", True), ("02", False), ("03", True), (None, False)]
+)
+def test_dr005_controle_of_het_volgnummer_vrij_is(
+    nummer: str | None, bezet: bool, regelset: Regelset
+) -> None:
+    opbouw = derive_server_naam(
+        "MS",
+        "APP",
+        Omgeving.P,
+        "ALGEMEEN",
+        nummer,
+        bestaande_namen=["ms-appp-a01", "MS-APPP-A03", "MS-WEBP-A02"],
+        regelset=regelset,
     )
-    assert voorstel.server_naam == verwacht
-    assert voorstel.melding is None
+    assert (opbouw.bezet, opbouw.vrij_volgnummer) == (bezet, "02")
+    assert opbouw.voorlopig == "MS-APPP-A00"
 
 
 @pytest.mark.parametrize(
     ("platform", "alias", "omgeving"),
     [(None, "APP", Omgeving.P), ("MS", None, Omgeving.P), ("MS", "APP", None)],
 )
-def test_dr005_ontbrekende_invoer_geeft_geen_voorstel(
+def test_dr005_ontbrekende_invoer_geeft_geen_naam(
     platform: str | None, alias: str | None, omgeving: Omgeving | None, regelset: Regelset
 ) -> None:
-    voorstel = propose_server_name(
-        platform, alias, omgeving, "ALGEMEEN", bestaande_namen=[], regelset=regelset
+    opbouw = derive_server_naam(
+        platform, alias, omgeving, "ALGEMEEN", "01", bestaande_namen=[], regelset=regelset
     )
-    assert voorstel.server_naam is None
-    assert voorstel.melding is None
+    assert opbouw == ServerNameDerivation()
 
 
 def test_dr005_kavel_zonder_kavel_letter_geeft_melding(regelset: Regelset) -> None:
-    voorstel = propose_server_name(
-        "MS", "APP", Omgeving.P, "OT", bestaande_namen=[], regelset=regelset
+    opbouw = derive_server_naam(
+        "MS", "APP", Omgeving.P, "OT", "01", bestaande_namen=[], regelset=regelset
     )
-    assert voorstel.server_naam is None
-    assert voorstel.melding == "Kavel heeft geen kavel-letter"
+    assert (opbouw.server_naam, opbouw.melding) == (None, "Kavel heeft geen kavel-letter")
 
 
-def test_dr005_alle_volgnummers_bezet_geeft_melding(regelset: Regelset) -> None:
-    bezet = [f"MS-APPP-A{n:02d}" for n in range(1, 100)]
-    voorstel = propose_server_name(
-        "MS", "APP", Omgeving.P, "ALGEMEEN", bestaande_namen=bezet, regelset=regelset
+def test_dr005_alle_volgnummers_bezet(regelset: Regelset) -> None:
+    namen = [f"MS-APPP-A{n:02d}" for n in range(1, 100)]
+    opbouw = derive_server_naam(
+        "MS", "APP", Omgeving.P, "ALGEMEEN", "50", bestaande_namen=namen, regelset=regelset
     )
-    assert voorstel.server_naam is None
-    assert voorstel.melding == "Geen vrij volgnummer beschikbaar"
+    assert (opbouw.bezet, opbouw.vrij_volgnummer) == (True, None)
+
+
+@pytest.mark.parametrize(
+    ("invoer", "verwacht"),
+    [("1", "01"), (" 07 ", "07"), ("99", "99"), ("0", None), ("00", None)]
+    + [("100", None), ("A1", None), ("²", None), ("-1", None), ("", None), (None, None)],
+)
+def test_dr005_volgnummer_wordt_aangevuld_of_afgekeurd(
+    invoer: str | None, verwacht: str | None
+) -> None:
+    assert normalize_volgnummer(invoer, 2) == verwacht
 
 
 @pytest.mark.parametrize(

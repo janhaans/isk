@@ -102,22 +102,22 @@ class VmState:
         return Omgeving(self.omgeving.waarde) if self.omgeving.waarde else None
 
 
-def resolve_server_naam(huidig: Veld[str], naam: str, voorstel: str | None) -> Veld[str]:
+def resolve_server_naam(huidig: Veld[str], naam: str, samengesteld: str | None) -> Veld[str]:
     """DR-005, FR-025: bepaal de veldstatus van een ingevoerde Server_naam.
 
     Args:
         huidig: Het huidige veld (leeg bij een nieuwe VM).
         naam: De ingevoerde, genormaliseerde naam.
-        voorstel: Het actuele voorstel, of None.
+        samengesteld: De naam uit OS, rol, omgeving en volgnummer (DR-005), of None.
 
     Returns:
         Ongewijzigd bij dezelfde naam; anders `voorstel_overgenomen` of `overschreven`.
     """
     if huidig.waarde == naam:
         return huidig
-    if naam == voorstel:
+    if naam == samengesteld:
         return accept_proposal(huidig, naam)
-    return override(replace(huidig, afgeleide_waarde=voorstel), naam)
+    return override(replace(huidig, afgeleide_waarde=samengesteld), naam)
 
 
 def settle_name_choices(
@@ -125,7 +125,7 @@ def settle_name_choices(
 ) -> dict[str, str | None]:
     """DR-005, besluit 1.7: OS en Omgeving die uit Server_naam volgen, zijn geen overschrijving.
 
-    De gebruiker kiest OS en Omgeving vóór de naam, om een voorstel te krijgen. Levert de naam
+    De gebruiker kiest OS en Omgeving vóór de naam, die daaruit wordt samengesteld. Levert de naam
     dezelfde waarde op, dan is het veld automatisch. Een veld dat al overschreven was, blijft
     dat tot het bewust wordt teruggezet (AR-3).
 

@@ -57,22 +57,70 @@ from isk.services.vms import (
 HAND, AUTO = VeldStatusCode.OVERSCHREVEN, VeldStatusCode.AUTOMATISCH
 
 
-def test_us0202_dr005_voorstel_telt_door_en_wordt_overgenomen(
+def _nieuw(volgnummer: str | None, **velden: object) -> VmInvoer:
+    basis = VmInvoer(alias="APP", gekozen_omgeving="P", keuzes={"os": "WINDOWS"})
+    return replace(basis, volgnummer=volgnummer, **velden)  # type: ignore[arg-type]
+
+
+def test_us0202_dr005_naam_volgt_uit_de_keuzes_en_het_volgnummer(
     seeded: Fabriek, invoerder: Actor
 ) -> None:
     maak(seeded, invoerder, ADA)
-    invoer = VmInvoer(keuzes={"os": "WINDOWS"}, alias="APP", gekozen_omgeving="P")
-    formulier = vm_form(seeded, invoerder, "tstada", invoer)
-    assert formulier.voorstel.server_naam == "MS-APPP-A01"
-    assert formulier.invoer.server_naam == ""  # FR-023: niet zonder handeling
-    over = vm_form(seeded, invoerder, "tstada", invoer, overnemen=True)
-    assert over.invoer.server_naam == "MS-APPP-A01"
-    assert vm_namen(seeded) == set()
-    add_vm(seeded, invoerder, "tstada", over.invoer, versie_teller=1)
+    formulier = vm_form(seeded, invoerder, "tstada", _nieuw("1"))
+    assert (formulier.naam, formulier.invoer.server_naam) == ("MS-APPP-A01", "")
+    assert formulier.bevindingen == ()
+    add_vm(seeded, invoerder, "tstada", _nieuw("1"), versie_teller=1)
     r = rij(seeded, "tstada", "P", "MS-APPP-A01")
     assert r.state.server_naam.status is VeldStatusCode.VOORSTEL_OVERGENOMEN
     assert (r.state.os.status, r.state.omgeving.status) == (AUTO, AUTO)
-    assert vm_form(seeded, invoerder, "tstada", invoer).voorstel.server_naam == "MS-APPP-A02"
+
+
+def test_dr005_velden_zijn_al_ingevuld_zonder_volgnummer(seeded: Fabriek, invoerder: Actor) -> None:
+    maak(seeded, invoerder, ADA)
+    formulier = vm_form(seeded, invoerder, "tstada", _nieuw(None))
+    assert (formulier.naam, formulier.opbouw.melding) == ("", "Wacht op: Volgnummer")
+    assert formulier.opbouw.vrij_volgnummer == "01"
+    assert formulier.afgeleid["tier"] == "BE"
+    assert formulier.afgeleid["ad_domain"] == "MSP"
+    assert formulier.bevindingen == ()
+    with pytest.raises(ValidationFailedError, match="Server_naam is verplicht"):
+        add_vm(seeded, invoerder, "tstada", _nieuw(None), versie_teller=1)
+
+
+def test_fr040_dr005_bezet_volgnummer_wordt_geweigerd(seeded: Fabriek, invoerder: Actor) -> None:
+    maak(seeded, invoerder, ADA, DEL)
+    vm(seeded, invoerder, "tstdel", "MS-APPP-A01")  # ook bij een ander product telt mee
+    formulier = vm_form(seeded, invoerder, "tstada", _nieuw("01"))
+    (bevinding,) = (b for b in formulier.bevindingen if b.niveau is Niveau.FOUT)
+    assert "Volgnummer is niet vrij: Server_naam MS-APPP-A01 bestaat al" in bevinding.melding
+    assert "Eerstvolgende vrije nummer: 02" in bevinding.melding
+    with pytest.raises(ValidationFailedError, match="niet vrij"):
+        add_vm(seeded, invoerder, "tstada", _nieuw("01"), versie_teller=1)
+    assert vm_namen(seeded) == {"MS-APPP-A01"}
+    add_vm(seeded, invoerder, "tstada", _nieuw("02"), versie_teller=1)
+    andere_rol = vm_form(seeded, invoerder, "tstada", _nieuw("01", alias="WEB"))
+    assert andere_rol.bevindingen == ()  # vrij per combinatie van OS, rol, omgeving en kavel
+
+
+@pytest.mark.parametrize("nummer", ["0", "100", "A1"])
+def test_dr005_ongeldig_volgnummer_wordt_geweigerd(
+    seeded: Fabriek, invoerder: Actor, nummer: str
+) -> None:
+    maak(seeded, invoerder, ADA)
+    formulier = vm_form(seeded, invoerder, "tstada", _nieuw(nummer))
+    assert [b.veld for b in formulier.bevindingen] == ["volgnummer"]
+    with pytest.raises(ValidationFailedError, match="getal van 01 tot en met 99"):
+        add_vm(seeded, invoerder, "tstada", _nieuw(nummer), versie_teller=1)
+
+
+def test_ar10_zelf_getypte_naam_gaat_voor_de_samengestelde(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    invoer = _nieuw("01", server_naam="ms-appp-a77")
+    assert vm_form(seeded, invoerder, "tstada", invoer).naam == "MS-APPP-A77"
+    add_vm(seeded, invoerder, "tstada", invoer, versie_teller=1)
+    assert rij(seeded, "tstada", "P", "MS-APPP-A77").state.server_naam.status is HAND
 
 
 @pytest.mark.parametrize(
@@ -81,16 +129,16 @@ def test_us0202_dr005_voorstel_telt_door_en_wordt_overgenomen(
         ({"os": "WINDOWS"}, "P", "MS-APPP-A01"),
         ({"os": "UBUNTU"}, "T", "LX-APPT-A01"),
         ({"os": "UBUNTU", "omgeving": "A"}, "P", "LX-APPA-A01"),  # keuze gaat voor het tabblad
-        ({"omgeving": "A"}, "P", None),  # zonder OS geen voorstel
+        ({"omgeving": "A"}, "P", None),  # zonder OS geen naam
     ],
 )
-def test_fr041_dr005_os_en_omgeving_bepalen_het_voorstel(
+def test_fr041_dr005_os_en_omgeving_bepalen_de_naam(
     seeded: Fabriek, invoerder: Actor, keuzes: dict[str, str], tabblad: str, naam: str | None
 ) -> None:
     maak(seeded, invoerder, ADA)
-    invoer = VmInvoer(alias="APP", gekozen_omgeving=tabblad, keuzes=keuzes)
+    invoer = _nieuw("01", gekozen_omgeving=tabblad, keuzes=keuzes)
     formulier = vm_form(seeded, invoerder, "tstada", invoer)
-    assert formulier.voorstel.server_naam == naam
+    assert formulier.opbouw.server_naam == naam
     assert "platform" not in formulier.keuzelijsten
 
 
@@ -99,8 +147,8 @@ def test_dr005_os_zonder_platform_geeft_een_melding(seeded: Fabriek, invoerder: 
     with transaction(seeded) as session:
         session.add(Os(code="AIX", label="AIX", volgorde=9, actief=True))
     invoer = VmInvoer(alias="APP", keuzes={"os": "AIX"})
-    voorstel = vm_form(seeded, invoerder, "tstada", invoer).voorstel
-    assert (voorstel.server_naam, voorstel.melding) == (None, "OS AIX heeft geen platform (RD-10)")
+    opbouw = vm_form(seeded, invoerder, "tstada", invoer).opbouw
+    assert (opbouw.server_naam, opbouw.melding) == (None, "OS AIX heeft geen platform (RD-10)")
 
 
 def test_ar10_vr004_vr006_afwijkende_os_en_omgeving_blijven_handmatig(
@@ -113,19 +161,21 @@ def test_ar10_vr004_vr006_afwijkende_os_en_omgeving_blijven_handmatig(
     assert {"VR-004", "VR-006"} <= {b.regel for b in r.bevindingen}
 
 
-def test_fr041_ander_os_bij_bestaande_vm_en_voorstel_overnemen_blijft_automatisch(
+def test_dr005_naam_van_bestaande_vm_wijzigt_niet_vanzelf(
     seeded: Fabriek, invoerder: Actor
 ) -> None:
     maak(seeded, invoerder, ADA)
     vm_id = vm(seeded, invoerder, "tstada", "MS-APPP-A01")
-    huidig = vm_form(seeded, invoerder, "tstada", None, vm_id).invoer
-    invoer = replace(huidig, keuzes={"os": "UBUNTU", "omgeving": "A"})
-    over = vm_form(seeded, invoerder, "tstada", invoer, vm_id, overnemen=True)
-    assert over.invoer.server_naam == "LX-APPA-A01"
+    invoer = vm_form(seeded, invoerder, "tstada", None, vm_id).invoer
+    invoer = replace(invoer, keuzes={"os": "UBUNTU"})
+    formulier = vm_form(seeded, invoerder, "tstada", invoer, vm_id)
+    assert (formulier.naam, formulier.opbouw.server_naam) == ("MS-APPP-A01", None)
+    assert "VR-006" in {b.regel for b in formulier.bevindingen}
+    # Hernoemen naar een passende naam: het OS volgt dan weer uit de naam.
+    hernoemd = replace(invoer, server_naam="LX-APPP-A01")
     versie = teller(seeded, "tstada")
-    update_vm(seeded, invoerder, "tstada", vm_id, over.invoer, versie_teller=versie)
-    r = rij(seeded, "tstada", "A", "LX-APPA-A01")
-    assert (r.state.os.status, r.state.omgeving.status) == (AUTO, AUTO)
+    update_vm(seeded, invoerder, "tstada", vm_id, hernoemd, versie_teller=versie)
+    assert rij(seeded, "tstada", "P", "LX-APPP-A01").state.os.status is AUTO
 
 
 @pytest.mark.parametrize(

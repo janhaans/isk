@@ -24,7 +24,7 @@ Dit document beschrijft welke gegevens de ISK bevat, waar ze vandaan komen en ho
 | Waarde | Betekenis |
 |-|-|
 | **Automatisch** | De applicatie vult het veld zelf in met een regel (zie kolom *Regel*). Handmatig wijzigen kan altijd. |
-| **Voorstel** | De applicatie stelt een waarde voor. De gebruiker neemt die over of past hem aan. |
+| **Voorstel** | De applicatie vult een waarde in zodra de benodigde invoer bekend is. De gebruiker kan hem aanpassen. Na het opslaan wijzigt de waarde niet meer vanzelf. |
 | **Selectie** | Keuze uit een lijst (referentiedata, zie §4). *Enkel* = één keuze, *Meervoudig* = nul of meer keuzes. |
 | **Handmatig** | Vrije invoer, eventueel gecontroleerd tegen een conventie. |
 
@@ -88,7 +88,7 @@ Een product heeft per omgeving 0 of meer VM's. Producten kunnen VM's delen. Een 
 
 | Kolom | State | Bron | Invoer | Regel / validatie | Waarden |
 |-|-|-|-|-|-|
-| Server_naam | D | PSA | Voorstel | NC-01. De applicatie stelt een naam voor op basis van OS (Windows → `MS`, Ubuntu → `LX`), rol, omgeving en kavel; de gebruiker vult het volgnummer aan. Een afwijkende naam geeft een waarschuwing. Beheerservers (omgevingsletter `B`), `OTA`-servers en DEVO-machines (`MS-DEVO-…`) komen bij producten normaal niet voor; handmatig toevoegen kan en geeft een waarschuwing. | bijv. `MS-APPP-A01` |
+| Server_naam | D | PSA | Voorstel | NC-01. De applicatie stelt de naam samen uit OS (Windows → `MS`, Ubuntu → `LX`), rol, omgeving, kavel en volgnummer. De gebruiker vult het volgnummer zelf in; een nummer dat niet vrij is, wordt geweigerd. Een afwijkende naam geeft een waarschuwing. Beheerservers (omgevingsletter `B`), `OTA`-servers en DEVO-machines (`MS-DEVO-…`) komen bij producten normaal niet voor; handmatig toevoegen kan en geeft een waarschuwing. | bijv. `MS-APPP-A01` |
 | Tier | D | | Automatisch | Uit het ALIAS-deel van Server_naam (RD-06) | FE \| BE \| DB \| Reporting \| Batch |
 | Omgeving | D | | Automatisch | Uit het OMGEVING-deel van Server_naam | O \| T \| A \| P |
 | Tenant | D | | Automatisch | Tenant_AP of Tenant_OT van het product, afhankelijk van de omgeving | RD-02 |

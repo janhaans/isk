@@ -5,8 +5,6 @@ from sqlalchemy.orm import Session, sessionmaker
 
 ACTIE_VERVERSEN = "verversen"
 """Knop of HTMX-verzoek dat alleen het formulier opnieuw opbouwt (FR-056); niets opslaan."""
-ACTIE_OVERNEMEN = "overnemen"
-"""Knop die het Server_naam-voorstel in het formulier zet (FR-023)."""
 
 
 def sessions() -> sessionmaker[Session]:

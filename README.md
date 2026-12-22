@@ -4,7 +4,7 @@ Interne webapplicatie die per product precies één Infrastamkaart (ISK) bijhoud
 
 De bouwopdracht staat in [`docs/PRD.md`](docs/PRD.md); het leidende datamodel in [`docs/ISK_data_v2.md`](docs/ISK_data_v2.md). Ontwikkelafspraken staan in [`CLAUDE.md`](CLAUDE.md).
 
-> **Status:** fase 1, stap 1.4 (VM's en File Shares: toevoegen met voorstel, delen, overschrijven en terugzetten). Databases, clusters en loadbalancers volgen in stap 1.5; zie de roadmap in PRD §17 en [`CHANGELOG.md`](CHANGELOG.md).
+> **Status:** fase 1, stap 1.4 (VM's en File Shares: toevoegen met samengestelde Server_naam, delen, overschrijven en terugzetten). Databases, clusters en loadbalancers volgen in stap 1.5; zie de roadmap in PRD §17 en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Vereisten
 

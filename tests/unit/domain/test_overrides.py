@@ -1,4 +1,4 @@
-"""AR-3 t/m AR-6 en VR-015: overschrijven, voorstel overnemen, terugzetten en melding."""
+"""AR-3 t/m AR-6 en VR-015: overschrijven, voorstel vastleggen, terugzetten en melding."""
 
 from isk.domain.codes import Niveau, VeldStatusCode
 from isk.domain.overrides import (
@@ -45,7 +45,7 @@ def test_ar004_terugzetten_geeft_actuele_afgeleide_waarde() -> None:
     assert teruggezet == Veld("nieuw", VeldStatusCode.AUTOMATISCH, "nieuw", None)
 
 
-def test_fr023_voorstel_overnemen_wordt_niet_automatisch_aangepast() -> None:
+def test_fr023_vastgelegd_voorstel_wordt_niet_automatisch_aangepast() -> None:
     veld = accept_proposal(Veld[str](), "MS-APPP-A01")
     assert (veld.waarde, veld.status) == ("MS-APPP-A01", VeldStatusCode.VOORSTEL_OVERGENOMEN)
     later = apply_derivation(veld, "MS-APPP-A02")

@@ -11,62 +11,89 @@ from isk.domain.validation.findings import Bevinding, onvolledig
 
 
 @dataclass(frozen=True)
-class ServerNameProposal:
+class ServerNameDerivation:
     """Resultaat van DR-005.
 
     Attributes:
-        server_naam: Het voorstel, of None.
-        melding: Waarom er geen voorstel is, indien van toepassing.
+        server_naam: De samengestelde naam, of None zolang er invoer ontbreekt.
+        bezet: True als de samengestelde naam al bestaat; het volgnummer is dan niet vrij.
+        vrij_volgnummer: Het laagste vrije volgnummer, als hulp bij het invullen.
+        voorlopig: De naam met volgnummer 0, om de andere velden alvast af te leiden.
+        melding: Waarom er geen naam is te maken, indien van toepassing.
     """
 
-    server_naam: str | None
+    server_naam: str | None = None
+    bezet: bool = False
+    vrij_volgnummer: str | None = None
+    voorlopig: str | None = None
     melding: str | None = None
 
 
-def propose_server_name(  # noqa: PLR0913 - DR-005 heeft precies deze zes invoerwaarden.
+def normalize_volgnummer(tekst: str | None, cijfers: int) -> str | None:
+    """DR-005: vul een ingevoerd volgnummer aan met voorloopnullen (NC-01).
+
+    Args:
+        tekst: De invoer, bijv. `1`.
+        cijfers: Het aantal cijfers uit de regelset.
+
+    Returns:
+        Bijv. `01`, of None als de invoer geen getal vanaf 1 is of te lang is.
+    """
+    schoon = (tekst or "").strip()
+    if not (schoon.isascii() and schoon.isdigit()) or len(schoon) > cijfers or int(schoon) == 0:
+        return None
+    return schoon.zfill(cijfers)
+
+
+def derive_server_naam(  # noqa: PLR0913 - DR-005 heeft precies deze zeven invoerwaarden.
     platform: str | None,
     alias: str | None,
     omgeving: Omgeving | None,
     kavel_code: str | None,
+    volgnummer: str | None,
     *,
     bestaande_namen: Iterable[str],
     regelset: Regelset,
-) -> ServerNameProposal:
-    """DR-005: stel een Server_naam voor met het laagste vrije volgnummer (NC-01, B-3, A-04).
+) -> ServerNameDerivation:
+    """DR-005: stel Server_naam samen met het handmatige volgnummer (NC-01, B-3, besluit 1.8).
 
     Args:
         platform: Platformcode bij het OS (`platform_for_os`).
         alias: Gekozen alias (RD-06).
         omgeving: Gekozen omgeving.
         kavel_code: Kavel van het product (KT-01 levert de kavel-letter).
+        volgnummer: Het genormaliseerde volgnummer, of None als het ontbreekt.
         bestaande_namen: Alle bestaande Server_namen.
         regelset: Regelset van het product.
 
     Returns:
-        Het voorstel, of geen voorstel met (eventueel) een melding.
+        De naam met de controle of hij vrij is, of een melding waarom er geen naam is.
     """
     if not platform or not alias or omgeving is None:
-        return ServerNameProposal(None)
+        return ServerNameDerivation()
     letter = regelset.kavel_letters.waarden.get(kavel_code or "")
     if letter is None:
-        return ServerNameProposal(None, "Kavel heeft geen kavel-letter")
+        return ServerNameDerivation(melding="Kavel heeft geen kavel-letter")
     rule = regelset.server_naam
+
+    def naam(nummer: str) -> str | None:
+        waarden = {
+            "platform": platform,
+            "alias": alias,
+            "kavel_letter": letter,
+            "volgnummer": nummer,
+        }
+        return rule.convention.render(waarden, omgeving=omgeving)
+
     bezet = {normalize_server_name(n) for n in bestaande_namen}
-    for nummer in range(1, 10**rule.volgnummer_cijfers):
-        naam = rule.convention.render(
-            {
-                "platform": platform,
-                "alias": alias,
-                "kavel_letter": letter,
-                "volgnummer": f"{nummer:0{rule.volgnummer_cijfers}d}",
-            },
-            omgeving=omgeving,
-        )
-        if naam is None:
-            return ServerNameProposal(None)
-        if naam not in bezet:
-            return ServerNameProposal(naam)
-    return ServerNameProposal(None, "Geen vrij volgnummer beschikbaar")
+    nummers = (f"{n:0{rule.volgnummer_cijfers}d}" for n in range(1, 10**rule.volgnummer_cijfers))
+    samengesteld = naam(volgnummer) if volgnummer else None
+    return ServerNameDerivation(
+        server_naam=samengesteld,
+        bezet=samengesteld in bezet,
+        vrij_volgnummer=next((n for n in nummers if naam(n) not in bezet), None),
+        voorlopig=naam("0" * rule.volgnummer_cijfers),
+    )
 
 
 def derive_tier(server_naam: str, regelset: Regelset, refdata: ReferenceData) -> str | None:

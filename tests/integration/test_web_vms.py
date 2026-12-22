@@ -35,7 +35,7 @@ def _tekst(antwoord: TestResponse) -> str:
     return antwoord.get_data(as_text=True)
 
 
-def test_us0202_voorstel_overnemen_en_opslaan(client: FlaskClient) -> None:
+def test_us0202_naam_samenstellen_en_opslaan(client: FlaskClient) -> None:
     leeg = _tekst(client.get(f"{VMS}/nieuw?omgeving_tab=P"))
     assert "— (koppeling Zabbix on hold)" in leeg
     assert "DFW" not in leeg
@@ -45,16 +45,23 @@ def test_us0202_voorstel_overnemen_en_opslaan(client: FlaskClient) -> None:
     assert 'placeholder="— automatisch: MSP —"' in leeg
     keuze = {"os": "WINDOWS", "alias": "APP", "omgeving_tab": "P", "versie_teller": 1}
     pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="verversen", **keuze))
-    assert "<strong>MS-APPP-A01</strong>" in pagina
-    pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="overnemen", **keuze))
-    assert 'name="server_naam" maxlength="30" value="MS-APPP-A01"' in pagina
+    assert "Eerstvolgende vrije nummer: 01." in pagina
+    assert "Wacht op: Volgnummer." in pagina
+    assert "Overnemen" not in pagina
+    keuze["volgnummer"] = "1"
+    pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="verversen", **keuze))
+    assert 'placeholder="— automatisch: MS-APPP-A01 —"' in pagina
     assert "voldoet aan NC-01" in pagina
-    antwoord = _post(client, f"{VMS}/nieuw", actie="opslaan", server_naam="MS-APPP-A01", **keuze)
+    antwoord = _post(client, f"{VMS}/nieuw", actie="opslaan", server_naam="", **keuze)
     assert antwoord.headers["Location"] == f"{VMS}?omgeving_tab=P"
     tabel = _tekst(client.get(f"{VMS}?omgeving_tab=P"))
     assert "VM MS-APPP-A01 is opgeslagen in omgeving P." in tabel
     assert "10000083 VGA" in tabel
     assert "OS_versie ontbreekt." in tabel
+    keuze["versie_teller"] = 2
+    bezet = _tekst(_post(client, f"{VMS}/nieuw", actie="opslaan", server_naam="", **keuze))
+    assert "Opslaan is niet gelukt" in bezet
+    assert "Volgnummer is niet vrij" in bezet
 
 
 def test_fr040_geweigerde_vm_toont_melding_en_bewaart_invoer(client: FlaskClient) -> None:

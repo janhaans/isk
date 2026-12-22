@@ -3,10 +3,18 @@
 | Kenmerk | Waarde |
 |-|-|
 | Document | PRD Infrastamkaart-applicatie |
-| Versie | 1.7 |
+| Versie | 1.8 |
 | Datum | 2026-12-22 |
 | Status | Concept; alle open vragen beantwoord |
 | Bronnen | `docs/ISK_data_v2.md` (leidend datamodel), `docs/Prompt_PRD_Infrastamkaart.md` (beslissingen B-1 t/m B-11), `Template_Infrastamkaart_v0.51.xlsx` (alleen referentie, niet geraadpleegd) |
+
+**Wijzigingen in versie 1.8** (besluit van de opdrachtgever, 2026-12-22):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Geen stap "Overnemen" | Zodra de benodigde invoer bekend is, wordt een waarde automatisch ingevuld; apart overnemen is overbodig. | FR-023 herschreven voor `Server_naam` en `Database_server` (deze laatste te bouwen in stap 1.5); US-02.02, FR-041, DR-005, DR-024, §9.4.2 en de term "Voorstel" aangepast. |
+| Volgnummer handmatig | De gebruiker vult het volgnummer van een nieuwe VM zelf in. De applicatie controleert of het vrij is; een bezet nummer wordt geweigerd. | Nieuw veld Volgnummer op het toevoegformulier (FR-041); DR-005 vult het nummer niet meer in, maar toont het eerstvolgende vrije nummer als hulp. A-04 vervangen. |
+| Naam van een bestaande VM | De naam wijzigt niet vanzelf mee met OS of Omgeving; de server kan al onder die naam draaien. | DR-005. Een niet passende combinatie geeft VR-004 of VR-006. |
 
 **Wijzigingen in versie 1.7** (besluit van de opdrachtgever, 2026-12-22):
 
@@ -214,7 +222,7 @@ Een geauthenticeerde gebruiker die nog niet bekend is, wordt automatisch aangema
 | **Desired / Live (State)** | Desired (D) = gewenste toestand, Live (L) = operationele toestand zoals gemeten/opgegeven. Leeg = onbekend (B-1). |
 | **Bron** | Herkomst van een gegeven: PSA, DBA, KPN, Zabbix, CBT, Koppelvlak, Product. Leeg = onbekend. |
 | **Afgeleide waarde** | Waarde die de applicatie zelf berekent via een afleidingsregel (DR). |
-| **Voorstel** | Gedeeltelijk afgeleide waarde die de gebruiker met één handeling overneemt of aanpast. |
+| **Voorstel** | Afgeleide waarde die bij het toevoegen automatisch wordt ingevuld en die de gebruiker kan aanpassen; na het opslaan wijzigt zij niet meer vanzelf. |
 | **Overschrijving** | Handmatige waarde op een veld dat normaal wordt afgeleid. Wordt nooit meer automatisch aangepast; kan worden teruggedraaid. |
 | **Naamgevingsconventie (NC)** | Sjabloon met placeholders waarmee een naam wordt gegenereerd (bijv. `{product_code}-web-{context}.{domein}`). Geversioneerd. |
 | **Naamgevende koppeltabel (KT)** | Koppeltabel die namen bepaalt (kavel→letter, kavel→domeingroep, domeingroep+omgeving→domein, context→endpoint-segment). Geversioneerd zoals conventies. |
@@ -283,9 +291,9 @@ Epics:
 **US-02.01 Automatisch invullen.** Als invoerder wil ik dat afleidbare velden vanzelf worden ingevuld zodra de benodigde invoer bekend is.
 - *Gegeven* product `ada` in kavel Algemeen met een Portaal "Klant" (Type Portaal, context Klant), *wanneer* ik het portaal opsla, *dan* zijn zonder verdere handeling ingevuld: `Endpoint_FE` O = `ada-web-klant-dev.mso.mhsrijk.nl`, A = `ada-web-klant.msa.mhscibg.nl`; `Endpoint_BE` P = `ada-app-klant.msp.mhscibg.nl`; `Endpoint_extern_koppelvlak` T = `test.klant.ada.cibg.nl`, P = `klant.ada.cibg.nl`.
 
-**US-02.02 Voorstel overnemen.** Als invoerder wil ik bij een VM een servernaam voorgesteld krijgen.
-- *Gegeven* product `ada` in kavel Algemeen zonder VM's, *wanneer* ik in omgeving P een VM toevoeg met OS Windows en rol APP, *dan* stelt de applicatie `MS-APPP-A01` voor en kan ik die met één klik overnemen.
-- *Gegeven* `MS-APPP-A01` bestaat al, *wanneer* ik nog een APP-server in P toevoeg, *dan* is het voorstel `MS-APPP-A02`.
+**US-02.02 Servernaam samenstellen.** Als invoerder wil ik dat de servernaam van een nieuwe VM automatisch wordt ingevuld uit mijn keuzes en het volgnummer.
+- *Gegeven* product `ada` in kavel Algemeen zonder VM's, *wanneer* ik in omgeving P een VM toevoeg met OS Windows, rol APP en volgnummer 01, *dan* is de Server_naam zonder verdere handeling `MS-APPP-A01`.
+- *Gegeven* `MS-APPP-A01` bestaat al, *wanneer* ik nog een APP-server in P toevoeg met volgnummer 01, *dan* wordt opslaan geweigerd met de melding dat het volgnummer niet vrij is en dat 02 het eerstvolgende vrije nummer is.
 
 **US-02.03 Overschrijven.** Als invoerder wil ik elke afgeleide waarde handmatig kunnen overschrijven.
 - *Gegeven* `Endpoint_BE` P = `ada-app-klant.msp.mhscibg.nl` (automatisch), *wanneer* ik hem overschrijf met `ada-klant-api.msp.mhscibg.nl`, *dan* is de veldstatus "handmatig overschreven", is dat zichtbaar met een markering, en wordt de afgeleide waarde ernaast getoond.
@@ -431,7 +439,7 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | FR-020 | Elk veld heeft een vaste invoerwijze: Automatisch, Voorstel, Selectie of Handmatig, zoals in de veldtabellen van §6. | M | P, v2 §2 |
 | FR-021 | Automatische velden worden door de applicatie gevuld zodra alle invoer van de betreffende DR bekend is, zonder handeling van de gebruiker, in dezelfde transactie als de wijziging die de invoer completeerde. | M | P, v2 §1.3 |
 | FR-022 | Ontbreekt invoer voor een DR, dan blijft het afgeleide veld leeg en toont de UI bij het veld welke invoer ontbreekt (bijv. "Wacht op: Tenant_AP"). | M | P, v2 §1.6 |
-| FR-023 | Voor Voorstel-velden (`Server_naam`, `Database_server`) toont de UI het voorstel naast het invoerveld met een knop "Overnemen" (één klik). Het voorstel wordt niet zonder handeling opgeslagen. | M | P, B-3, v2 §3.3/§3.6 |
+| FR-023 | Voorstel-velden (`Server_naam`, `Database_server`) worden bij het toevoegen automatisch ingevuld zodra de benodigde invoer bekend is, zonder aparte stap. Het veld toont de waarde vóór het opslaan; de gebruiker kan een andere waarde invoeren. Na het opslaan wijzigt de waarde niet meer vanzelf (veldstatus `voorstel_overgenomen`). | M | P, B-3, v2 §3.3/§3.6, besluit 1.8 |
 | FR-024 | Elk automatisch ingevuld veld (ook lijstvelden zoals `Server_pool` en `Cluster_members`) kan handmatig worden overschreven, zonder uitzondering. Het invoerveld toont de automatische waarde, ook bij een vrij tekstveld (`AD_domain`); leegmaken betekent automatisch. | M | P, v2 §1.4 |
 | FR-025 | Per afgeleid veld wordt de veldstatus bijgehouden: `automatisch`, `overschreven` (handmatig), `voorstel_overgenomen`, met de afgeleide waarde op het moment van overschrijven, tijdstip en gebruiker (entiteit `veldstatus`, §6.4). | M | P |
 | FR-026 | Een overschreven veld wordt nooit automatisch aangepast. Verschilt de actuele afgeleide waarde van de afgeleide waarde op het moment van overschrijven, dan toont de UI (en de volledigheidscontrole als waarschuwing VR-015) "De afgeleide waarde zou nu {x} zijn". | M | P, v2 §1.4 |
@@ -445,7 +453,7 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | ID | Requirement | Prio | Herkomst |
 |-|-|-|-|
 | FR-040 | VM: velden volgens v2 §3.3 en §6.3.2. Een VM wordt eenmalig vastgelegd (`Server_naam` globaal uniek) en kan aan 1..n producten gekoppeld zijn. | M | v2 §3.3, P |
-| FR-041 | Bij het toevoegen van een VM kiest de gebruiker OS, rol (alias) en omgeving (standaard die van het tabblad), elk één keer op het formulier; het platform (`MS` of `LX`) volgt uit het OS (RD-10). De applicatie doet een `Server_naam`-voorstel (DR-005). De gebruiker kan ook een vrije naam invoeren; die wordt gevalideerd (VR-004 t/m VR-007). | M | B-3, v2 NC-01 |
+| FR-041 | Bij het toevoegen van een VM kiest de gebruiker OS, rol (alias) en omgeving (standaard die van het tabblad), elk één keer op het formulier; het platform (`MS` of `LX`) volgt uit het OS (RD-10). De gebruiker vult het volgnummer zelf in; de applicatie stelt daarmee `Server_naam` samen en weigert een volgnummer dat niet vrij is (DR-005). De gebruiker kan ook een vrije naam invoeren; die wordt gevalideerd (VR-004 t/m VR-007). | M | B-3, v2 NC-01 |
 | FR-042 | "Bestaande VM koppelen": zoeken op `Server_naam` en een bestaande VM aan het product koppelen. Ontkoppelen verwijdert de VM alleen als geen enkel product hem meer gebruikt en de gebruiker dat bevestigt. | M | P (veel-op-veel) |
 | FR-043 | Een VM hoort bij precies één omgeving (kolom `vm.omgeving`, O/T/A/P). Servers met omgevingsdeel `OTA` of `B` geven een waarschuwing (VR-020); de omgeving is dan de omgeving die de gebruiker kiest. | M | v2 §3.3, Q-01 |
 | FR-044 | `DFW_tag` bestaat in het datamodel, wordt in invoerschermen niet getoond en in de ISK-weergave/PDF niet opgenomen; in het datamodeloverzicht (docs) gemarkeerd als "toekomstig". | M | B-11 |
@@ -918,13 +926,13 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 - **Overschrijving:** toegestaan. Een VM zit altijd in precies één tenant. Bij een gedeelde VM bepaalt alleen het eigenaar-product de tenant, ook als andere gekoppelde producten een andere kavel of tenant hebben; dat geeft geen waarschuwing (Q-07).
 - **Herkomst:** v2 §3.3, B-10, A-06, Q-07.
 
-#### DR-005 Server_naam-voorstel
-- **Invoer:** OS (keuze, anders uit de al ingevoerde naam), waaruit het platform volgt (het eerste platform in RD-10 met dat OS: Windows → `MS`, Ubuntu → `LX`), alias (keuze uit RD-06), omgeving (keuze, anders uit de al ingevoerde naam, anders het tabblad waarin de VM wordt toegevoegd), kavel-letter van de kavel van het product (KT-01), bestaande Server_namen; NC-01 uit de regelset.
-- **Uitvoer:** `{PLATFORM}-{ALIAS}{OMGEVING}-{KAVEL}{VOLGNUMMER}` in hoofdletters, waarbij VOLGNUMMER het laagste tweecijferige nummer vanaf `01` is waarvoor de naam nog niet bestaat (A-04).
-- **Voorbeelden:** Windows, APP, P, Algemeen (A), geen bestaande → `MS-APPP-A01`. Bestaat `MS-APPP-A01` al → `MS-APPP-A02`. Ubuntu, DBS, A, ZorgTSP (UZI) (U) → `LX-DBSA-U01`.
-- **Ontbrekende invoer:** OS of alias ontbreekt → geen voorstel. OS zonder platform in RD-10 → geen voorstel, met de melding "OS {os} heeft geen platform (RD-10)". Kavel zonder kavel-letter → geen voorstel, met de melding "Kavel heeft geen kavel-letter".
-- **Overschrijving:** de gebruiker mag een andere naam invoeren; VR-004 t/m VR-007 en VR-020 gelden. Status `overschreven` resp. `voorstel_overgenomen`. Een gekozen OS of Omgeving die ook uit de naam volgt, is geen overschrijving en blijft `automatisch`; een veld dat al overschreven was, blijft dat (AR-3).
-- **Herkomst:** B-3, v2 §3.3, NC-01, besluit 1.7.
+#### DR-005 Server_naam samenstellen
+- **Invoer:** OS (keuze, anders uit de al ingevoerde naam), waaruit het platform volgt (het eerste platform in RD-10 met dat OS: Windows → `MS`, Ubuntu → `LX`), alias (keuze uit RD-06), omgeving (keuze, anders uit de al ingevoerde naam, anders het tabblad waarin de VM wordt toegevoegd), volgnummer (handmatig), kavel-letter van de kavel van het product (KT-01), bestaande Server_namen; NC-01 uit de regelset.
+- **Uitvoer:** `{PLATFORM}-{ALIAS}{OMGEVING}-{KAVEL}{VOLGNUMMER}` in hoofdletters, waarbij VOLGNUMMER het ingevoerde nummer is, aangevuld met voorloopnullen (`1` → `01`). Het nummer is vrij als de samengestelde naam nog niet bestaat, bij welk product dan ook; anders wordt opslaan geweigerd: "Volgnummer is niet vrij: Server_naam {naam} bestaat al." Als hulp toont het formulier het eerstvolgende vrije nummer. Alleen bij het toevoegen; de naam van een bestaande VM wijzigt niet vanzelf.
+- **Voorbeelden:** Windows, APP, P, Algemeen (A), 1 → `MS-APPP-A01`. Bestaat `MS-APPP-A01` al → geweigerd, met 02 als eerstvolgende vrije nummer. Ubuntu, DBS, A, ZorgTSP (UZI) (U), 01 → `LX-DBSA-U01`.
+- **Ontbrekende invoer:** OS, alias of volgnummer ontbreekt → geen naam, met de melding "Wacht op: …"; ontbreekt alleen het volgnummer, dan worden Tier, Tenant, AD_domain en de andere velden al wel ingevuld. Een volgnummer dat geen getal van 01 t/m 99 is → geweigerd. OS zonder platform in RD-10 → geen naam, met de melding "OS {os} heeft geen platform (RD-10)". Kavel zonder kavel-letter → geen naam, met de melding "Kavel heeft geen kavel-letter".
+- **Overschrijving:** de gebruiker mag een andere naam invoeren; VR-004 t/m VR-007 en VR-020 gelden en het volgnummer telt dan niet mee. Status `overschreven`; een samengestelde naam krijgt `voorstel_overgenomen`. Een gekozen OS of Omgeving die ook uit de naam volgt, is geen overschrijving en blijft `automatisch`; een veld dat al overschreven was, blijft dat (AR-3).
+- **Herkomst:** B-3, v2 §3.3, NC-01, besluiten 1.7 en 1.8.
 
 #### DR-006 Tier uit Server_naam
 - **Invoer:** ALIAS-deel van `Server_naam` (ontleed volgens NC-01); RD-06 (alias → Tier).
@@ -1069,7 +1077,7 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 
 #### DR-024 Database_server-voorstel
 - **Invoer:** omgeving en Database_rol van de database, RDBMS, VM's gekoppeld aan het product.
-- **Uitvoer:** van toepassing als omgeving ∈ {O, T} of Database_rol = Rapportage. Kandidaten: VM's van het product in dezelfde omgeving, met OS passend bij het RDBMS (MSSQL → Windows, MySQL → Ubuntu) en alias `DBS` (OLTP) of `DBE` (Rapportage). Precies één kandidaat → voorstel = die VM. Meerdere → keuzelijst met de kandidaten, zonder voorselectie. Geen → geen voorstel + bevinding Onvolledig.
+- **Uitvoer:** van toepassing als omgeving ∈ {O, T} of Database_rol = Rapportage. Kandidaten: VM's van het product in dezelfde omgeving, met OS passend bij het RDBMS (MSSQL → Windows, MySQL → Ubuntu) en alias `DBS` (OLTP) of `DBE` (Rapportage). Precies één kandidaat → die VM wordt automatisch ingevuld (FR-023). Meerdere → keuzelijst met de kandidaten, zonder voorselectie. Geen → geen voorstel + bevinding Onvolledig.
 - **Voorbeelden:** `ADA_TST` (MSSQL, OLTP) met VM `MS-DBST-A01` → voorstel `MS-DBST-A01`. `ADA_REPORT_PRD` (MSSQL, Rapportage) met VM `MS-DBEP-A01` → voorstel `MS-DBEP-A01`.
 - **Overschrijving:** de gebruiker kiest elke VM; past die niet (ander product, andere omgeving, OS of alias), dan waarschuwing VR-011.
 - **Herkomst:** B-9, v2 §3.6.
@@ -1290,7 +1298,7 @@ Geen, ADFS, Big Login, minvws login, Email login, DigiD, DigiD machtiging, DigiD
 | MS | Microsoft | Windows |
 | LX | Linux | Ubuntu |
 
-Loadbalancers, virtual appliances, namespaces en pods zijn geen VM's en staan daarom niet in deze tabel (besluit 1.5). Voegt een beheerder een platform zonder OS-koppeling toe, dan komt het niet voor in een voorstel (DR-005).
+Loadbalancers, virtual appliances, namespaces en pods zijn geen VM's en staan daarom niet in deze tabel (besluit 1.5). Voegt een beheerder een platform zonder OS-koppeling toe, dan wordt er geen Server_naam mee samengesteld (DR-005).
 
 #### RD-11 Tiers (tabel `tier`) — aanvulling PRD (v2 §3.3)
 
@@ -1521,8 +1529,8 @@ flowchart LR
 |--------------------------------------------------------------------------------|
 | VM toevoegen (P)                                                                 |
 | OS: [Windows v]  Rol: [APP - Applicatieserver v]  Omgeving: [automatisch: P v]   |
-| Voorstel: MS-APPP-A01   [Overnemen]                                              |
-| Server_naam: [MS-APPP-A01        ]   ✓ voldoet aan NC-01                          |
+| Volgnummer: [01]   Eerstvolgende vrije nummer: 01                                |
+| Server_naam: [automatisch: MS-APPP-A01 ]   ✓ voldoet aan NC-01                    |
 | Tier: [automatisch: BE v]  AD_domain: [automatisch: MSP]                         |
 | OS_versie: [2022 v]  Beheer: [Managed v]  VLAN: [        ]                       |
 | Tier_block_storage: Tier1 (A) [wijzigen]          [Opslaan] [Annuleren]          |
@@ -2156,7 +2164,8 @@ Zonder database of Flask. Minimaal:
 | `MS-XYZP-A01` | geldig patroon; Tier leeg + waarschuwing VR-005 | VR-005 |
 | `MS-APPP-Z01` bij kavel Algemeen | waarschuwing kavel-letter (verwacht A) | VR-007 |
 | `LX-APPP-A01` met OS overschreven naar Windows | waarschuwing platform/OS | VR-006 |
-| voorstel Windows/APP/P/Algemeen met bestaand `MS-APPP-A01` | `MS-APPP-A02` | DR-005 |
+| Windows/APP/P/Algemeen, volgnummer 01, met bestaand `MS-APPP-A01` | geweigerd: volgnummer niet vrij, eerstvolgende is 02 | DR-005 |
+| Windows/APP/P/Algemeen, volgnummer 2, met bestaand `MS-APPP-A01` | `MS-APPP-A02` | DR-005 |
 
 **Afleidingsregels:** per DR-001 t/m DR-033 alle voorbeelden uit §7.2 als geparametriseerde test, plus het geval "ontbrekende invoer" en (waar van toepassing) "overschreven". Speciale aandacht:
 - DR-011: `-dev` alleen bij FE in O/T; geen FE bij RestAPI/SoapService of backend-context; A gebruikt het A-domein (template-fout niet overnemen).
@@ -2371,8 +2380,8 @@ Elke stap is een afgeronde, testbare eenheid die Claude Code één voor één ui
 | A-01 | Python 3.13 (actueel, breed ondersteund door alle gekozen packages). | §12, §14 |
 | A-02 | Product_code bij voorkeur: 2–15 tekens, begint met een letter, alleen `a–z` en `0–9`; anders een waarschuwing. Liever geen koppeltekens of underscores, omdat die als scheidingsteken in conventies dienen (`-`, `_`). | VR-001 |
 | A-03 | Heeft een kavel precies één tenant, dan wordt `Tenant_AP` automatisch voorgeselecteerd (uitwerking van "automatisch gaat voor handmatig"). | DR-002 |
-| A-04 | Het Server_naam-voorstel bevat al het eerstvolgende vrije volgnummer; de gebruiker kan het aanpassen. Invoer van Server_naam wordt naar hoofdletters genormaliseerd. | DR-005 |
-| A-05 | Een platform zonder OS-koppeling komt niet voor in een voorstel (DR-005). Voert de gebruiker zelf een Server_naam met zo'n platform of een onbekend platform in, dan blijft het OS leeg en kiest de gebruiker het OS handmatig. | DR-008 |
+| A-04 | Het volgnummer is handmatig; het eerstvolgende vrije nummer staat er als hulp bij (besluit 1.8). Invoer van Server_naam wordt naar hoofdletters genormaliseerd. | DR-005 |
+| A-05 | Met een platform zonder OS-koppeling wordt geen Server_naam samengesteld (DR-005). Voert de gebruiker zelf een Server_naam met zo'n platform of een onbekend platform in, dan blijft het OS leeg en kiest de gebruiker het OS handmatig. | DR-008 |
 | A-06 | Een gedeelde VM of File Share heeft een eigenaar-product (het product dat hem aanmaakte). Wordt het eigenaar-product verwijderd terwijl de VM of File Share nog door een ander product wordt gebruikt, dan wordt het langst gekoppelde product de nieuwe eigenaar. Afgeleide waarden die van het product afhangen (Tenant, AD_domain) worden op de eigenaar gebaseerd. Een VM zit altijd in precies één tenant; producten van verschillende kavels mogen dezelfde VM gebruiken, zonder waarschuwing (Q-07). | DR-004, DR-009, FR-103, Q-07 |
 | A-07 | Een File Share wordt als geheel aan een product gekoppeld; de omgevingen zijn een eigenschap van de share (v2 §3.4), niet van de koppeling. | §6.3.5 |
 | A-08 | Loadbalancers worden automatisch aangemaakt en, als ze geen handmatige gegevens bevatten, automatisch verwijderd (FR-030). | DR-015 |

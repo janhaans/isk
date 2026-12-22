@@ -1,6 +1,6 @@
 """VM's van een product: tonen, toevoegen, wijzigen en terugzetten (FR-020 t/m FR-028, FR-040+).
 
-Het formulier wordt bij elke relevante keuze opnieuw opgebouwd met `vm_form`: het voorstel
+Het formulier wordt bij elke relevante keuze opnieuw opgebouwd met `vm_form`: Server_naam
 (DR-005), de afgeleide waarden en de versies bij het OS komen dan uit dezelfde regels als bij
 het opslaan (FR-023, FR-056).
 """
@@ -14,9 +14,10 @@ from sqlalchemy.orm import Session, sessionmaker
 from isk.domain.codes import AuditActie, Niveau, Omgeving, Rol, VeldStatusCode
 from isk.domain.conventions.server_name import normalize_server_name
 from isk.domain.derivation.vm import (
-    ServerNameProposal,
+    ServerNameDerivation,
+    derive_server_naam,
+    normalize_volgnummer,
     platform_for_os,
-    propose_server_name,
 )
 from isk.domain.overrides import Veld
 from isk.domain.validation.findings import Bevinding, can_save, fout
@@ -66,8 +67,9 @@ class VmInvoer:
     """Invoer van het VM-formulier; bij afleidbare velden betekent None "automatisch".
 
     Attributes:
-        server_naam: De naam.
-        alias: Keuze voor het voorstel (rol, RD-06).
+        server_naam: Zelf getypte naam; leeg bij een nieuwe VM betekent samengesteld (DR-005).
+        alias: Rol voor de samengestelde naam (RD-06).
+        volgnummer: Handmatig volgnummer voor de samengestelde naam (DR-005).
         gekozen_omgeving: Omgeving van het tabblad; geldt zolang de gebruiker geen omgeving
             kiest en de naam er geen oplevert (DR-007).
         keuzes: Handmatige waarde per veld uit `VM_AFGELEID`.
@@ -78,6 +80,7 @@ class VmInvoer:
 
     server_naam: str = ""
     alias: str | None = None
+    volgnummer: str | None = None
     gekozen_omgeving: str = Omgeving.O.value
     keuzes: Mapping[str, str | None] | None = None
     beheer: str | None = None
@@ -126,7 +129,8 @@ class VmForm:
     """Alles wat het VM-formulier toont.
 
     `versies_van` is het label van het OS waarvan de lijst OS_versie de versies toont, of None
-    zolang het OS onbekend is.
+    zolang het OS onbekend is. `naam` is de getypte of anders de samengestelde Server_naam;
+    `opbouw` is leeg bij een bestaande VM, want haar naam wijzigt niet vanzelf (DR-005).
     """
 
     product_code: str
@@ -134,7 +138,8 @@ class VmForm:
     vm_id: int | None
     invoer: VmInvoer
     keuzelijsten: Mapping[str, tuple[Keuze, ...]]
-    voorstel: ServerNameProposal
+    opbouw: ServerNameDerivation
+    naam: str
     state: VmState
     labels: Mapping[str, str]
     afgeleid: Mapping[str, str]
@@ -224,11 +229,12 @@ def list_vms(factory: sessionmaker[Session], product_code: str, omgeving: Omgevi
         )
 
 
-def _propose(
+def _compose_name(
     context: VmContext, eigenaar: Eigenaar, invoer: VmInvoer, huidig: VmState | None
-) -> ServerNameProposal:
-    """DR-005: voorstel uit OS en Omgeving: de keuze, anders de naam, anders het tabblad."""
-    eigen_naam = huidig.naam if huidig else None
+) -> ServerNameDerivation:
+    """DR-005: stel de naam van een nieuwe VM samen uit de effectieve OS en Omgeving."""
+    if huidig is not None:
+        return ServerNameDerivation()
     basis = VmState(server_naam=Veld(waarde=invoer.server_naam))
     tabblad = invoer.gekozen_omgeving
     keuzes = invoer.keuzes or {}
@@ -237,16 +243,55 @@ def _propose(
     platform = platform_for_os(os, context.refdata)
     if os and platform is None:
         melding = f"OS {_label(context.refs, 'os', os)} heeft geen platform (RD-10)"
-        return ServerNameProposal(None, melding)
-    namen = set(context.session.scalars(select(Vm.server_naam))) - {eigen_naam}
-    return propose_server_name(
+        return ServerNameDerivation(melding=melding)
+    cijfers = eigenaar.regelset.server_naam.volgnummer_cijfers
+    opbouw = derive_server_naam(
         platform,
         invoer.alias,
         effectief.omgeving_code,
         eigenaar.kavel,
-        bestaande_namen=namen,
+        normalize_volgnummer(invoer.volgnummer, cijfers),
+        bestaande_namen=context.session.scalars(select(Vm.server_naam)),
         regelset=eigenaar.regelset,
     )
+    if opbouw.server_naam or opbouw.melding:
+        return opbouw
+    delen = {"OS": os, "Rol": invoer.alias, "Volgnummer": invoer.volgnummer}
+    ontbreekt = [naam for naam, waarde in delen.items() if not waarde]
+    return replace(opbouw, melding=f"Wacht op: {', '.join(ontbreekt)}") if ontbreekt else opbouw
+
+
+def _name_errors(
+    context: VmContext,
+    eigenaar: Eigenaar,
+    invoer: VmInvoer,
+    opbouw: ServerNameDerivation,
+    vm_id: int | None,
+) -> list[Bevinding]:
+    """FR-040, DR-005: er is een naam en die is vrij; anders is de VM niet op te slaan."""
+    naam = invoer.server_naam
+    if not naam and opbouw.bezet:
+        vrij = opbouw.vrij_volgnummer
+        advies = f"Eerstvolgende vrije nummer: {vrij}. " if vrij else "Alle nummers zijn bezet. "
+        melding = (
+            f"Volgnummer is niet vrij: Server_naam {opbouw.server_naam} bestaat al. {advies}"
+            "Gebruik 'Bestaande VM koppelen' om die VM te delen."
+        )
+        return [fout("FR-040", melding, "volgnummer")]
+    if naam:
+        bestaand = find_by_name(context.session, VM, naam)
+        if bestaand is None or bestaand.id == vm_id:
+            return []
+        melding = f"Server_naam {naam} bestaat al. Gebruik 'Bestaande VM koppelen' om te delen."
+        return [fout("FR-040", melding, "server_naam")]
+    if opbouw.server_naam:
+        return []
+    cijfers = eigenaar.regelset.server_naam.volgnummer_cijfers
+    if invoer.volgnummer and normalize_volgnummer(invoer.volgnummer, cijfers) is None:
+        melding = f"Volgnummer is een getal van {1:0{cijfers}d} tot en met {10**cijfers - 1}."
+        return [fout("DR-005", melding, "volgnummer")]
+    uitleg = f" {opbouw.melding}." if opbouw.melding else ""
+    return [fout("FR-040", f"Server_naam is verplicht.{uitleg}", "server_naam")]
 
 
 def _choice_errors(refs: VmRefs, invoer: VmInvoer, huidig: VmState | None) -> list[Bevinding]:
@@ -265,21 +310,17 @@ def _choice_errors(refs: VmRefs, invoer: VmInvoer, huidig: VmState | None) -> li
     return fouten
 
 
-def _text_errors(session: Session, invoer: VmInvoer, vm_id: int | None) -> list[Bevinding]:
-    naam = invoer.server_naam
-    teksten = {"server_naam": naam, "vlan": invoer.vlan, "ad_domain": invoer.keuze("ad_domain")}
-    fouten = [
+def _text_errors(invoer: VmInvoer) -> list[Bevinding]:
+    teksten = {
+        "server_naam": invoer.server_naam,
+        "vlan": invoer.vlan,
+        "ad_domain": invoer.keuze("ad_domain"),
+    }
+    return [
         fout("AR-10", f"{VELDNAMEN[veld]} is langer dan {MAX_LENGTE[veld]} tekens.", veld)
         for veld, tekst in teksten.items()
         if len(tekst or "") > MAX_LENGTE[veld]
     ]
-    if not naam:
-        return [*fouten, fout("FR-040", "Server_naam is verplicht.", "server_naam")]
-    bestaand = find_by_name(session, VM, naam)
-    if bestaand is not None and bestaand.id != vm_id:
-        melding = f"Server_naam {naam} bestaat al. Gebruik 'Bestaande VM koppelen' om te delen."
-        fouten.append(fout("FR-040", melding, "server_naam"))
-    return fouten
 
 
 def _os_version_errors(
@@ -306,23 +347,23 @@ def _settled(
 
 
 def _derive(
-    context: VmContext, eigenaar: Eigenaar, invoer: VmInvoer, huidig: VmState | None
-) -> tuple[VmState, ServerNameProposal]:
+    context: VmContext,
+    eigenaar: Eigenaar,
+    invoer: VmInvoer,
+    huidig: VmState | None,
+    samengesteld: str | None,
+) -> VmState:
     basis = huidig or VmState()
-    voorstel = _propose(context, eigenaar, invoer, huidig)
     met_invoer = replace(
         basis,
-        server_naam=resolve_server_naam(
-            basis.server_naam, invoer.server_naam, voorstel.server_naam
-        ),
+        server_naam=resolve_server_naam(basis.server_naam, invoer.server_naam, samengesteld),
         beheer=invoer.beheer,
         os_versie=invoer.os_versie,
         vlan=invoer.vlan,
     )
     tabblad = huidig.omgeving.waarde if huidig else invoer.gekozen_omgeving
     keuzes = invoer.keuzes or {}
-    state = derive_vm(met_invoer, keuzes, eigenaar, context.refdata, tabblad=tabblad)
-    return state, voorstel
+    return derive_vm(met_invoer, keuzes, eigenaar, context.refdata, tabblad=tabblad)
 
 
 def _checked_state(
@@ -333,15 +374,17 @@ def _checked_state(
     vm_id: int | None,
 ) -> VmState:
     """Leid af en controleer; Fouten weigeren het opslaan (FR-060)."""
-    fouten = [
-        *_choice_errors(context.refs, invoer, huidig),
-        *_text_errors(context.session, invoer, vm_id),
-    ]
+    # Eerst formeel geldige invoer (AR-10); daarna pas de naam en de regels.
+    fouten = [*_choice_errors(context.refs, invoer, huidig), *_text_errors(invoer)]
     if fouten:
-        # Eerst formeel geldige invoer (AR-10); daarna pas de regels.
         raise ValidationFailedError(fouten)
+    opbouw = _compose_name(context, eigenaar, invoer, huidig)
+    fouten = _name_errors(context, eigenaar, invoer, opbouw, vm_id)
+    if fouten:
+        raise ValidationFailedError(fouten)
+    invoer = replace(invoer, server_naam=invoer.server_naam or opbouw.server_naam or "")
     invoer = _settled(context, eigenaar, invoer, huidig)
-    state, _ = _derive(context, eigenaar, invoer, huidig)
+    state = _derive(context, eigenaar, invoer, huidig, opbouw.server_naam)
     fouten = [
         *_os_version_errors(context.refs, invoer, state, huidig),
         *(b for b in context.check(state, eigenaar) if b.niveau is Niveau.FOUT),
@@ -369,7 +412,6 @@ def _normalize(invoer: VmInvoer) -> VmInvoer:
 def _invoer_from(state: VmState) -> VmInvoer:
     return VmInvoer(
         server_naam=state.naam,
-        alias=state.alias,
         gekozen_omgeving=state.omgeving.waarde or Omgeving.O.value,
         keuzes=current_choices(state),
         beheer=state.beheer,
@@ -415,19 +457,30 @@ def _choice_lists(
     }
 
 
-def vm_form(  # noqa: PLR0913 - invoer, VM en "overnemen" bepalen samen het formulier.
+def _form_state(
+    context: VmContext,
+    eigenaar: Eigenaar,
+    invoer: VmInvoer,
+    huidig: VmState | None,
+    opbouw: ServerNameDerivation,
+) -> VmState:
+    """Leid de velden af uit de naam, of alvast uit OS, rol en omgeving zonder volgnummer."""
+    naam = invoer.server_naam or opbouw.server_naam or opbouw.voorlopig or ""
+    met_naam = _settled(context, eigenaar, replace(invoer, server_naam=naam), huidig)
+    return _derive(context, eigenaar, met_naam, huidig, opbouw.server_naam)
+
+
+def vm_form(
     factory: sessionmaker[Session],
     actor: Actor,
     product_code: str,
     invoer: VmInvoer | None,
     vm_id: int | None = None,
-    *,
-    overnemen: bool = False,
 ) -> VmForm:
-    """Bouw het VM-formulier op: voorstel, afgeleide waarden, keuzelijsten en bevindingen.
+    """Bouw het VM-formulier op: Server_naam, afgeleide waarden, keuzelijsten en bevindingen.
 
-    Er wordt niets opgeslagen. Afgeleide waarden worden getoond voor de ingevoerde naam, of voor
-    het voorstel zolang er nog geen naam is.
+    Er wordt niets opgeslagen. Afgeleide waarden worden getoond voor de getypte of samengestelde
+    naam, en ook al als alleen het volgnummer nog ontbreekt.
 
     Args:
         factory: Sessiefabriek.
@@ -435,7 +488,6 @@ def vm_form(  # noqa: PLR0913 - invoer, VM en "overnemen" bepalen samen het form
         product_code: Het product.
         invoer: De invoer tot nu toe, of None voor de opgeslagen VM.
         vm_id: De VM bij wijzigen, of None bij toevoegen.
-        overnemen: True als de gebruiker het voorstel overneemt (FR-023).
 
     Returns:
         Het formulier.
@@ -452,18 +504,19 @@ def vm_form(  # noqa: PLR0913 - invoer, VM en "overnemen" bepalen samen het form
         ongeldig = {b.veld for b in _choice_errors(context.refs, invoer, huidig)}
         keuzes = {v: None if v in ongeldig else k for v, k in (invoer.keuzes or {}).items()}
         invoer = replace(invoer, keuzes=keuzes)
-        voorstel = _propose(context, eigenaar, invoer, huidig)
-        if overnemen and voorstel.server_naam:
-            invoer = replace(invoer, server_naam=voorstel.server_naam)
         if invoer.server_naam:
+            # Bij een samengestelde naam blijven de keuzes staan: de naam hangt ervan af.
             invoer = _settled(context, eigenaar, invoer, huidig)
-        met_naam = replace(invoer, server_naam=invoer.server_naam or voorstel.server_naam or "")
-        state, _ = _derive(context, eigenaar, met_naam, huidig)
+        opbouw = _compose_name(context, eigenaar, invoer, huidig)
+        naam = invoer.server_naam or opbouw.server_naam or ""
+        state = _form_state(context, eigenaar, invoer, huidig, opbouw)
         keuzelijsten = _choice_lists(context, state.os.waarde, huidig)
         if invoer.os_versie not in {k.code for k in keuzelijsten["os_versie"]}:
             # De eerder gekozen versie past niet meer bij het OS: opnieuw kiezen.
             invoer, state = replace(invoer, os_versie=None), replace(state, os_versie=None)
         gekoppeld = linked_products(session, VM, [vm.id]) if vm else {}
+        # Een ontbrekende naam is tijdens het invullen nog geen nuttige melding.
+        begonnen = naam or (invoer.volgnummer and not opbouw.melding)
         afgeleid = {
             v: _label(context.refs, v, getattr(state, v).afgeleide_waarde) for v in VM_AFGELEID
         }
@@ -475,12 +528,16 @@ def vm_form(  # noqa: PLR0913 - invoer, VM en "overnemen" bepalen samen het form
             vm_id=vm_id,
             invoer=invoer,
             keuzelijsten=keuzelijsten,
-            voorstel=voorstel,
+            opbouw=opbouw,
+            naam=naam,
             state=state,
             labels=_labels(context.refs, state),
             afgeleid=afgeleid,
-            wacht_op=vm_waits_for(state, eigenaar) if met_naam.server_naam else {},
-            bevindingen=_name_findings(context, state, eigenaar) if invoer.server_naam else (),
+            wacht_op=vm_waits_for(state, eigenaar) if state.naam else {},
+            bevindingen=(
+                *(_name_errors(context, eigenaar, invoer, opbouw, vm_id) if begonnen else ()),
+                *(_name_findings(context, state, eigenaar) if naam else ()),
+            ),
             producten=tuple(p.product_code for ps in gekoppeld.values() for p in ps),
             versies_van=_label(context.refs, "os", state.os.waarde) or None,
         )

@@ -28,7 +28,6 @@ from isk.services.vms import (
 )
 from isk.web.auth import current_actor, requires_role
 from isk.web.common import (
-    ACTIE_OVERNEMEN,
     ACTIE_VERVERSEN,
     int_value,
     request_value,
@@ -69,6 +68,7 @@ def _invoer() -> VmInvoer:
     return VmInvoer(
         server_naam=text_value("server_naam") or "",
         alias=text_value("alias"),
+        volgnummer=text_value("volgnummer"),
         gekozen_omgeving=_omgeving().value,
         keuzes={veld: text_value(veld) for veld in AFLEIDBARE_VELDEN},
         beheer=text_value("beheer"),
@@ -80,18 +80,15 @@ def _invoer() -> VmInvoer:
 def _render_form(
     product_code: str, invoer: VmInvoer | None, vm_id: int | None, **context: object
 ) -> str:
-    overnemen = request.form.get("actie") == ACTIE_OVERNEMEN
-    formulier = vm_form(
-        sessions(), current_actor(), product_code, invoer, vm_id, overnemen=overnemen
-    )
+    formulier = vm_form(sessions(), current_actor(), product_code, invoer, vm_id)
     return render_template("vms/form.html", f=formulier, **context)
 
 
 def _handle_form(product_code: str, vm_id: int | None) -> Response | str:
-    """Verwerk het formulier: bijwerken, voorstel overnemen of opslaan."""
+    """Verwerk het formulier: bijwerken of opslaan."""
     teller = int_value("versie_teller")
     invoer = _invoer()
-    if request.form.get("actie") in {ACTIE_VERVERSEN, ACTIE_OVERNEMEN}:
+    if request.form.get("actie") == ACTIE_VERVERSEN:
         return _render_form(product_code, invoer, vm_id, versie_teller=teller)
     factory, actor = sessions(), current_actor()
     try:
@@ -110,7 +107,7 @@ def _handle_form(product_code: str, vm_id: int | None) -> Response | str:
 @bp.route("/nieuw", methods=["GET", "POST"])
 @requires_role(Rol.INVOERDER)
 def new(product_code: str) -> Response | str:
-    """FR-041: VM toevoegen met een voorstel voor Server_naam.
+    """FR-041: VM toevoegen; Server_naam volgt uit OS, rol, omgeving en volgnummer.
 
     Args:
         product_code: Het product.

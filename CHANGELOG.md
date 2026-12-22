@@ -6,7 +6,7 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 ### Toegevoegd — Stap 1.4: VM's en File Shares
 
-- Tabblad VM's (S-03) met sub-tabbladen O/T/A/P: toevoegen met Server_naam-voorstel en "Overnemen" (FR-023, FR-041, DR-005), controle tegen NC-01 (VR-004 t/m VR-007, VR-020), afgeleide Tier, Omgeving, OS, Tenant, AD_domain en Tier_block_storage (FR-021, DR-004, DR-006 t/m DR-010), IP als "koppeling Zabbix on hold" (FR-045), DFW_tag verborgen (FR-044).
+- Tabblad VM's (S-03) met sub-tabbladen O/T/A/P: toevoegen met automatisch samengestelde Server_naam (FR-023, FR-041, DR-005), controle tegen NC-01 (VR-004 t/m VR-007, VR-020), afgeleide Tier, Omgeving, OS, Tenant, AD_domain en Tier_block_storage (FR-021, DR-004, DR-006 t/m DR-010), IP als "koppeling Zabbix on hold" (FR-045), DFW_tag verborgen (FR-044).
 - Overschrijven van elk afgeleid VM-veld en van Tenant_OT, markering A/H, "Terugzetten" met bevestiging, melding bij een gewijzigde afleiding (FR-024 t/m FR-027, VR-015) en "Wacht op: ..." bij ontbrekende invoer (FR-022).
 - Tabblad File Shares: toevoegen en wijzigen, naam uniek zonder onderscheid in hoofdletters (FR-046, A-07).
 - Bestaande VM's en File Shares zoeken, koppelen en ontkoppelen; verwijderen alleen als niemand het object nog gebruikt en na bevestiging (FR-042).
@@ -18,7 +18,8 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 ### Gewijzigd — Stap 1.4
 
 - Geen restricties op handmatige invoer (AR-10, PRD 1.5): afwijkende invoer wordt opgeslagen met een waarschuwing. Dat geldt nu ook voor beheerservers (`B`), `OTA` en DEVO-machines (VR-020), het formaat van Product_code (VR-001), Kavel (VR-002), Tenant_AP (VR-003), Kubernetes-clusters (FR-007), een Database_server van een ander product (VR-011) en een OS_versie van een ander OS (nieuw: VR-025). Keuzelijsten tonen eerst wat past en daarna de overige waarden. Alleen invoer die technisch niet op te slaan is, geeft nog een fout.
-- VM-formulier zonder dubbele velden (FR-041, DR-005, DR-007, PRD 1.7): OS vervangt Platform en er is één veld Omgeving, standaard die van het tabblad. Beide bepalen het voorstel; volgt dezelfde waarde uit de Server_naam, dan blijft het veld automatisch, anders is het een overschrijving.
+- Server_naam van een nieuwe VM wordt automatisch samengesteld uit OS, rol, omgeving, kavel en een handmatig volgnummer; de stap "Overnemen" vervalt (FR-023, FR-041, DR-005, PRD 1.8). Een volgnummer dat niet vrij is, wordt geweigerd met het eerstvolgende vrije nummer als hulp. Tier, Tenant, AD_domain en de andere velden zijn al ingevuld voordat het volgnummer bekend is. De naam van een bestaande VM wijzigt niet vanzelf.
+- VM-formulier zonder dubbele velden (FR-041, DR-005, DR-007, PRD 1.7): OS vervangt Platform en er is één veld Omgeving, standaard die van het tabblad. Beide bepalen de naam; volgt dezelfde waarde uit de Server_naam, dan blijft het veld automatisch, anders is het een overschrijving.
 - AD_domain toont de automatische waarde in het veld zelf, zoals de andere afgeleide velden (FR-024).
 - OS_versie toont alleen versies van het OS: bij Windows alleen Windows, bij Ubuntu alleen Ubuntu, ook als er nog geen rol of Server_naam is (FR-056, PRD 1.6). Past een gekozen versie niet meer na een ander OS, dan vervalt zij in het formulier; een al opgeslagen afwijkende versie blijft zichtbaar met waarschuwing VR-025. Handmatige teststap: "VM toevoegen" → OS Windows → OS_versie toont alleen Windows-versies.
 - OS terugzetten laat een gekozen OS_versie staan, met waarschuwing VR-025; voorheen werd zij gewist.
@@ -31,7 +32,7 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 ### Opmerkingen — Stap 1.4
 
 - Omgeving volgt uit Server_naam (DR-007). Kiest de gebruiker op het formulier een andere omgeving dan die in de naam, dan geldt de keuze, met waarschuwing VR-004.
-- Het voorstel bij een bestaande VM wordt niet opnieuw bewaard als er andere VM's bijkomen; anders zou elke vrije naam VR-015 geven. VR-007 meldt een kavel-letter die niet (meer) past.
+- VR-007 meldt een kavel-letter die niet (meer) past.
 - Een VM is te wijzigen vanuit elk gekoppeld product; alle gekoppelde producten krijgen dan een nieuwe `versie_teller`.
 - Bij "Product verwijderen" staat de eigenaarsoverdracht in de ene auditregel van FR-105; aparte (automatische) regels ontstaan alleen als Tenant of AD_domain echt wijzigt (FR-136).
 - RDBMS_versie en RDBMS_licentie na RDBMS (FR-056) volgen met de databases in stap 1.5; ook daar alleen passende waarden (PRD 1.6).
@@ -39,7 +40,7 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 ### Handmatige teststappen — Stap 1.4
 
 1. `uv run isk db upgrade`, `uv run isk serve --dev`, aanmelden als beheerder, product `tstada` (Algemeen, 10000083 VGA) en `tstuzi` (ZorgTSP (UZI), 10000111) aanmaken.
-2. `tstada` → VM's → P → "VM toevoegen": OS Windows, rol DBS → voorstel → "Overnemen" → OS_versie 2022, Beheer Managed → Opslaan → DB, MSP, 10000083 (A).
+2. `tstada` → VM's → P → "VM toevoegen": OS Windows, rol DBS, volgnummer 91 → Server_naam `MS-DBSP-A91` → OS_versie 2022, Beheer Managed → Opslaan → DB, MSP, 10000083 (A). Nogmaals met volgnummer 91 → geweigerd: niet vrij.
 3. "Wijzigen", Tier FE → markering H → "Terugzetten" → bevestigen → DB (A).
 4. Omgeving A kiezen en naam `MS-APPB-A01` toevoegen → opgeslagen in A met de beheerdomein-waarschuwing; hetzelfde voor `MS-DEVO-001`.
 5. `tstuzi` → "Bestaande VM koppelen" → zoeken op `DBS` → Koppelen → kolom Gedeeld toont beide producten.

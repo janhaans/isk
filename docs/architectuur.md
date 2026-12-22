@@ -51,7 +51,7 @@ Zuivere functies en onveranderlijke dataclasses; referentiedata en regelset gaan
 | `derivation/*.py` | DR-001 t/m DR-033 per onderwerp (tenant, vm, endpoints, loadbalancer, database, cluster, kubernetes) en FR-030 (`objects.py`) |
 | `validation/findings.py` | `Bevinding`, niveaus en de blokkade van opslaan/definitief (FR-060, FR-074) |
 | `validation/rules.py`, `validation/infrastructure.py` | VR-001 t/m VR-024 (VR-019 vervallen) |
-| `overrides.py` | Veldstatus: afleiden, overschrijven, voorstel overnemen, terugzetten, VR-015 (AR-1 t/m AR-6) |
+| `overrides.py` | Veldstatus: afleiden, overschrijven, voorstel vastleggen, terugzetten, VR-015 (AR-1 t/m AR-6) |
 | `vm_state.py` | De VM-velden met veldstatus: afleiden uit naam en eigenaar-product, keuzes verwerken, bevindingen, "Wacht op" (DR-004 t/m DR-010, AR-1 t/m AR-6, AR-10) |
 | `versioning.py` | Versienummering (§10.3) |
 

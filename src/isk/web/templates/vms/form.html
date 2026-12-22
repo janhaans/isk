@@ -16,25 +16,30 @@
   <input type="hidden" name="versie_teller" value="{{ versie_teller or f.versie_teller }}">
   <input type="hidden" name="omgeving_tab" value="{{ f.invoer.gekozen_omgeving }}">
   <fieldset>
-    <legend>Voorstel voor Server_naam</legend>
+    <legend>Server_naam</legend>
     {{ afleidbaar('os', 'OS') }}
+    {% if not f.vm_id %}
     {{ select('alias', 'Rol', f.keuzelijsten.alias, f.invoer.alias, '— kies —', bijwerken=True) }}
+    {% endif %}
     {{ afleidbaar('omgeving', 'Omgeving') }}
-    <p id="voorstel" aria-live="polite">Voorstel: <strong>{{ f.voorstel.server_naam or '—' }}</strong>
-      {% if f.voorstel.melding %}<span class="uitleg">{{ f.voorstel.melding }}</span>{% endif %}
-      {% if f.voorstel.server_naam %}
-      <button type="submit" class="secundair" name="actie" value="overnemen" formnovalidate
-              hx-post="{{ request.path | urlencode }}" hx-vals='{"actie": "overnemen"}'>Overnemen</button>
-      {% endif %}</p>
+    {% if not f.vm_id %}
+    <div class="veld">
+      <label for="volgnummer">Volgnummer</label>
+      <input id="volgnummer" name="volgnummer" inputmode="numeric" autocomplete="off" value="{{ f.invoer.volgnummer or '' }}"
+             aria-describedby="volgnummer-uitleg" hx-post="{{ request.path | urlencode }}" hx-trigger="change">
+      <p class="uitleg" id="volgnummer-uitleg">{% if f.opbouw.vrij_volgnummer %}Eerstvolgende vrije nummer: {{ f.opbouw.vrij_volgnummer }}.{% else %}Vul zelf in; de applicatie controleert of het nummer vrij is.{% endif %}</p>
+    </div>
+    {% endif %}
+    <div class="veld">
+      <label for="server_naam">Server_naam</label>
+      <input id="server_naam" name="server_naam" maxlength="30" value="{{ f.invoer.server_naam }}"
+             {% if not f.vm_id %}placeholder="— automatisch: {{ f.opbouw.server_naam or '(leeg)' }} —"{% endif %}
+             aria-describedby="server_naam-uitleg" hx-post="{{ request.path | urlencode }}" hx-trigger="change">
+      <p class="uitleg" id="server_naam-uitleg">{% if f.vm_id %}De naam wijzigt niet vanzelf mee met OS of Omgeving.{% else %}{{ (f.opbouw.melding ~ '.') if f.opbouw.melding and not f.invoer.server_naam else '' }} Typ zelf een naam om af te wijken; dat mag, met een waarschuwing.{% endif %}</p>
+    </div>
   </fieldset>
-  <div class="veld">
-    <label for="server_naam">Server_naam</label>
-    <input id="server_naam" name="server_naam" maxlength="30" value="{{ f.invoer.server_naam }}"
-           aria-describedby="server_naam-uitleg" hx-post="{{ request.path | urlencode }}" hx-trigger="change">
-    <p class="uitleg" id="server_naam-uitleg">OS, Omgeving en Tier volgen uit de naam, tenzij je ze zelf kiest. Een afwijkende naam mag, met een waarschuwing.</p>
-  </div>
   {% with bevindingen=f.bevindingen, kop='Controle van deze VM' %}{% include "_bevindingen.html" %}{% endwith %}
-  {% if f.invoer.server_naam and not f.bevindingen %}<p class="uitleg">✓ voldoet aan NC-01</p>{% endif %}
+  {% if f.naam and not f.bevindingen %}<p class="uitleg">✓ voldoet aan NC-01</p>{% endif %}
   <p><button type="submit" name="actie" value="verversen" class="secundair" formnovalidate
              hx-post="{{ request.path | urlencode }}">Formulier bijwerken</button></p>
   <fieldset>

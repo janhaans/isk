@@ -1,4 +1,4 @@
-"""Veldstatus-logica: afleiden, overschrijven, voorstel overnemen en terugzetten (AR-1 t/m AR-6).
+"""Veldstatus-logica: afleiden, overschrijven, voorstel vastleggen en terugzetten (AR-1 t/m AR-6).
 
 Een `Veld` is de effectieve waarde van een afleidbaar veld samen met zijn veldstatus (§6.4).
 Waarden zijn willekeurig van type (tekst, code of lijst); vergelijking gebeurt met `==`.
@@ -69,7 +69,7 @@ def override[T](veld: Veld[T], waarde: T | None) -> Veld[T]:
 
 
 def accept_proposal[T](veld: Veld[T], voorstel: T) -> Veld[T]:
-    """FR-023: neem een voorstel (Server_naam, Database_server) met één handeling over.
+    """FR-023: leg een automatisch ingevuld voorstel vast (Server_naam, Database_server).
 
     Args:
         veld: Het huidige veld.
