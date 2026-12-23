@@ -100,11 +100,11 @@ def test_fr103_vm_volgt_de_producten_die_overblijven(
     _verwijder(seeded, beheerder, "tstada")
     r = rij(seeded, "tstuzi", "P", "MS-DBSP-A91")
     # tstdel en tstuzi verschillen nog van tenant: de VM blijft waar zij staat.
-    assert (r.state.tenant.waarde, r.state.ad_domain.waarde) == ("10000083", "MSP")
+    assert (r.state.tenant.waarde, r.state.ad_domain.waarde) == ("10000083", "msp.mhscibg.nl")
     assert "VR-019" in {b.regel for b in r.bevindingen}
     _verwijder(seeded, beheerder, "tstdel")
     r = rij(seeded, "tstuzi", "P", "MS-DBSP-A91")
-    assert (r.state.tenant.waarde, r.state.ad_domain.waarde) == ("10000111", "UZIP")
+    assert (r.state.tenant.waarde, r.state.ad_domain.waarde) == ("10000111", "uzip.mhscibg.nl")
     assert "VR-019" not in {b.regel for b in r.bevindingen}
     laatste = [a for a in audit(seeded, "vm") if a.product_code == "tstuzi"]
     assert {(a.veld, a.automatisch) for a in laatste} == {("tenant", True), ("ad_domain", True)}

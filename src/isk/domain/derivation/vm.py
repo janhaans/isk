@@ -222,6 +222,8 @@ def derive_domein(
 ) -> str | None:
     """DR-009: domein (FQDN) bij kavel en omgeving via KT-02 en KT-03 (B-4, B-10).
 
+    Dit is ook de waarde van AD_domain (besluit 1.18).
+
     Args:
         kavel_code: Kavel van het product; voor O/T niet kavel O&T (B-10).
         omgeving: Omgeving van de VM of het object.
@@ -234,18 +236,6 @@ def derive_domein(
         return None
     groep = regelset.domeingroepen.waarden.get(kavel_code)
     return regelset.domeinen.waarden.get((groep, omgeving)) if groep else None
-
-
-def derive_ad_domain(domein: str | None) -> str | None:
-    """DR-009: AD_domain = het eerste label van het domein in hoofdletters (AR-7).
-
-    Args:
-        domein: Het domein (FQDN).
-
-    Returns:
-        Bijv. `MSA` bij `msa.mhscibg.nl`, of None.
-    """
-    return domein.split(".", 1)[0].upper() if domein else None
 
 
 def check_domein(

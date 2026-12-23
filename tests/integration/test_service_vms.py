@@ -85,7 +85,7 @@ def test_dr005_velden_zijn_al_ingevuld_zonder_volgnummer(seeded: Fabriek, invoer
     assert (formulier.naam, formulier.opbouw.melding) == ("", "Wacht op: Volgnummer")
     assert formulier.opbouw.vrij_volgnummer == "01"
     assert formulier.state.tier.waarde == "BE"
-    assert formulier.state.ad_domain.waarde == "MSP"
+    assert formulier.state.ad_domain.waarde == "msp.mhscibg.nl"
     assert formulier.bevindingen == ()
     with pytest.raises(ValidationFailedError, match="Volgnummer is verplicht"):
         add_vm(seeded, invoerder, "tstada", _nieuw(None), versie_teller=1)
@@ -240,7 +240,10 @@ def test_fr040_leeg_os_is_na_opslaan_nog_een_keer_in_te_vullen(
 
 @pytest.mark.parametrize(
     ("naam", "omgeving", "afgeleid"),
-    [("ms-weba-a01", "A", ("10000083", "MSA")), ("MS-WEBT-A01", "T", ("10000067", "MST"))],
+    [
+        ("ms-weba-a01", "A", ("10000083", "msa.mhscibg.nl")),
+        ("MS-WEBT-A01", "T", ("10000067", "mst.mhsrijk.nl")),
+    ],
 )
 def test_us0301_vm_toevoegen_leidt_velden_af(
     seeded: Fabriek, invoerder: Actor, naam: str, omgeving: str, afgeleid: tuple[str, str]
@@ -367,22 +370,22 @@ def test_us0203_us0204_overschrijven_melding_en_terugzetten(
     )
     r = rij(seeded, "tstada", "P", "MS-APPP-A01")
     assert (r.state.ad_domain.waarde, r.state.tenant.waarde) == ("EIGEN", "10000111")
-    assert "De afgeleide waarde zou nu UZIP zijn (overschreven waarde: EIGEN)." in {
+    assert "De afgeleide waarde zou nu uzip.mhscibg.nl zijn (overschreven waarde: EIGEN)." in {
         b.melding for b in r.bevindingen
     }
     voorbeeld = revert_preview(seeded, invoerder, "tstada", vm_id, "ad_domain")
-    assert (voorbeeld.huidig, voorbeeld.afgeleid) == ("EIGEN", "UZIP")
+    assert (voorbeeld.huidig, voorbeeld.afgeleid) == ("EIGEN", "uzip.mhscibg.nl")
     revert_vm_field(
         seeded, invoerder, "tstada", vm_id, "ad_domain", versie_teller=voorbeeld.versie_teller
     )
     veld = rij(seeded, "tstada", "P", "MS-APPP-A01").state.ad_domain
-    assert (veld.waarde, veld.status) == ("UZIP", AUTO)
+    assert (veld.waarde, veld.status) == ("uzip.mhscibg.nl", AUTO)
     regels = [r for r in audit(seeded, "vm") if (r.veld or "").startswith("ad_domain")]
     assert [(r.veld, r.nieuwe_waarde, r.automatisch) for r in regels] == [
-        ("ad_domain", "MSP", True),
+        ("ad_domain", "msp.mhscibg.nl", True),
         ("ad_domain", "EIGEN", False),
         ("ad_domain.veldstatus", "overschreven", False),
-        ("ad_domain", "UZIP", False),
+        ("ad_domain", "uzip.mhscibg.nl", False),
         ("ad_domain.veldstatus", "automatisch", False),
     ]
 
@@ -482,16 +485,18 @@ def test_fr008_ar2_kavelwissel_toont_impact_en_herberekent_alleen_eigen_vms(
     )
     assert uitkomst.impact is not None
     velden = {r.veld: (r.huidig, r.nieuw) for r in uitkomst.impact.afgeleid_wijzigt}
-    assert velden["AD_domain van MS-APPP-A01"] == ("MSP", "UZIP")
+    assert velden["AD_domain van MS-APPP-A01"] == ("msp.mhscibg.nl", "uzip.mhscibg.nl")
     assert not any("MS-DBSP-A01" in v for v in velden)
     assert "VR-007" in {b.regel for b in uitkomst.impact.nieuwe_bevindingen}
-    assert rij(seeded, "tstada", "P", "MS-APPP-A01").state.ad_domain.waarde == "MSP"
+    assert rij(seeded, "tstada", "P", "MS-APPP-A01").state.ad_domain.waarde == "msp.mhscibg.nl"
     update_product(seeded, invoerder, "tstada", invoer, versie_teller=stand, bevestigd=True)
-    assert rij(seeded, "tstada", "P", "MS-APPP-A01").state.ad_domain.waarde == "UZIP"
-    assert rij(seeded, "tstada", "P", "MS-DBSP-A01").state.ad_domain.waarde == "MSP"
+    assert rij(seeded, "tstada", "P", "MS-APPP-A01").state.ad_domain.waarde == "uzip.mhscibg.nl"
+    assert rij(seeded, "tstada", "P", "MS-DBSP-A01").state.ad_domain.waarde == "msp.mhscibg.nl"
     regels = audit(seeded, "vm")
     kavel = next(r for r in audit(seeded, "product") if r.veld == "kavel")
-    domein = next(r for r in regels if r.veld == "ad_domain" and r.nieuwe_waarde == "UZIP")
+    domein = next(
+        r for r in regels if r.veld == "ad_domain" and r.nieuwe_waarde == "uzip.mhscibg.nl"
+    )
     assert (domein.automatisch, domein.correlatie_id) == (True, kavel.correlatie_id)
 
 
@@ -532,7 +537,7 @@ def test_fr042_na_ontkoppelen_volgt_de_vm_het_product_dat_overblijft(
     assert (plan.verdwijnt, plan.overige_producten) == (False, ("tstuzi",))
     _ontkoppel(seeded, invoerder, "tstada", vm_id, bevestigd=False)
     r = rij(seeded, "tstuzi", "P", "MS-DBSP-A01")
-    assert (r.state.tenant.waarde, r.state.ad_domain.waarde) == ("10000111", "UZIP")
+    assert (r.state.tenant.waarde, r.state.ad_domain.waarde) == ("10000111", "uzip.mhscibg.nl")
 
 
 def test_fr008_vr019_gedeelde_vm_verhuist_pas_als_alle_producten_verhuizen(

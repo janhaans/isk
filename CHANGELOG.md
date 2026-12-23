@@ -19,6 +19,7 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 - Rol is geen invoerveld meer op het formulier "VM toevoegen": de gebruiker kiest de Tier en de rol volgt daaruit, FE–WEB, BE–APP, DB–DBS, Reporting–DBE, Batch–BAT (DR-006, FR-041, PRD 1.16). Een Tier die niet bij de rol in een getypte Server_naam past, wordt geweigerd (VR-005); een opgeslagen VM houdt haar Tier.
 - Rustiger VM-formulier: het kader "Tenant, domein en opslag", IP en de teksten bij Volgnummer, Server_naam, AD_domain en OS_versie zijn weg (FR-022, FR-045, PRD 1.16).
+- AD_domain bevat de volledige domeinnaam, bijv. `mso.mhsrijk.nl` in plaats van `MSO`; migratie `0004_volledige_domeinnaam_in_ad_domain` zet bestaande automatische waarden om (DR-009, PRD 1.18).
 - Een getypte Server_naam vult ook Volgnummer in; het veld is dan alleen-lezen (FR-041, DR-005, PRD 1.17).
 - Invoervelden zijn even groot en uitgelijnd; een kader in een formulier is heel lichtgrijs (§9.1, PRD 1.16).
 - Het productoverzicht toont Tenant_AP niet meer; die staat op het tabblad Algemeen (S-01, PRD 1.16).
@@ -57,12 +58,12 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 ### Handmatige teststappen — Stap 1.4
 
 1. `uv run isk db upgrade`, `uv run isk serve --dev`, aanmelden als beheerder, product `tstada` (Algemeen, 10000083 VGA) en `tstuzi` (ZorgTSP (UZI), 10000111) aanmaken.
-2. `tstada` → VM's → P → "VM toevoegen": OS Windows, Tier DB, volgnummer 91 → Server_naam `MS-DBSP-A91` → OS_versie 2022, Beheer Managed → Opslaan → DB, MSP, 10000083 (A). Nogmaals met volgnummer 91 → geweigerd: niet vrij.
+2. `tstada` → VM's → P → "VM toevoegen": OS Windows, Tier DB, volgnummer 91 → Server_naam `MS-DBSP-A91` → OS_versie 2022, Beheer Managed → Opslaan → DB, msp.mhscibg.nl, 10000083. Nogmaals met volgnummer 91 → geweigerd: niet vrij.
 3. "Wijzigen": Server_naam, OS, rol, Tier en omgeving staan er als tekst. Tier_block_storage Tier2 → markering H → "Terugzetten" → bevestigen → Tier1 (A).
 4. Omgeving A kiezen en naam `MS-APPB-A01` toevoegen → opgeslagen in A met de beheerdomein-waarschuwing; hetzelfde voor `MS-DEVO-001`.
 5. `tstuzi` → "Bestaande VM koppelen" → zoeken op `DBS` → Koppelen → kolom Gedeeld toont beide producten; waarschuwing: verschillende tenants.
 6. File Share `\\test-fs01\gedeeld` (O, P) toevoegen bij `tstada`.
-7. `tstada` verwijderen → overzicht noemt de gedeelde VM (`tstuzi`) → bevestigen → de VM staat bij `tstuzi` met AD_domain UZIP.
+7. `tstada` verwijderen → overzicht noemt de gedeelde VM (`tstuzi`) → bevestigen → de VM staat bij `tstuzi` met AD_domain uzip.mhscibg.nl.
 
 ### Toegevoegd — Stap 1.3: web-basis
 

@@ -59,7 +59,7 @@
   {{ afleidbaar('tenant', 'Tenant') }}
   <div class="veld">
     <label for="ad_domain">AD_domain</label>
-    <input id="ad_domain" name="ad_domain" maxlength="10" value="{{ f.invoer.keuze('ad_domain') or '' }}"
+    <input id="ad_domain" name="ad_domain" maxlength="255" value="{{ f.invoer.keuze('ad_domain') or '' }}"
            placeholder="{{ f.automatisch.ad_domain.label if f.automatisch.ad_domain }}"{{ rood_als('ad_domain' in rood) }}>
     {% if 'ad_domain' in f.terug_te_zetten %}{{ terugzetten_link(terugzetten('ad_domain'), 'AD_domain') }}{% endif %}
   </div>

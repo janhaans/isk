@@ -9,7 +9,6 @@ from isk.domain.conventions.regelset import Regelset
 from isk.domain.derivation.vm import (
     ServerNameDerivation,
     check_domein,
-    derive_ad_domain,
     derive_alias,
     derive_alias_from_tier,
     derive_domein,
@@ -188,20 +187,19 @@ def test_dr008_platform_zonder_os_koppeling_geeft_geen_os(
 
 
 @pytest.mark.parametrize(
-    ("kavel", "omgeving", "domein", "ad_domain"),
+    ("kavel", "omgeving", "domein"),
     [
-        ("ALGEMEEN", Omgeving.A, "msa.mhscibg.nl", "MSA"),
-        ("ALGEMEEN", Omgeving.O, "mso.mhsrijk.nl", "MSO"),
-        ("UZI", Omgeving.T, "uzit.mhscibg.nl", "UZIT"),
+        ("ALGEMEEN", Omgeving.A, "msa.mhscibg.nl"),
+        ("ALGEMEEN", Omgeving.O, "mso.mhsrijk.nl"),
+        ("UZI", Omgeving.T, "uzit.mhscibg.nl"),
         # B-4: OLAV gebruikt de standaarddomeinen, niet de foute template-domeinen oal*.
-        ("OLAV", Omgeving.P, "msp.mhscibg.nl", "MSP"),
+        ("OLAV", Omgeving.P, "msp.mhscibg.nl"),
     ],
 )
-def test_dr009_domein_en_ad_domain(
-    kavel: str, omgeving: Omgeving, domein: str, ad_domain: str, regelset: Regelset
+def test_dr009_volledige_domeinnaam_bij_kavel_en_omgeving(
+    kavel: str, omgeving: Omgeving, domein: str, regelset: Regelset
 ) -> None:
     assert derive_domein(kavel, omgeving, regelset) == domein
-    assert derive_ad_domain(domein) == ad_domain
 
 
 @pytest.mark.parametrize(
@@ -211,7 +209,6 @@ def test_dr009_ontbrekend_domein_geeft_geen_waarde(
     kavel: str | None, omgeving: Omgeving | None, regelset: Regelset
 ) -> None:
     assert derive_domein(kavel, omgeving, regelset) is None
-    assert derive_ad_domain(None) is None
 
 
 def test_dr009_geen_domein_in_kt03_geeft_bevinding_onvolledig(

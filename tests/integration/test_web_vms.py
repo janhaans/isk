@@ -65,7 +65,7 @@ def test_us0202_naam_samenstellen_en_opslaan(client: FlaskClient) -> None:
     assert leeg.count(">Omgeving") == 1
     assert "OS, Tier, Omgeving en Volgnummer zijn na het opslaan niet meer te wijzigen<" in leeg
     assert '<option value="" selected>Productie</option>' in leeg
-    assert 'placeholder="MSP"' in leeg
+    assert 'placeholder="msp.mhscibg.nl"' in leeg
     keuze = {"os": "WINDOWS", "tier": "BE", "omgeving_tab": "P", "versie_teller": 1}
     pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="verversen", **keuze))
     assert "Eerstvolgende vrije nummer" not in pagina

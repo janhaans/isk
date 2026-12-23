@@ -48,6 +48,7 @@ Modellen: `src/isk/persistence/models/` (`base.py`, `refdata.py`, `system.py`, `
 
 10. **`product_file_share.gekoppeld_op` en `gekoppeld_door`** (migratie `0002`, stap 1.4). PRD §6.3.5 noemt alleen de sleutel; de koppeltabel krijgt dezelfde kolommen als `product_vm`. Bestaande koppelingen krijgen het aanmaakmoment van de File Share.
 11. **Geen eigenaar** (migratie `0003`, stap 1.4, PRD 1.12). `vm.eigenaar_product_id` en `file_share.eigenaar_product_id` zijn vervallen; het gebruik staat volledig in `product_vm` en `product_file_share`. SQLite bouwt beide tabellen daarvoor opnieuw op. `isk db upgrade` zet de vreemde sleutels daarbij tijdelijk uit, controleert ze daarna en draait alles terug als er iets niet klopt.
+12. **`vm.ad_domain` is tekst(255)** (migratie `0004`, stap 1.4, PRD 1.18) en bevat de volledige domeinnaam. De migratie zet automatische waarden om met KT-03 uit de regelset van de producten op de VM; handmatige waarden blijven staan. De omzetting zelf geeft geen auditregels.
 
 ## Gebruik van het schema vanaf stap 1.4
 

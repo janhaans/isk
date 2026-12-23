@@ -59,7 +59,7 @@ from isk.services.errors import NotFoundError, ServiceError, ValidationFailedErr
 from isk.services.sharing import Gevonden, link_doel, linkable_object, linked_object
 from isk.services.vm_aggregate import VmContext, store_vm, vm_findings
 
-MAX_LENGTE = {"server_naam": 30, "vlan": 100, "ad_domain": 10}
+MAX_LENGTE = {"server_naam": 30, "vlan": 100, "ad_domain": 255}
 """Kolomlengtes uit §6.3.4."""
 VELDNAMEN = {**VM_AFGELEID, "server_naam": "Server_naam", "vlan": "VLAN", "beheer": "Beheer"}
 AFLEIDBARE_VELDEN = VM_AFGELEID

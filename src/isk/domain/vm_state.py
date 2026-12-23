@@ -13,7 +13,6 @@ from isk.domain.conventions.server_name import check_server_name
 from isk.domain.derivation.tenant import derive_vm_tenant
 from isk.domain.derivation.vm import (
     check_domein,
-    derive_ad_domain,
     derive_alias,
     derive_domein,
     derive_omgeving,
@@ -256,9 +255,7 @@ def derive_from_products(state: VmState, producten: VmProducten) -> VmState:
         De bijgewerkte VM; overschreven velden blijven staan (FR-026).
     """
     omgeving = state.omgeving_code
-    domeinen = [
-        derive_ad_domain(derive_domein(p.kavel, omgeving, p.regelset)) for p in producten.producten
-    ]
+    domeinen = [derive_domein(p.kavel, omgeving, p.regelset) for p in producten.producten]
     tenant = _shared_value(state.tenant, producten.tenants(omgeving).values())
     return replace(
         state,

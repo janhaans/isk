@@ -11,6 +11,7 @@ from sqlalchemy import Engine, inspect, select, text
 from tests.integration.vm_helpers import (
     ADA,
     DEL,
+    UZI,
     Fabriek,
     deel_share,
     deel_vm,
@@ -95,6 +96,47 @@ def test_migratie_0003_verwijdert_de_eigenaar_en_behoudt_alle_gegevens(
     assert "NOCASE" in ddl
 
 
+def _ad_domains(engine: Engine) -> dict[str, tuple[object, ...]]:
+    vraag = (
+        "SELECT v.server_naam, v.ad_domain, s.status, s.afgeleide_waarde, "
+        "s.afgeleide_waarde_bij_overschrijving FROM vm v JOIN veldstatus s "
+        "ON s.entiteit_type = 'vm' AND s.entiteit_id = v.id AND s.veldnaam = 'ad_domain'"
+    )
+    with engine.connect() as connection:
+        return {r[0]: tuple(r[1:]) for r in connection.exec_driver_sql(vraag)}
+
+
+def test_dr009_migratie_0004_zet_korte_codes_om_en_laat_handmatige_waarden_staan(
+    engine: Engine, seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA, UZI)
+    vm(seeded, invoerder, "tstada", "MS-WEBO-A01")
+    vm(seeded, invoerder, "tstuzi", "MS-WEBP-U01")
+    vm(seeded, invoerder, "tstada", "MS-APPP-A01", keuzes={"ad_domain": "MSP"})
+    voor = _ad_domains(engine)
+    config = _alembic_config()
+    with engine.connect() as connection:
+        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        connection.commit()
+        with connection.begin():
+            config.attributes["connection"] = connection
+            command.downgrade(config, "0003")
+    kort = _ad_domains(engine)
+    assert kort["MS-WEBO-A01"][:3] == ("MSO", "automatisch", "MSO")
+    assert kort["MS-WEBP-U01"][:3] == ("UZIP", "automatisch", "UZIP")
+    assert kort["MS-APPP-A01"][:3] == ("MSP", "overschreven", "MSP")
+    upgrade(engine)
+    assert _ad_domains(engine) == voor
+    assert voor["MS-WEBO-A01"][0] == "mso.mhsrijk.nl"
+    assert voor["MS-WEBP-U01"][0] == "uzip.mhscibg.nl"
+    assert voor["MS-APPP-A01"][:3] == ("MSP", "overschreven", "msp.mhscibg.nl")
+    with engine.connect() as connection:
+        ddl = connection.exec_driver_sql(
+            "SELECT sql FROM sqlite_master WHERE name = 'vm'"
+        ).scalar_one()
+    assert "ck_vm_omgeving" in ddl
+
+
 def test_migratie_met_kapotte_verwijzing_wordt_teruggedraaid(tmp_path: Path) -> None:
     engine = create_db_engine(tmp_path / "isk.sqlite")
     config = _alembic_config()
@@ -129,7 +171,7 @@ def test_nfr033_lege_database_is_niet_actueel(tmp_path: Path) -> None:
 
 def test_nfr033_database_na_upgrade_is_actueel(engine: Engine) -> None:
     check_up_to_date(engine)
-    assert current_revision(engine) == "0003"
+    assert current_revision(engine) == "0004"
 
 
 def test_utc_tijdstip_wordt_in_utc_bewaard_en_teruggegeven() -> None:

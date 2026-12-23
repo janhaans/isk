@@ -3,10 +3,16 @@
 | Kenmerk | Waarde |
 |-|-|
 | Document | PRD Infrastamkaart-applicatie |
-| Versie | 1.17 |
+| Versie | 1.18 |
 | Datum | 2026-12-23 |
 | Status | Concept; alle open vragen beantwoord |
 | Bronnen | `docs/ISK_data_v2.md` (leidend datamodel), `docs/Prompt_PRD_Infrastamkaart.md` (beslissingen B-1 t/m B-11), `Template_Infrastamkaart_v0.51.xlsx` (alleen referentie, niet geraadpleegd) |
+
+**Wijzigingen in versie 1.18** (besluit van de opdrachtgever, 2026-12-23):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| AD_domain voluit | AD_domain toont de volledige domeinnaam, bijv. `mso.mhsrijk.nl`, in plaats van de korte code `MSO`. | DR-009, §6.3.4, US-03.01, 9.4.2 en scenario D2 aangepast; het veld is nu tekst(255). Een migratie zet opgeslagen automatische waarden om; handmatige waarden blijven staan (AR-3). |
 
 **Wijzigingen in versie 1.17** (besluit van de opdrachtgever, 2026-12-23):
 
@@ -374,8 +380,8 @@ Epics:
 ### E3 — Infrastructuurobjecten
 
 **US-03.01 VM toevoegen.** Als invoerder wil ik een VM aan een product toevoegen.
-- *Gegeven* product `ada` (kavel Algemeen, `Tenant_AP` VGA), *wanneer* ik VM `MS-WEBA-A01` toevoeg, *dan* zijn automatisch ingevuld: Tier FE, Omgeving A, Tenant 10000083 VGA, OS Windows, AD_domain MSA, Tier_block_storage Tier1.
-- *Gegeven* datzelfde product, *wanneer* ik `MS-WEBT-A01` toevoeg, *dan* is Tenant 10000067 O/T en AD_domain MST.
+- *Gegeven* product `ada` (kavel Algemeen, `Tenant_AP` VGA), *wanneer* ik VM `MS-WEBA-A01` toevoeg, *dan* zijn automatisch ingevuld: Tier FE, Omgeving A, Tenant 10000083 VGA, OS Windows, AD_domain `msa.mhscibg.nl`, Tier_block_storage Tier1.
+- *Gegeven* datzelfde product, *wanneer* ik `MS-WEBT-A01` toevoeg, *dan* is Tenant 10000067 O/T en AD_domain `mst.mhsrijk.nl`.
 - *Wanneer* ik `MS-APPB-A01` invoer, *dan* wordt de VM opgeslagen in de gekozen omgeving, met de waarschuwing "Servers in het beheerdomein (omgevingsletter B) vallen buiten de ISK."
 
 **US-03.02 Bestaande VM delen.** Als invoerder wil ik een VM van een ander product aan mijn product koppelen.
@@ -756,7 +762,7 @@ Versies zijn onveranderlijk: geen UPDATE of DELETE (afgedwongen in de repository
 | IP | tekst(45) | N | L | Zabbix | Automatisch (on hold; in v1 alleen-lezen en leeg) | IPv4/IPv6 indien gevuld | — (FR-045) |
 | OS | FK `os` | D | D | PSA | Automatisch | VR-006 | DR-008 |
 | OS_versie | FK `os_versie` | D | D | PSA | Selectie (enkel), alleen versies van het OS (FR-056) | VR-025 | — |
-| AD_domain | tekst(10) | — | D | — | Automatisch | — | DR-009 |
+| AD_domain | tekst(255) | — | D | — | Automatisch | — | DR-009 |
 | Tier_block_storage | FK keuzelijst `tier_block_storage` | J | D | — | Automatisch | — | DR-010 |
 | DFW_tag | tekst(100) | N | D | — | — (toekomstig, verborgen) | — | geen (B-11) |
 | platform | FK `platform`, null | — | — | — | Systeem (uit Server_naam) | — | DR-007 |
@@ -1027,8 +1033,8 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 
 #### DR-009 Domein en AD_domain
 - **Invoer:** kavel van elk product op de VM (verschillen de domeinen, dan geldt dezelfde regel als bij DR-004), omgeving van de VM of het object; KT-02 (kavel → domeingroep) en KT-03 (domeingroep + omgeving → domein) uit de regelset.
-- **Uitvoer:** `domein(kavel, omgeving)` = het FQDN uit KT-03. `AD_domain` = het eerste label van dat FQDN in hoofdletters. Voor O en T van Landingzone-producten telt de kavel van het product, niet kavel O&T (B-10).
-- **Voorbeelden:** Algemeen + A → `msa.mhscibg.nl` → `MSA`. Algemeen + O → `mso.mhsrijk.nl` → `MSO`. ZorgTSP (UZI) + T → `uzit.mhscibg.nl` → `UZIT`. OLAV + P → `msp.mhscibg.nl` → `MSP` (correctie op de template, B-4).
+- **Uitvoer:** `domein(kavel, omgeving)` = het FQDN uit KT-03. `AD_domain` = dat FQDN (besluit 1.18). Voor O en T van Landingzone-producten telt de kavel van het product, niet kavel O&T (B-10).
+- **Voorbeelden:** Algemeen + A → `msa.mhscibg.nl`. Algemeen + O → `mso.mhsrijk.nl`. ZorgTSP (UZI) + T → `uzit.mhscibg.nl`. OLAV + P → `msp.mhscibg.nl` (correctie op de template, B-4).
 - **Ontbrekende invoer:** geen domein in KT-03 voor de combinatie → leeg + bevinding Onvolledig "Geen domein voor kavel {k} en omgeving {o}".
 - **Overschrijving:** toegestaan.
 - **Herkomst:** B-4, v2 RD-04.
@@ -1592,17 +1598,17 @@ flowchart LR
 | Algemeen | VM's | File Shares | Databases & clusters | Loadbalancers | ... |     |
 |   O | T | A | [P]                                                               |
 |--------------------------------------------------------------------------------|
-| Server_naam  D | Tier   | OS      | OS_versie | AD_domain | Tenant   | Gedeeld  |
-| MS-WEBP-A01  D | FE     | Windows | 2022      | MSP       | 10000083 |          |
-| MS-WEBP-A02  D | FE     | Windows | 2022      | MSP       | 10000083 |          |
-| MS-DBSP-A01  D | DB     | Windows | 2022      | MSP       | 10000083 | ada, dmo |
+| Server_naam  D | Tier | OS      | OS_versie | AD_domain      | Tenant   | Gedeeld|
+| MS-WEBP-A01  D | FE   | Windows | 2022      | msp.mhscibg.nl | 10000083 |        |
+| MS-WEBP-A02  D | FE   | Windows | 2022      | msp.mhscibg.nl | 10000083 |        |
+| MS-DBSP-A01  D | DB   | Windows | 2022      | msp.mhscibg.nl | 10000083 |ada, dmo|
 | [+ VM toevoegen] [Bestaande VM koppelen]                                        |
 |--------------------------------------------------------------------------------|
 | VM toevoegen (P)                                                                 |
 | OS: [Windows v]  Tier: [BE v]  Omgeving: [Productie v]                           |
 | Volgnummer: [01]                                                                 |
 | Server_naam: [MS-APPP-A01             ]   ✓ voldoet aan de conventie             |
-| Tenant: [10000083 VGA v]  AD_domain: [MSP]                                       |
+| Tenant: [10000083 VGA v]  AD_domain: [msp.mhscibg.nl]                            |
 | OS_versie: [2022 v]  Beheer: [Managed v]  VLAN: [        ]                       |
 | Tier_block_storage: [Tier1 v]                     [Opslaan] [Annuleren]          |
 | Server_naam, OS, Tier, Omgeving en Volgnummer liggen na het opslaan vast.        |
@@ -2314,7 +2320,7 @@ De onderstaande vier producten zijn fixtures voor de geautomatiseerde tests. Ze 
 
 **D4 — `tstuzi` "Test UZI (Greenfield)"**
 - Kavel ZorgTSP (UZI), `Tenant_AP` 10000111 RAAC DAF 2022/DEZI → `Tenant_OT` 10000111; Type_LB "Edge tenant DEZI(10000111)".
-- VM's (MS, Windows 2025): O: `MS-WEBO-U91`, `MS-APPO-U91`, `MS-DBSO-U91`; T: idem; A en P: `WEB` 91/92, `APP` 91/92, `DBS` 91/92; AD_domain `UZIO`/`UZIT`/`UZIA`/`UZIP`.
+- VM's (MS, Windows 2025): O: `MS-WEBO-U91`, `MS-APPO-U91`, `MS-DBSO-U91`; T: idem; A en P: `WEB` 91/92, `APP` 91/92, `DBS` 91/92; AD_domain `uzio`/`uzit`/`uzia`/`uzip`, elk gevolgd door `.mhscibg.nl`.
 - Database MSSQL 2025 OLTP `TSTUZI_*`; AG's A/P.
 - Portaal "Beheerportaal" (Beheer, Portaal): Endpoint_FE O `tstuzi-web-beheer-dev.uzio.mhscibg.nl`, A `tstuzi-web-beheer.uzia.mhscibg.nl`; authenticatie UZI pas en Dezi login.
 - Eén bewuste afwijking: een extra VM `MS-APPP-X91` (kavel-letter X) → waarschuwing VR-007 zichtbaar in Volledigheid.

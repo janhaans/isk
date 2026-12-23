@@ -97,7 +97,7 @@ Een product heeft per omgeving 0 of meer VM's. Producten kunnen VM's delen. Een 
 | IP | L | Zabbix | Automatisch | **On hold**, nu niet van toepassing | |
 | OS | D | PSA | Automatisch | Uit het PLATFORM-deel van Server_naam: `MS` → Windows, `LX` → Ubuntu | Windows \| Ubuntu |
 | OS_versie | D | PSA | Selectie (enkel) | Alleen versies van het OS (Windows bij platform `MS`, Ubuntu bij `LX`). Een andere versie kan door eerst het OS te wijzigen | RD-07 |
-| AD_domain | D | | Automatisch | Korte code (hoofdletters) van het domein bij kavel + omgeving (RD-04) | MSO \| MST \| MSA \| MSP \| UZIO \| UZIT \| UZIA \| UZIP |
+| AD_domain | D | | Automatisch | Volledige domeinnaam bij kavel + omgeving (RD-04) | bijv. `mso.mhsrijk.nl` |
 | Tier_block_storage | D | | Automatisch | Standaard Tier1 | Tier1 \| Tier2 \| Tier3 |
 | DFW_tag | D | | — | **Toekomstig**, nu niet van toepassing | |
 
@@ -265,7 +265,7 @@ Gevolgen van de soort tenant:
 | Standaard | mso.mhsrijk.nl | mst.mhsrijk.nl | msa.mhscibg.nl | msp.mhscibg.nl |
 | UZI | uzio.mhscibg.nl | uzit.mhscibg.nl | uzia.mhscibg.nl | uzip.mhscibg.nl |
 
-Het domein wordt gebruikt voor AD_domain (de korte code is het eerste label in hoofdletters) en als achtervoegsel van Endpoint_FE en Endpoint_BE.
+Het domein wordt gebruikt voor AD_domain en als achtervoegsel van Endpoint_FE en Endpoint_BE.
 
 ### RD-05 Contexten
 

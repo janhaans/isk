@@ -53,7 +53,7 @@ def test_us0301_vm_in_acceptatie_wordt_volledig_afgeleid(
     assert [
         v.waarde
         for v in (vm.tier, vm.omgeving, vm.tenant, vm.os, vm.ad_domain, vm.tier_block_storage)
-    ] == ["FE", "A", "10000083", "WINDOWS", "MSA", "TIER1"]
+    ] == ["FE", "A", "10000083", "WINDOWS", "msa.mhscibg.nl", "TIER1"]
     assert (vm.platform, vm.alias) == ("MS", "WEB")
     assert vm.tier.status is AUTO
 
@@ -63,7 +63,7 @@ def test_dr007_onherkenbare_omgeving_volgt_het_tabblad_als_overschreven(
 ) -> None:
     vm = derive_vm(_vm("MSAPPPA01"), {}, ada, refdata, tabblad="T")
     assert (vm.omgeving.waarde, vm.omgeving.status) == ("T", HAND)
-    assert vm.ad_domain.waarde == "MST"
+    assert vm.ad_domain.waarde == "mst.mhsrijk.nl"
     assert vm.tier.waarde is None
     assert set(vm_waits_for(vm, ada)) == {"tier", "os"}
 
@@ -91,7 +91,7 @@ def test_ar10_afhankelijke_velden_volgen_de_overschreven_omgeving(
 ) -> None:
     vm = derive_vm(_vm("MS-APPP-A01"), {"omgeving": "T"}, ada, refdata)
     assert (vm.omgeving.waarde, vm.omgeving.afgeleide_waarde) == ("T", "P")
-    assert (vm.tenant.waarde, vm.ad_domain.waarde) == ("10000067", "MST")
+    assert (vm.tenant.waarde, vm.ad_domain.waarde) == ("10000067", "mst.mhsrijk.nl")
     meldingen = {b.regel for b in check_vm(vm, ada, refdata, {})}
     assert "VR-004" in meldingen
 
@@ -176,7 +176,7 @@ def test_vr019_producten_in_dezelfde_tenant_delen_een_vm_zonder_waarschuwing(
 ) -> None:
     samen = _samen(ada, product_code="cef", kavel="ZORRO")
     vm = derive_vm(_vm("MS-APPP-A01"), {}, samen, refdata)
-    assert (vm.tenant.waarde, vm.ad_domain.waarde) == ("10000083", "MSP")
+    assert (vm.tenant.waarde, vm.ad_domain.waarde) == ("10000083", "msp.mhscibg.nl")
     assert {b.regel for b in check_vm(vm, samen, refdata, {})} == {"VR-016"}
 
 

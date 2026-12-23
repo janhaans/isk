@@ -86,7 +86,7 @@ class Vm(EntityMixin, Base):
     ip: Mapped[str | None] = mapped_column(String(45))
     os_id: Mapped[int | None] = mapped_column(ForeignKey("os.id"))
     os_versie_id: Mapped[int | None] = mapped_column(ForeignKey("os_versie.id"))
-    ad_domain: Mapped[str | None] = mapped_column(String(10))
+    ad_domain: Mapped[str | None] = mapped_column(String(255))
     tier_block_storage_id: Mapped[int] = mapped_column(ForeignKey(KEUZELIJST_FK))
     # B-11: toekomstig veld, verborgen en zonder afleiding.
     dfw_tag: Mapped[str | None] = mapped_column(String(100))
