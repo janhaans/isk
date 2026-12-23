@@ -37,13 +37,15 @@ from isk.services.product_state import (
     explicitly_none,
     input_findings,
     load_state,
+    missing_input,
     state_findings,
 )
 from isk.services.vm_aggregate import VmContext, recompute_vms, vm_findings
 
 PAGINA_GROOTTE = 50
 """S-01: paginering per 50."""
-GEEN_VERSIE = "—"
+GEEN_KEUZE = Keuze(GEEN, "geen")
+"""Bewust geen tenant (besluit 1.10)."""
 OTA = frozenset({Omgeving.O, Omgeving.T, Omgeving.A})
 P = frozenset({Omgeving.P})
 TENANTVELDEN = {"tenant_ap": "Tenant_AP", "tenant_ot": "Tenant_OT"}
@@ -70,8 +72,8 @@ class ProductInvoer:
 class FormOptions:
     """Keuzelijsten van het productformulier (FR-004, FR-005, FR-007).
 
-    `tenant_ap_leeg` en `tenant_ot_leeg` zijn de teksten van de lege keuze: de automatische
-    tenant, of wat er nog nodig is om hem te bepalen (FR-022).
+    `automatisch` is per tenantveld de automatische keuze, of None als die er (nog) niet is;
+    `ontbreekt` zijn de verplichte velden die nog leeg zijn (FR-063).
     """
 
     kavels: tuple[Keuze, ...]
@@ -79,8 +81,8 @@ class FormOptions:
     tenants_ot: tuple[Keuze, ...]
     kubernetes_clusters_ota: tuple[Keuze, ...]
     kubernetes_clusters_p: tuple[Keuze, ...]
-    tenant_ap_leeg: str
-    tenant_ot_leeg: str
+    automatisch: Mapping[str, Keuze | None]
+    ontbreekt: tuple[Bevinding, ...]
 
 
 @dataclass(frozen=True)
@@ -171,20 +173,17 @@ def _tenant_text(refdata: ReferenceData, state: ProductState, veld: str) -> str:
     return "geen" if explicitly_none(waarde) or explicitly_none(state.tenant_ap) else ""
 
 
-def _empty_texts(refdata: ReferenceData, state: ProductState) -> tuple[str, str]:
-    """FR-005, FR-022: teksten van de lege keuze bij Tenant_AP en Tenant_OT."""
-    ap, ot = state.tenant_ap.afgeleide_waarde, state.tenant_ot.afgeleide_waarde
-    if ap:
-        tekst_ap = f"automatisch: {_label(refdata, 'tenant', ap)}"
-    else:
-        tekst_ap = "kies een tenant" if state.kavel else "kies eerst een kavel"
-    if ot:
-        tekst_ot = f"automatisch: {_label(refdata, 'tenant', ot)}"
-    elif explicitly_none(state.tenant_ap):
-        tekst_ot = "automatisch: geen"
-    else:
-        tekst_ot = "kies een tenant" if state.tenant_ap.waarde else "volgt uit Tenant_AP"
-    return f"— {tekst_ap} —", f"— {tekst_ot} —"
+def _automatic_tenants(refdata: ReferenceData, state: ProductState) -> dict[str, Keuze | None]:
+    """FR-005, FR-006: de automatische Tenant_AP en Tenant_OT, voor zover al bekend."""
+
+    def keuze(veld: Veld[str]) -> Keuze | None:
+        code = veld.afgeleide_waarde
+        return Keuze(code, _label(refdata, "tenant", code)) if code else None
+
+    ot = keuze(state.tenant_ot)
+    if ot is None and explicitly_none(state.tenant_ap):
+        ot = GEEN_KEUZE
+    return {"tenant_ap": keuze(state.tenant_ap), "tenant_ot": ot}
 
 
 def _preferred(keuzes: Iterable[tuple[Keuze, bool]], toelichting: str) -> tuple[Keuze, ...]:
@@ -233,21 +232,20 @@ def form_options(
     with factory() as session:
         refdata = load_reference_data(session)
     kavel = invoer.kavel
-    leeg_ap, leeg_ot = _empty_texts(refdata, apply_input(None, invoer_to_state(invoer), refdata))
-    geen = Keuze(GEEN, "— geen —")
+    state = apply_input(None, invoer_to_state(invoer), refdata)
     kavels = [k for k in refdata.kavels.values() if k.actief or k.code == kavel]
     clusters = refdata.kubernetes_clusters.values()
     return FormOptions(
         kavels=_preferred(
             ((Keuze(k.code, k.label), k.productkavel) for k in kavels), "geen productkavel"
         ),
-        tenants=(geen, *_tenant_options(refdata, kavel, huidige_tenant)),
+        tenants=(GEEN_KEUZE, *_tenant_options(refdata, kavel, huidige_tenant)),
         tenants_ot=(
-            geen,
+            GEEN_KEUZE,
             *(Keuze(t.tenant_id, t.label) for t in refdata.tenants.values() if t.actief),
         ),
-        tenant_ap_leeg=leeg_ap,
-        tenant_ot_leeg=leeg_ot,
+        automatisch=_automatic_tenants(refdata, state),
+        ontbreekt=missing_input(state),
         kubernetes_clusters_ota=_preferred(
             ((Keuze(c.code, c.naam), c.omgevingen >= OTA) for c in clusters),
             "bedient niet O, T en A",
@@ -261,7 +259,7 @@ def form_options(
 def _versie_text(session: Session, product_id: int) -> str:
     isk = product_repo.get_isk(session, product_id)
     if (isk.laatste_hoofdversie, isk.laatste_subversie) == (0, 0):
-        return GEEN_VERSIE
+        return ""
     status = session.scalars(
         select(IskVersie.status)
         .filter_by(isk_id=isk.id)

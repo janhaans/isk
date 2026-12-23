@@ -1,29 +1,37 @@
 {% extends "base.html" %}
-{% from "products/_select.html" import select, bijwerk_attributen, bijwerk_knop %}
+{% from "products/_select.html" import select, rood_als, bijwerk_attributen, bijwerk_knop %}
 {% block title %}{{ 'Nieuw product' if nieuw else 'Product wijzigen' }}{% endblock %}
+{% macro terugzetten(veld) %}
+{%- if not nieuw and view.state[veld].status.value == 'overschreven' and opties.automatisch[veld] -%}
+{{ url_for('products.revert', product_code=view.state.product_code, veld=veld) }}
+{%- endif -%}
+{% endmacro %}
 {% block content %}
 <h1>{% if nieuw %}Nieuw product{% else %}{{ view.state.product_code }} wijzigen{% endif %}</h1>
-<form method="post" class="formulier" id="formulier" {{ bijwerk_attributen() }}>
+<form method="post" class="formulier" id="formulier" novalidate {{ bijwerk_attributen() }}>
   {% with kop='Opslaan is niet gelukt' %}{% include "_bevindingen.html" %}{% endwith %}
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if bevindingen %}<input type="hidden" name="geweigerd" value="ja">{% endif %}
   {% if not nieuw %}<input type="hidden" name="versie_teller" value="{{ versie_teller }}">{% endif %}
   <div class="veld">
     <label for="productnaam">Productnaam</label>
-    <input id="productnaam" name="productnaam" maxlength="200" required value="{{ invoer.productnaam }}">
+    <input id="productnaam" name="productnaam" maxlength="200" aria-required="true" value="{{ invoer.productnaam }}"{{ rood_als('productnaam' in rood) }}{% if bevindingen %} hx-post="{{ request.path | urlencode }}" hx-trigger="change"{% endif %}>
   </div>
   <div class="veld">
     <label for="product_code">Product_code</label>
-    <input id="product_code" name="product_code" maxlength="20" required value="{{ invoer.product_code }}"
+    <input id="product_code" name="product_code" maxlength="20" aria-required="true" value="{{ invoer.product_code }}"{{ rood_als('product_code' in rood) }}
            aria-describedby="product_code-uitleg" hx-post="{{ request.path | urlencode }}" hx-trigger="change">
     <p class="uitleg" id="product_code-uitleg">Bij voorkeur 2 tot 15 letters en cijfers, beginnend met een
       letter; anders volgt een waarschuwing. Wordt opgeslagen in kleine letters.</p>
   </div>
-  {{ select('kavel', 'Kavel', opties.kavels, invoer.kavel, '— kies een kavel —', bijwerken=True) }}
+  {{ select('kavel', 'Kavel', opties.kavels, invoer.kavel, bijwerken=True, fout='kavel' in rood) }}
   {{ bijwerk_knop('Tenants van deze kavel tonen') }}
-  {{ select('tenant_ap', 'Tenant_AP', opties.tenants, invoer.tenant_ap, opties.tenant_ap_leeg,
-            'Volgt uit de kavel als die één tenant heeft. Een tenant van een andere kavel geeft een waarschuwing. Kies "geen" als het product alleen op het Kubernetes-platform draait.', bijwerken=True) }}
-  {{ select('tenant_ot', 'Tenant_OT', opties.tenants_ot, invoer.tenant_ot, opties.tenant_ot_leeg,
-            'Volgt uit Tenant_AP; kies alleen iets anders om daarvan af te wijken.') }}
+  {{ select('tenant_ap', 'Tenant_AP', opties.tenants, invoer.tenant_ap,
+            'Volgt uit de kavel als die één tenant heeft. Een tenant van een andere kavel geeft een waarschuwing. Kies "geen" als het product alleen op het Kubernetes-platform draait.', bijwerken=True,
+            automatisch=opties.automatisch.tenant_ap, fout='tenant_ap' in rood, terugzetten=terugzetten('tenant_ap')) }}
+  {{ select('tenant_ot', 'Tenant_OT', opties.tenants_ot, invoer.tenant_ot,
+            'Volgt uit Tenant_AP; kies alleen iets anders om daarvan af te wijken.',
+            automatisch=opties.automatisch.tenant_ot, fout='tenant_ot' in rood, terugzetten=terugzetten('tenant_ot')) }}
   {{ select('kubernetes_cluster_ota', 'Kubernetes_cluster_OTA', opties.kubernetes_clusters_ota, invoer.kubernetes_cluster_ota) }}
   {{ select('kubernetes_cluster_p', 'Kubernetes_cluster_P', opties.kubernetes_clusters_p, invoer.kubernetes_cluster_p) }}
   <div class="knoppen">

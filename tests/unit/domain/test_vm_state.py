@@ -68,13 +68,13 @@ def test_dr007_onherkenbare_omgeving_volgt_het_tabblad_als_overschreven(
     assert set(vm_waits_for(vm, ada)) == {"tier", "os"}
 
 
-def test_dr005_os_en_omgeving_uit_de_naam_zijn_geen_overschrijving(
+def test_dr005_dr006_os_omgeving_en_tier_uit_de_naam_zijn_geen_overschrijving(
     ada: VmProducten, refdata: ReferenceData
 ) -> None:
     keuzes = {"os": "WINDOWS", "omgeving": "P", "tier": "BE"}
     gelijk = settle_name_choices(None, "MS-APPP-A01", keuzes, ada.regelset, refdata)
-    assert gelijk == {"os": None, "omgeving": None, "tier": "BE"}
-    anders = settle_name_choices(None, "LX-APPT-A01", keuzes, ada.regelset, refdata)
+    assert gelijk == {"os": None, "omgeving": None, "tier": None}
+    anders = settle_name_choices(None, "LX-WEBT-A01", keuzes, ada.regelset, refdata)
     assert anders == keuzes
 
 

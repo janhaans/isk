@@ -5,10 +5,13 @@ ververst de knop "Tenants van deze kavel tonen" de keuzelijst Tenant_AP (FR-005)
 gebeurt dat vanzelf en wordt alleen het formulier vervangen (FR-056).
 """
 
+from collections.abc import Mapping
+
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from werkzeug.wrappers import Response
 
 from isk.domain.codes import Rol
+from isk.domain.validation.findings import Bevinding
 from isk.services.errors import ConfirmationError, ValidationFailedError
 from isk.services.product_deletion import delete_product, deletion_overview
 from isk.services.products import (
@@ -25,7 +28,7 @@ from isk.services.products import (
     update_product,
 )
 from isk.web.auth import current_actor, requires_role
-from isk.web.common import ACTIE_VERVERSEN, int_value, sessions
+from isk.web.common import ACTIE_VERVERSEN, int_value, marked_fields, refused_before, sessions
 
 bp = Blueprint("products", __name__, url_prefix="/producten")
 
@@ -56,10 +59,22 @@ def index() -> str:
 
 
 def _render_form(
-    invoer: ProductInvoer, huidige_tenant: str | None = None, **context: object
+    invoer: ProductInvoer,
+    context: Mapping[str, object],
+    huidige_tenant: str | None = None,
+    bevindingen: tuple[Bevinding, ...] = (),
 ) -> str:
     opties = form_options(sessions(), invoer, huidige_tenant)
-    return render_template("products/form.html", invoer=invoer, opties=opties, **context)
+    if refused_before() and not bevindingen:
+        bevindingen = opties.ontbreekt
+    return render_template(
+        "products/form.html",
+        invoer=invoer,
+        opties=opties,
+        bevindingen=bevindingen,
+        rood=marked_fields(bevindingen),
+        **context,
+    )
 
 
 @bp.route("/nieuw", methods=["GET", "POST"])
@@ -71,14 +86,14 @@ def new() -> Response | str:
         Het formulier of een doorverwijzing naar het nieuwe product.
     """
     if request.method == "GET":
-        return _render_form(ProductInvoer("", "", None), nieuw=True)
+        return _render_form(ProductInvoer("", "", None), {"nieuw": True})
     invoer = _invoer()
     if request.form.get("actie") == ACTIE_VERVERSEN:
-        return _render_form(normalize_input(invoer), nieuw=True)
+        return _render_form(normalize_input(invoer), {"nieuw": True})
     try:
         code = create_product(sessions(), current_actor(), invoer)
     except ValidationFailedError as exc:
-        return _render_form(invoer, nieuw=True, bevindingen=exc.bevindingen)
+        return _render_form(invoer, {"nieuw": True}, bevindingen=exc.bevindingen)
     flash(f"Product {code} is aangemaakt.", "succes")
     return redirect(url_for("products.detail", product_code=code))
 
@@ -116,11 +131,11 @@ def edit(product_code: str) -> Response | str:
         "versie_teller": view.product.versie_teller,
     }
     if request.method == "GET":
-        return _render_form(current_input(view.state), huidig, **context)
+        return _render_form(current_input(view.state), context, huidig)
     invoer = _invoer()
     context["versie_teller"] = int_value("versie_teller")
     if request.form.get("actie") == ACTIE_VERVERSEN:
-        return _render_form(normalize_input(invoer), huidig, **context)
+        return _render_form(normalize_input(invoer), context, huidig)
     try:
         uitkomst = update_product(
             sessions(),
@@ -131,7 +146,7 @@ def edit(product_code: str) -> Response | str:
             bevestigd=request.form.get("bevestigd") == "ja",
         )
     except ValidationFailedError as exc:
-        return _render_form(invoer, huidig, bevindingen=exc.bevindingen, **context)
+        return _render_form(invoer, context, huidig, exc.bevindingen)
     if not uitkomst.opgeslagen:
         return render_template(
             "products/impact.html", invoer=invoer, impact=uitkomst.impact, **context

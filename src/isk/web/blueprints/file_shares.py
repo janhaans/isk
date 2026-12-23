@@ -4,6 +4,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from werkzeug.wrappers import Response
 
 from isk.domain.codes import Omgeving, Rol
+from isk.domain.validation.findings import Bevinding
 from isk.services.errors import ConfirmationError, ValidationFailedError
 from isk.services.file_shares import (
     FileShareInvoer,
@@ -21,7 +22,7 @@ from isk.services.sharing import (
     unlink_preview,
 )
 from isk.web.auth import current_actor, requires_role
-from isk.web.common import int_value, sessions
+from isk.web.common import int_value, marked_fields, sessions
 
 bp = Blueprint("file_shares", __name__, url_prefix="/producten/<product_code>/file-shares")
 
@@ -46,7 +47,11 @@ def index(product_code: str) -> str:
 
 
 def _form(
-    product_code: str, invoer: FileShareInvoer, object_id: int | None, **context: object
+    product_code: str,
+    invoer: FileShareInvoer,
+    object_id: int | None,
+    bevindingen: tuple[Bevinding, ...] = (),
+    **context: object,
 ) -> str:
     pagina = list_file_shares(sessions(), product_code)
     context.setdefault("versie_teller", pagina.versie_teller)
@@ -57,6 +62,8 @@ def _form(
         object_id=object_id,
         omgevingen=list(Omgeving),
         soort=FILE_SHARE_SOORT,
+        bevindingen=bevindingen,
+        rood=marked_fields(bevindingen),
         **context,
     )
 

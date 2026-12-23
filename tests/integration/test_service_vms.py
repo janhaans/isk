@@ -20,7 +20,7 @@ from tests.integration.vm_helpers import (
 
 from isk.domain.codes import Niveau, VeldStatusCode
 from isk.persistence.db import transaction
-from isk.persistence.models import Os, OsVersie, Vm
+from isk.persistence.models import Os, OsVersie, Tier, Vm
 from isk.services.context import Actor
 from isk.services.errors import (
     ConfirmationError,
@@ -59,7 +59,13 @@ HAND, AUTO = VeldStatusCode.OVERSCHREVEN, VeldStatusCode.AUTOMATISCH
 
 
 def _nieuw(volgnummer: str | None, **velden: object) -> VmInvoer:
-    basis = VmInvoer(alias="APP", gekozen_omgeving="P", keuzes={"os": "WINDOWS"})
+    basis = VmInvoer(
+        alias="APP",
+        gekozen_omgeving="P",
+        keuzes={"os": "WINDOWS"},
+        beheer="MANAGED",
+        os_versie="2022",
+    )
     return replace(basis, volgnummer=volgnummer, **velden)  # type: ignore[arg-type]
 
 
@@ -81,10 +87,10 @@ def test_dr005_velden_zijn_al_ingevuld_zonder_volgnummer(seeded: Fabriek, invoer
     formulier = vm_form(seeded, invoerder, "tstada", _nieuw(None))
     assert (formulier.naam, formulier.opbouw.melding) == ("", "Wacht op: Volgnummer")
     assert formulier.opbouw.vrij_volgnummer == "01"
-    assert formulier.afgeleid["tier"] == "BE"
-    assert formulier.afgeleid["ad_domain"] == "MSP"
+    assert formulier.state.tier.waarde == "BE"
+    assert formulier.state.ad_domain.waarde == "MSP"
     assert formulier.bevindingen == ()
-    with pytest.raises(ValidationFailedError, match="Server_naam is verplicht"):
+    with pytest.raises(ValidationFailedError, match="Volgnummer is verplicht"):
         add_vm(seeded, invoerder, "tstada", _nieuw(None), versie_teller=1)
 
 
@@ -222,8 +228,15 @@ def test_fr040_leeg_os_is_na_opslaan_nog_een_keer_in_te_vullen(
     seeded: Fabriek, invoerder: Actor
 ) -> None:
     maak(seeded, invoerder, ADA)
-    vm_id = vm(seeded, invoerder, "tstada", "AFWIJKEND", gekozen_omgeving="P")
-    _wijzig(seeded, invoerder, vm_id, os="UBUNTU")
+    keuzes = {"os": "UBUNTU", "tier": "BE"}
+    vm_id = vm(seeded, invoerder, "tstada", "AFWIJKEND", keuzes=keuzes, gekozen_omgeving="P")
+    # Een VM van vóór besluit 1.15 kan nog zonder OS zijn opgeslagen.
+    with transaction(seeded) as session:
+        session.execute(update(Vm).values(os_id=None, os_versie_id=None))
+    with pytest.raises(ValidationFailedError, match="OS is verplicht"):
+        _wijzig(seeded, invoerder, vm_id, os=None)
+    versie = {"os_versie": "22.04"}
+    _wijzig(seeded, invoerder, vm_id, versie, os="UBUNTU")
     _wijzig(seeded, invoerder, vm_id, os="WINDOWS")
     assert rij(seeded, "tstada", "P", "AFWIJKEND").state.os.waarde == "UBUNTU"
 
@@ -247,7 +260,7 @@ def test_us0301_vm_toevoegen_leidt_velden_af(
 @pytest.mark.parametrize(
     ("invoer", "regel"),
     [
-        (VmInvoer(""), "FR-040"),
+        (VmInvoer(""), "VR-016"),
         (VmInvoer("X" * 31), "AR-10"),
         (VmInvoer("MS-APPP-A01", keuzes={"tier": "ONZIN"}), "AR-10"),
         (VmInvoer("MS-APPP-A01", keuzes={"omgeving": "B"}), "AR-10"),
@@ -266,19 +279,24 @@ def test_ar10_niet_op_te_slaan_vm_wordt_geweigerd(
 
 
 @pytest.mark.parametrize(
-    ("naam", "omgeving", "status"),
+    ("naam", "stand", "keuzes"),
     [
-        ("MS-APPB-A01", "A", HAND),
-        ("MS-WEBOTA-S01", "A", HAND),
-        ("MS-DEVO-001", "A", HAND),
-        ("MS-DEVO-U01", "O", AUTO),  # leest als rol DEV in omgeving O
+        ("MS-APPB-A01", ("A", HAND), {}),
+        ("MS-WEBOTA-S01", ("A", HAND), {}),
+        ("MS-DEVO-001", ("A", HAND), {"os": "WINDOWS", "tier": "BE"}),
+        ("MS-DEVO-U01", ("O", AUTO), {"tier": "BE"}),  # leest als rol DEV in omgeving O
     ],
 )
 def test_fr043_vr020_beheerserver_en_devo_worden_opgeslagen_met_waarschuwing(
-    seeded: Fabriek, invoerder: Actor, naam: str, omgeving: str, status: VeldStatusCode
+    seeded: Fabriek,
+    invoerder: Actor,
+    naam: str,
+    stand: tuple[str, VeldStatusCode],
+    keuzes: dict[str, str],
 ) -> None:
     maak(seeded, invoerder, ADA)
-    vm(seeded, invoerder, "tstada", naam, gekozen_omgeving="A")
+    vm(seeded, invoerder, "tstada", naam, gekozen_omgeving="A", keuzes=keuzes)
+    omgeving, status = stand
     r = rij(seeded, "tstada", omgeving, naam)
     assert r.state.omgeving.status is status
     assert [b.niveau for b in r.bevindingen if b.regel == "VR-020"] == [Niveau.WAARSCHUWING]
@@ -311,10 +329,16 @@ def test_vr007_afwijkende_kavelletter_is_waarschuwing_op_het_product(
         (b.regel, b.niveau, b.onderdeel) for b in bevindingen
     }
     overzicht = list_products(seeded).rijen[0]
-    assert (overzicht.waarschuwingen, overzicht.blokkerend) == (1, 2)
+    assert (overzicht.waarschuwingen, overzicht.blokkerend) == (1, 0)
 
 
-def _wijzig(factory: Fabriek, actor: Actor, vm_id: int, **velden: object) -> None:
+def _wijzig(
+    factory: Fabriek,
+    actor: Actor,
+    vm_id: int,
+    los: dict[str, str] | None = None,
+    **velden: object,
+) -> None:
     basis = vm_form(factory, actor, "tstada", None, vm_id).invoer
     keuzes = {**(basis.keuzes or {}), **velden}
     update_vm(
@@ -322,7 +346,7 @@ def _wijzig(factory: Fabriek, actor: Actor, vm_id: int, **velden: object) -> Non
         actor,
         "tstada",
         vm_id,
-        replace(basis, keuzes=keuzes),  # type: ignore[arg-type]
+        replace(basis, keuzes=keuzes, **(los or {})),  # type: ignore[arg-type]
         versie_teller=teller(factory, "tstada"),
     )
 
@@ -370,7 +394,8 @@ def test_fr027_fr040_terugzetten_van_een_vast_of_automatisch_veld_wordt_geweiger
     seeded: Fabriek, invoerder: Actor
 ) -> None:
     maak(seeded, invoerder, ADA)
-    vm_id = vm(seeded, invoerder, "tstada", "AFWIJKEND", gekozen_omgeving="T")
+    keuzes = {"os": "WINDOWS", "tier": "BE"}
+    vm_id = vm(seeded, invoerder, "tstada", "AFWIJKEND", keuzes=keuzes, gekozen_omgeving="T")
     with pytest.raises(ServiceError, match="ligt vast"):
         revert_preview(seeded, invoerder, "tstada", vm_id, "omgeving")
     with pytest.raises(ServiceError, match="al automatisch"):
@@ -612,6 +637,81 @@ def test_vm_van_ander_product_is_niet_te_wijzigen(seeded: Fabriek, invoerder: Ac
         vm_form(seeded, invoerder, "tstdel", None, vm_id)
     with pytest.raises(NotFoundError):
         link_object(seeded, invoerder, VM_SOORT, "tstdel", 999, versie_teller=1)
+
+
+def test_fr063_verplichte_velden_worden_allemaal_tegelijk_gemeld(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    alles = {"os", "alias", "tier", "volgnummer", "beheer", "os_versie"}
+    leeg = vm_form(seeded, invoerder, "tstada", VmInvoer())
+    assert {b.veld for b in leeg.ontbreekt} == alles
+    with pytest.raises(ValidationFailedError) as exc:
+        add_vm(seeded, invoerder, "tstada", VmInvoer(), versie_teller=1)
+    assert {b.veld for b in exc.value.bevindingen} == alles
+    vol = vm_form(seeded, invoerder, "tstada", _nieuw("01"))
+    assert vol.ontbreekt == ()
+
+
+@pytest.mark.parametrize(
+    ("keuze", "naam"),
+    [
+        (VmInvoer(alias="APP", gewijzigd="tier", keuzes={"tier": "FE"}), "MS-WEBP-A01"),
+        (VmInvoer(alias="APP", gewijzigd="alias", keuzes={"tier": "FE"}), "MS-APPP-A01"),
+        (VmInvoer(keuzes={"tier": "BATCH"}), "MS-BATP-A01"),
+    ],
+)
+def test_dr006_rol_en_tier_volgen_elkaar_in_het_formulier(
+    seeded: Fabriek, invoerder: Actor, keuze: VmInvoer, naam: str
+) -> None:
+    maak(seeded, invoerder, ADA)
+    keuzes = {**(keuze.keuzes or {}), "os": "WINDOWS"}
+    invoer = replace(keuze, volgnummer="01", gekozen_omgeving="P", keuzes=keuzes)
+    formulier = vm_form(seeded, invoerder, "tstada", invoer)
+    assert (formulier.naam, formulier.invoer.alias) == (naam, naam[3:6])
+    assert formulier.bevindingen == ()
+    # Opslaan van wat het formulier toont: de Tier volgt uit de naam en is geen overschrijving.
+    invoer = replace(formulier.invoer, beheer="MANAGED", os_versie="2022")
+    add_vm(seeded, invoerder, "tstada", invoer, versie_teller=1)
+    assert rij(seeded, "tstada", "P", naam).state.tier.status is AUTO
+
+
+def test_vr005_tier_die_niet_bij_de_rol_hoort_wordt_geweigerd(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    for invoer in (
+        _nieuw("01", keuzes={"os": "WINDOWS", "tier": "FE"}),
+        _nieuw(None, alias=None, server_naam="MS-APPP-A01", keuzes={"tier": "FE"}),
+    ):
+        formulier = vm_form(seeded, invoerder, "tstada", invoer)
+        assert [(b.regel, b.niveau) for b in formulier.bevindingen] == [("VR-005", Niveau.FOUT)]
+        with pytest.raises(ValidationFailedError, match="Tier FE past niet bij rol APP"):
+            add_vm(seeded, invoerder, "tstada", invoer, versie_teller=1)
+
+
+def test_dr006_getypte_naam_bepaalt_rol_en_tier(seeded: Fabriek, invoerder: Actor) -> None:
+    maak(seeded, invoerder, ADA)
+    invoer = _nieuw(None, server_naam="MS-WEBP-A05", gewijzigd="server_naam")
+    formulier = vm_form(seeded, invoerder, "tstada", invoer)
+    assert (formulier.invoer.alias, formulier.state.tier.waarde) == ("WEB", "FE")
+    onbekend = vm_form(seeded, invoerder, "tstada", replace(invoer, server_naam="MS-XYZP-A05"))
+    assert (onbekend.invoer.alias, onbekend.state.tier.waarde) == (None, None)
+    assert "tier" in {b.veld for b in onbekend.ontbreekt}
+
+
+def test_vr005_opgeslagen_vm_met_andere_tier_blijft_te_wijzigen(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    vm_id = vm(seeded, invoerder, "tstada", "MS-APPP-A01")
+    with transaction(seeded) as session:
+        fe = select(Tier.id).where(Tier.code == "FE").scalar_subquery()
+        session.execute(update(Vm).values(tier_id=fe))
+    _wijzig(seeded, invoerder, vm_id, {"vlan": "v12"})
+    r = rij(seeded, "tstada", "P", "MS-APPP-A01")
+    assert (r.state.vlan, r.state.tier.waarde) == ("v12", "FE")
+    assert ("VR-005", Niveau.WAARSCHUWING) in {(b.regel, b.niveau) for b in r.bevindingen}
 
 
 def test_fr044_dfw_tag_en_ip_blijven_leeg(seeded: Fabriek, invoerder: Actor) -> None:

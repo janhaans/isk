@@ -11,7 +11,7 @@ Dit document beschrijft welke gegevens de ISK bevat, waar ze vandaan komen en ho
 1. **Eén ISK per product.** Elk product heeft precies één infrastamkaart. Wijzigingen in de tijd worden vastgelegd als versies van die ISK.
 2. **Desired en Live.** De ISK beschrijft vooral de gewenste toestand (*Desired*). Een klein deel beschrijft de operationele toestand (*Live*). De kolom **State** geeft aan welke van de twee het is.
 3. **Automatisch waar het kan.** Elk veld dat met een naamgevingsconventie of afleidingsregel kan worden bepaald, wordt automatisch ingevuld. Kan een veld maar gedeeltelijk worden bepaald, dan krijgt de gebruiker een voorstel.
-4. **Handmatig gaat altijd voor.** Elke automatisch ingevulde waarde kan handmatig worden gewijzigd. Een handmatig gewijzigde waarde wordt daarna **nooit meer automatisch overschreven**. Alleen de gebruiker kan haar terugzetten naar de automatische waarde. **Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer.** Wijkt invoer af van een conventie of regel in dit document, dan geeft de applicatie een waarschuwing en slaat zij de waarde op. Alleen wat technisch niet op te slaan is (een leeg sleutelveld, een dubbele naam, een waarde die niet in de referentiedata staat of te lang is), wordt geweigerd.
+4. **Handmatig gaat altijd voor.** Elke automatisch ingevulde waarde kan handmatig worden gewijzigd. Een handmatig gewijzigde waarde wordt daarna **nooit meer automatisch overschreven**. Alleen de gebruiker kan haar terugzetten naar de automatische waarde. **Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer.** Wijkt invoer af van een conventie of regel in dit document, dan geeft de applicatie een waarschuwing en slaat zij de waarde op. Geweigerd wordt alleen een leeg verplicht veld, een Tier die niet bij de rol past en wat technisch niet op te slaan is (een dubbele naam, een waarde die niet in de referentiedata staat of te lang is).
 5. **OTAP-spiegeling.** De infrastructuur van Ontwikkel, Test en Acceptatie is een afspiegeling van Productie. Uitzondering: **Ontwikkel en Test zijn altijd enkelvoudig uitgevoerd**, dus zonder loadbalancer en zonder databasecluster. In Acceptatie en Productie staan alleen OLTP-databases in een cluster.
 6. **Onbekend is leeg.** Is een gegeven (nog) onbekend, dan blijft het veld leeg.
 7. **Bronnen.** Veel gegevens komen uit het PSA (Project Start Architecture) en indirect uit Sparx EA. Voorlopig worden ze handmatig ingevoerd. Later kunnen ze worden ingelezen uit een export in CSV of JSON.
@@ -89,7 +89,7 @@ Een product heeft per omgeving 0 of meer VM's. Producten kunnen VM's delen. Een 
 | Kolom | State | Bron | Invoer | Regel / validatie | Waarden |
 |-|-|-|-|-|-|
 | Server_naam | D | PSA | Voorstel | NC-01. De applicatie stelt de naam samen uit OS (Windows → `MS`, Ubuntu → `LX`), rol, omgeving, kavel en volgnummer. De gebruiker vult het volgnummer zelf in; een nummer dat niet vrij is, wordt geweigerd. Is de naam van een VM van een ander product, dan kan die VM worden gekoppeld. Een afwijkende naam geeft een waarschuwing. Na het opslaan liggen Server_naam, OS, rol, Tier en Omgeving vast; de overige gegevens blijven te wijzigen. Beheerservers (omgevingsletter `B`), `OTA`-servers en DEVO-machines (`MS-DEVO-…`) komen bij producten normaal niet voor; handmatig toevoegen kan en geeft een waarschuwing. | bijv. `MS-APPP-A01` |
-| Tier | D | | Automatisch | Uit het ALIAS-deel van Server_naam (RD-06) | FE \| BE \| DB \| Reporting \| Batch |
+| Tier | D | | Automatisch | Uit het ALIAS-deel van Server_naam (RD-06). Rol en Tier zijn 1-op-1: kiest de gebruiker de Tier, dan volgt de rol | FE \| BE \| DB \| Reporting \| Batch |
 | Omgeving | D | | Automatisch | Uit het OMGEVING-deel van Server_naam | O \| T \| A \| P |
 | Tenant | D | | Automatisch | Tenant_AP of Tenant_OT van de producten op de VM, afhankelijk van de omgeving. Een VM staat in één tenant; producten op dezelfde VM staan dus in dezelfde tenant | RD-02 |
 | Beheer | D | PSA | Selectie (enkel) | | Managed \| Unmanaged |
@@ -291,6 +291,8 @@ Het domein wordt gebruikt voor AD_domain (de korte code is het eerste label in h
 | DBS | Databaseserver | DB |
 | DBE | Database Extended (DWH/SSIS/Reporting) | Reporting |
 | BAT | Batch | Batch (komt zelden voor) |
+
+Rol en Tier zijn 1-op-1: bij elke rol hoort één Tier en omgekeerd.
 
 De overige rollen uit de servernaamconventie komen niet voor bij servers van een product.
 

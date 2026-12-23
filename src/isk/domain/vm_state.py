@@ -153,9 +153,9 @@ def resolve_server_naam(huidig: Veld[str], naam: str, samengesteld: str | None) 
 def settle_name_choices(
     huidig: VmState | None, naam: str, keuzes: Keuzes, regelset: Regelset, refdata: ReferenceData
 ) -> dict[str, str | None]:
-    """DR-005, besluit 1.7: OS en Omgeving die uit Server_naam volgen, zijn geen overschrijving.
+    """DR-005, DR-006: OS, Omgeving en Tier die uit Server_naam volgen, zijn niet overschreven.
 
-    De gebruiker kiest OS en Omgeving vóór de naam, die daaruit wordt samengesteld. Levert de naam
+    De gebruiker kiest ze vóór de naam, die daaruit wordt samengesteld. Levert de naam
     dezelfde waarde op, dan is het veld automatisch. Een veld dat al overschreven was, blijft
     dat tot het bewust wordt teruggezet (AR-3).
 
@@ -172,6 +172,7 @@ def settle_name_choices(
     uit_naam: Keuzes = {
         "os": derive_os(derive_platform(naam, regelset, refdata), refdata),
         "omgeving": derive_omgeving(naam, regelset),
+        "tier": derive_tier(naam, regelset, refdata),
     }
 
     def automatisch(veld: str, keuze: str | None) -> bool:

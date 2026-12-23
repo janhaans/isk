@@ -15,12 +15,15 @@ from isk.domain.codes import AuditActie, Niveau, Omgeving, Rol, VeldStatusCode
 from isk.domain.conventions.server_name import normalize_server_name
 from isk.domain.derivation.vm import (
     ServerNameDerivation,
+    derive_alias,
     derive_server_naam,
+    match_role_and_tier,
     normalize_volgnummer,
     platform_for_os,
 )
 from isk.domain.overrides import Veld
 from isk.domain.validation.findings import Bevinding, can_save, fout
+from isk.domain.validation.rules import refuse_missing, refuse_tier
 from isk.domain.vm_state import (
     VM_AFGELEID,
     VmProducten,
@@ -60,6 +63,8 @@ MAX_LENGTE = {"server_naam": 30, "vlan": 100, "ad_domain": 10}
 VELDNAMEN = {**VM_AFGELEID, "server_naam": "Server_naam", "vlan": "VLAN", "beheer": "Beheer"}
 AFLEIDBARE_VELDEN = VM_AFGELEID
 """Velden met de keuze automatisch of handmatig, voor het formulier (FR-024)."""
+NAAMDELEN = {"os": "OS", "alias": "Rol", "volgnummer": "Volgnummer"}
+"""Wat de gebruiker invult om een Server_naam samen te stellen (DR-005)."""
 KEUZEVELDEN = ("omgeving", "tier", "os", "tier_block_storage", "tenant", "beheer")
 """Velden waarvan de handmatige waarde uit een referentielijst komt."""
 
@@ -72,6 +77,8 @@ class VmInvoer:
         server_naam: Zelf getypte naam; leeg bij een nieuwe VM betekent samengesteld (DR-005).
         alias: Rol voor de samengestelde naam (RD-06).
         volgnummer: Handmatig volgnummer voor de samengestelde naam (DR-005).
+        gewijzigd: Het veld dat de gebruiker het laatst koos, als het formulier zichzelf
+            bijwerkt; bepaalt of de rol de Tier volgt of omgekeerd (DR-006).
         gekozen_omgeving: Omgeving van het tabblad; geldt zolang de gebruiker geen omgeving
             kiest en de naam er geen oplevert (DR-007).
         keuzes: Handmatige waarde per veld uit `VM_AFGELEID`.
@@ -83,6 +90,7 @@ class VmInvoer:
     server_naam: str = ""
     alias: str | None = None
     volgnummer: str | None = None
+    gewijzigd: str | None = None
     gekozen_omgeving: str = Omgeving.O.value
     keuzes: Mapping[str, str | None] | None = None
     beheer: str | None = None
@@ -107,10 +115,8 @@ class VmRow:
 
     id: int
     state: VmState
-    afgeleid: Mapping[str, str]
     labels: Mapping[str, str]
     producten: tuple[str, ...]
-    wacht_op: Mapping[str, str]
     bevindingen: tuple[Bevinding, ...]
 
 
@@ -133,7 +139,10 @@ class VmForm:
     `versies_van` is het label van het OS waarvan de lijst OS_versie de versies toont, of None
     zolang het OS onbekend is. `naam` is de getypte of anders de samengestelde Server_naam;
     `opbouw` is leeg bij een bestaande VM, want haar naam wijzigt niet vanzelf (DR-005).
-    `vast` zijn de velden van een opgeslagen VM die niet meer te wijzigen zijn (FR-040).
+    `automatisch` is per veld de waarde die geldt zolang de gebruiker niets anders kiest.
+    `ontbreekt` zijn de verplichte velden die nog leeg zijn (FR-063). `vast` zijn de velden van
+    een opgeslagen VM die niet meer te wijzigen zijn (FR-040); `terug_te_zetten` die met een
+    opgeslagen handmatige waarde (FR-027).
     `bestaand` is de VM van een ander product die al zo heet en gekoppeld kan worden (FR-042).
     """
 
@@ -146,12 +155,14 @@ class VmForm:
     naam: str
     state: VmState
     labels: Mapping[str, str]
-    afgeleid: Mapping[str, str]
+    automatisch: Mapping[str, Keuze | None]
     wacht_op: Mapping[str, str]
+    ontbreekt: tuple[Bevinding, ...]
     bevindingen: tuple[Bevinding, ...]
     producten: tuple[str, ...]
     versies_van: str | None
     vast: frozenset[str]
+    terug_te_zetten: frozenset[str]
     bestaand: Gevonden | None
 
 
@@ -192,8 +203,10 @@ def _labels(refs: VmRefs, state: VmState) -> dict[str, str]:
     }
 
 
-def _derived_labels(refs: VmRefs, state: VmState) -> dict[str, str]:
-    return {v: _label(refs, v, getattr(state, v).afgeleide_waarde) for v in VM_AFGELEID}
+def _automatic(refs: VmRefs, state: VmState, tabblad: str) -> dict[str, Keuze | None]:
+    codes = {v: getattr(state, v).afgeleide_waarde for v in VM_AFGELEID}
+    codes["omgeving"] = codes["omgeving"] or tabblad  # DR-007
+    return {v: Keuze(code, _label(refs, v, code)) if code else None for v, code in codes.items()}
 
 
 def list_vms(factory: sessionmaker[Session], product_code: str, omgeving: Omgeving) -> VmPage:
@@ -222,10 +235,8 @@ def list_vms(factory: sessionmaker[Session], product_code: str, omgeving: Omgevi
             VmRow(
                 id=vm.id,
                 state=standen[vm.id],
-                afgeleid=_derived_labels(context.refs, standen[vm.id]),
                 labels=_labels(context.refs, standen[vm.id]),
                 producten=tuple(sorted(gekoppeld[vm.id].codes)),
-                wacht_op=vm_waits_for(standen[vm.id], gekoppeld[vm.id]),
                 bevindingen=bevindingen[vm.id],
             )
             for vm in vms
@@ -267,9 +278,12 @@ def _compose_name(
     )
     if opbouw.server_naam or opbouw.melding:
         return opbouw
-    delen = {"OS": os, "Rol": invoer.alias, "Volgnummer": invoer.volgnummer}
-    ontbreekt = [naam for naam, waarde in delen.items() if not waarde]
-    return replace(opbouw, melding=f"Wacht op: {', '.join(ontbreekt)}") if ontbreekt else opbouw
+    delen = {"os": os, "alias": invoer.alias, "volgnummer": invoer.volgnummer}
+    ontbreekt = tuple(veld for veld, waarde in delen.items() if not waarde)
+    if not ontbreekt:
+        return opbouw
+    melding = f"Wacht op: {', '.join(NAAMDELEN[veld] for veld in ontbreekt)}"
+    return replace(opbouw, melding=melding, ontbreekt=ontbreekt)
 
 
 def _name_errors(
@@ -291,14 +305,58 @@ def _name_errors(
         if bestaand is None or bestaand.id == vm_id:
             return []
         return [fout("FR-040", f"Server_naam {naam} bestaat al.", "server_naam")]
-    if opbouw.server_naam:
-        return []
+    if opbouw.server_naam or opbouw.ontbreekt:
+        return []  # wat er ontbreekt, meldt `_missing` per veld
     cijfers = producten.regelset.server_naam.volgnummer_cijfers
     if invoer.volgnummer and normalize_volgnummer(invoer.volgnummer, cijfers) is None:
         melding = f"Volgnummer is een getal van {1:0{cijfers}d} tot en met {10**cijfers - 1}."
         return [fout("DR-005", melding, "volgnummer")]
     uitleg = f" {opbouw.melding}." if opbouw.melding else ""
     return [fout("FR-040", f"Server_naam is verplicht.{uitleg}", "server_naam")]
+
+
+def _missing(
+    invoer: VmInvoer, state: VmState, opbouw: ServerNameDerivation
+) -> tuple[Bevinding, ...]:
+    """FR-063, besluit 1.15: de verplichte velden die nog leeg zijn."""
+    velden: dict[str, object] = {
+        "server_naam": True,  # zie `_name_errors`
+        "omgeving": state.omgeving.waarde,
+        "tier": state.tier.waarde,
+        "os": state.os.waarde,
+        "beheer": state.beheer,
+        "os_versie": state.os_versie,
+    }
+    delen = () if invoer.server_naam else (v for v in opbouw.ontbreekt if v != "os")
+    return refuse_missing("vm", velden, [(veld, NAAMDELEN[veld]) for veld in delen])
+
+
+def _tier_errors(
+    context: VmContext, state: VmState, huidig: VmState | None
+) -> tuple[Bevinding, ...]:
+    """VR-005: rol en Tier horen bij elkaar; een Tier die al vastligt, geeft alleen een melding."""
+    if huidig is not None and "tier" in fixed_fields(huidig):
+        return ()
+    labels = context.refs.labels().get("tier", {})
+    bevinding = refuse_tier(state.alias, state.tier.waarde, context.refdata, labels)
+    return (bevinding,) if bevinding else ()
+
+
+def _with_role_and_tier(
+    context: VmContext, producten: VmProducten, invoer: VmInvoer, huidig: VmState | None
+) -> VmInvoer:
+    """DR-006: vul bij een nieuwe VM de Tier in bij de rol, of de rol bij de Tier."""
+    if huidig is not None:
+        return invoer
+    alias, tier = invoer.alias, invoer.keuze("tier")
+    uit_naam = derive_alias(invoer.server_naam, producten.regelset)
+    if uit_naam and (invoer.gewijzigd == "server_naam" or not (alias or tier)):
+        rol = context.refdata.serverrollen.get(uit_naam)
+        # Kent de referentiedata de rol in de naam niet, dan kiest de gebruiker de Tier zelf.
+        alias, tier = (uit_naam, rol.tier) if rol else (None, tier)
+    else:
+        alias, tier = match_role_and_tier(alias, tier, invoer.gewijzigd, context.refdata)
+    return replace(invoer, alias=alias, keuzes={**(invoer.keuzes or {}), "tier": tier})
 
 
 def _choice_errors(refs: VmRefs, invoer: VmInvoer, huidig: VmState | None) -> list[Bevinding]:
@@ -333,7 +391,7 @@ def _text_errors(invoer: VmInvoer) -> list[Bevinding]:
 def _os_version_errors(
     refs: VmRefs, invoer: VmInvoer, state: VmState, huidig: VmState | None
 ) -> list[Bevinding]:
-    if invoer.os_versie is None:
+    if invoer.os_versie is None or state.os.waarde is None:
         return []
     item = refs.find("os_versie", invoer.os_versie, state.os.waarde)
     if item is None:
@@ -386,14 +444,13 @@ def _checked_state(
     fouten = [*_choice_errors(context.refs, invoer, huidig), *_text_errors(invoer)]
     if fouten:
         raise ValidationFailedError(fouten)
+    invoer = _with_role_and_tier(context, producten, invoer, huidig)
     opbouw = _compose_name(context, producten, invoer, huidig)
-    fouten = _name_errors(context, producten, invoer, opbouw, vm_id)
-    if fouten:
-        raise ValidationFailedError(fouten)
-    invoer = replace(invoer, server_naam=invoer.server_naam or opbouw.server_naam or "")
-    invoer = _settled(context, producten, invoer, huidig)
-    state = _derive(context, producten, invoer, huidig, opbouw.server_naam)
+    state = _form_state(context, producten, invoer, huidig, opbouw)
     fouten = [
+        *_name_errors(context, producten, invoer, opbouw, vm_id),
+        *_missing(invoer, state, opbouw),
+        *_tier_errors(context, state, huidig),
         *_os_version_errors(context.refs, invoer, state, huidig),
         *(b for b in context.check(state, producten) if b.niveau is Niveau.FOUT),
     ]
@@ -522,6 +579,7 @@ def vm_form(
         ongeldig = {b.veld for b in _choice_errors(context.refs, invoer, huidig)}
         keuzes = {v: None if v in ongeldig else k for v, k in (invoer.keuzes or {}).items()}
         invoer = replace(invoer, keuzes=keuzes)
+        invoer = _with_role_and_tier(context, producten, invoer, huidig)
         if invoer.server_naam:
             # Bij een samengestelde naam blijven de keuzes staan: de naam hangt ervan af.
             invoer = _settled(context, producten, invoer, huidig)
@@ -535,9 +593,6 @@ def vm_form(
         bestaand = linkable_object(session, VM, product, naam) if vm is None else None
         # Een ontbrekende naam is tijdens het invullen nog geen nuttige melding.
         begonnen = naam or (invoer.volgnummer and not opbouw.melding)
-        afgeleid = _derived_labels(context.refs, state)
-        if not afgeleid["omgeving"]:  # DR-007: dan geldt de omgeving van het tabblad.
-            afgeleid["omgeving"] = _label(context.refs, "omgeving", invoer.gekozen_omgeving)
         return VmForm(
             product_code=product.product_code,
             versie_teller=product.versie_teller,
@@ -548,27 +603,42 @@ def vm_form(
             naam=naam,
             state=state,
             labels=_labels(context.refs, state),
-            afgeleid=afgeleid,
+            automatisch=_automatic(context.refs, state, invoer.gekozen_omgeving),
             wacht_op=vm_waits_for(state, producten) if state.naam else {},
+            ontbreekt=_missing(invoer, state, opbouw),
             # Bestaat de VM al, dan is de vraag eerst of het dezelfde VM is (FR-042).
             bevindingen=()
             if bestaand
             else (
                 *(_name_errors(context, producten, invoer, opbouw, vm_id) if begonnen else ()),
-                *(_name_findings(context, state, producten) if naam else ()),
+                *(_name_findings(context, state, producten, huidig) if naam else ()),
             ),
             producten=producten.codes,
             versies_van=_label(context.refs, "os", state.os.waarde) or None,
             vast=fixed_fields(huidig) if huidig else frozenset(),
+            terug_te_zetten=_revertable(huidig) if huidig else frozenset(),
             bestaand=bestaand,
         )
 
 
 def _name_findings(
-    context: VmContext, state: VmState, producten: VmProducten
+    context: VmContext, state: VmState, producten: VmProducten, huidig: VmState | None
 ) -> tuple[Bevinding, ...]:
+    fouten = _tier_errors(context, state, huidig)
     # Tijdens het invullen is "ontbreekt" (VR-016) nog geen nuttige melding.
-    return tuple(b for b in context.check(state, producten) if b.regel != "VR-016")
+    overslaan = {"VR-016", *(b.regel for b in fouten)}
+    rest = (b for b in context.check(state, producten) if b.regel not in overslaan)
+    return (*fouten, *rest)
+
+
+def _revertable(huidig: VmState) -> frozenset[str]:
+    """FR-027: de niet vastliggende velden met een handmatige én een afgeleide waarde."""
+    velden = {v: getattr(huidig, v) for v in VM_AFGELEID if v not in fixed_fields(huidig)}
+    return frozenset(
+        naam
+        for naam, veld in velden.items()
+        if veld.status is VeldStatusCode.OVERSCHREVEN and veld.afgeleide_waarde is not None
+    )
 
 
 def _current(

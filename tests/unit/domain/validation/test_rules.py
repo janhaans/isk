@@ -21,6 +21,8 @@ from isk.domain.validation.rules import (
     check_tenant_ap,
     check_tier,
     normalize_database_suffix,
+    refuse_missing,
+    refuse_tier,
 )
 
 FORMAAT = (
@@ -129,6 +131,24 @@ def test_vr005_tier_die_niet_bij_de_rol_hoort_geeft_waarschuwing(refdata: Refere
     (bevinding,) = check_tier("APP", "FE", refdata, {"FE": "Voorkant"})
     assert bevinding.niveau is Niveau.WAARSCHUWING
     assert bevinding.melding == "Tier Voorkant past niet bij rol APP; daar hoort BE bij."
+
+
+def test_vr005_tier_die_niet_bij_de_rol_hoort_wordt_bij_invoer_geweigerd(
+    refdata: ReferenceData,
+) -> None:
+    bevinding = refuse_tier("APP", "FE", refdata, {})
+    assert bevinding is not None
+    assert (bevinding.niveau, bevinding.veld) == (Niveau.FOUT, "tier")
+    for alias, tier in (("APP", "BE"), ("APP", None), ("XYZ", "BE"), (None, "BE")):
+        assert refuse_tier(alias, tier, refdata, {}) is None
+
+
+def test_vr016_leeg_verplicht_veld_wordt_bij_opslaan_geweigerd() -> None:
+    velden = {"naam": "x", "context": "", "type": "PORTAAL"}
+    (bevinding,) = refuse_missing("portaal_api", velden)
+    assert (bevinding.niveau, bevinding.veld) == (Niveau.FOUT, "context")
+    assert bevinding.melding == "Context is verplicht."
+    assert refuse_missing("portaal_api", {**velden, "context": "KLANT"}) == ()
 
 
 def test_vr005_alias_zonder_tier_geeft_waarschuwing_en_onvolledig(refdata: ReferenceData) -> None:

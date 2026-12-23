@@ -228,7 +228,8 @@ def test_s02_product_aanmaken_via_formulier(client: FlaskClient) -> None:
     pagina = client.get("/producten/tstolav").get_data(as_text=True)
     assert "Product tstolav is aangemaakt." in pagina
     assert "10000141 OLAV" in pagina
-    assert 'title="Automatisch ingevuld; volgt uit Tenant_AP"' in pagina
+    assert "Automatisch ingevuld" not in pagina
+    assert "(geen)" not in pagina  # een leeg veld blijft leeg
 
 
 def test_fr005_verversen_toont_tenants_van_de_gekozen_kavel(client: FlaskClient) -> None:
@@ -250,20 +251,22 @@ def test_fr005_tenants_zijn_ingevuld_zodra_de_kavel_bekend_is(client: FlaskClien
     basis = {"productnaam": "X", "product_code": "x1", "kavel": "ALGEMEEN"}
     antwoord = _post(client, "/producten/nieuw", {**basis, "actie": "verversen"})
     pagina = antwoord.get_data(as_text=True)  # type: ignore[attr-defined]
-    assert "— automatisch: 10000083 VGA —" in pagina
-    assert "— automatisch: 10000067 O/T —" in pagina
+    # De automatische waarde staat gewoon in de lijst; de lege code houdt haar automatisch.
+    assert '<option value="" selected>10000083 VGA</option>' in pagina
+    assert '<option value="" selected>10000067 O/T</option>' in pagina
     _post(client, "/producten/nieuw", {**basis, "tenant_ap": "GEEN"})
     detail = client.get("/producten/x1").get_data(as_text=True)
     assert "Tenant_AP ontbreekt" not in detail
     formulier = client.get("/producten/x1/wijzigen").get_data(as_text=True)
-    assert '<option value="GEEN" selected>— geen —</option>' in formulier
-    assert "— automatisch: geen —" in formulier
+    assert '<option value="GEEN" selected>geen</option>' in formulier
+    assert '<option value="" selected>geen</option>' in formulier
 
 
 def test_nfr041_schermen_tonen_geen_regelcodes(client: FlaskClient, ada: str) -> None:
     login(client, INVOERDER)
     vms = f"/producten/{ada}/vms"
     vm = {"server_naam": "MS-APPB-A01", "omgeving": "A", "versie_teller": "1"}
+    vm |= {"beheer": "MANAGED", "os_versie": "2022"}
     _post(client, f"{vms}/nieuw", vm)
     formulier = _post(client, f"{vms}/nieuw", {**vm, "actie": "verversen"})
     paginas = [
@@ -340,7 +343,7 @@ def test_fr008_verversen_en_fouten_bij_wijzigen(client: FlaskClient, ada: str) -
     )
     assert "10000087 VWS" in ververst.get_data(as_text=True)  # type: ignore[attr-defined]
     fout = _post(client, f"/producten/{ada}/wijzigen", {**basis, "kavel": "OT"})
-    assert "is geen productkavel" in fout.get_data(as_text=True)  # type: ignore[attr-defined]
+    assert "Tenant_AP is verplicht." in fout.get_data(as_text=True)  # type: ignore[attr-defined]
 
 
 def test_nfr021_gelijktijdige_wijziging_via_formulier_geeft_409(

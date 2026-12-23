@@ -48,13 +48,15 @@ def _tekst(antwoord: TestResponse) -> str:
 
 def test_us0202_naam_samenstellen_en_opslaan(client: FlaskClient) -> None:
     leeg = _tekst(client.get(f"{VMS}/nieuw?omgeving_tab=P"))
-    assert "— (koppeling Zabbix on hold)" in leeg
+    assert "<p>IP: —</p>" in leeg
+    assert "on hold" not in leeg
+    assert "aria-invalid" not in leeg
     assert "DFW" not in leeg
     assert 'id="platform"' not in leeg
     assert leeg.count(">Omgeving") == 1
     assert "zijn na het opslaan niet meer te wijzigen" in leeg
-    assert "— automatisch: Productie —" in leeg
-    assert 'placeholder="— automatisch: MSP —"' in leeg
+    assert '<option value="" selected>Productie</option>' in leeg
+    assert 'placeholder="MSP"' in leeg
     keuze = {"os": "WINDOWS", "alias": "APP", "omgeving_tab": "P", "versie_teller": 1}
     pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="verversen", **keuze))
     assert "Eerstvolgende vrije nummer: 01." in pagina
@@ -62,14 +64,17 @@ def test_us0202_naam_samenstellen_en_opslaan(client: FlaskClient) -> None:
     assert "Overnemen" not in pagina
     keuze["volgnummer"] = "1"
     pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="verversen", **keuze))
-    assert 'placeholder="— automatisch: MS-APPP-A01 —"' in pagina
+    assert 'placeholder="MS-APPP-A01"' in pagina
     assert "voldoet aan de naamgevingsconventie" in pagina
+    keuze |= {"beheer": "MANAGED", "os_versie": "2022"}
     antwoord = _post(client, f"{VMS}/nieuw", actie="opslaan", server_naam="", **keuze)
     assert antwoord.headers["Location"] == f"{VMS}?omgeving_tab=P"
     tabel = _tekst(client.get(f"{VMS}?omgeving_tab=P"))
     assert "VM MS-APPP-A01 is opgeslagen in omgeving P." in tabel
     assert "10000083 VGA" in tabel
-    assert "OS_versie ontbreekt." in tabel
+    assert "<td>—</td>" in tabel
+    for tekst in ("(leeg)", "on hold", "Automatisch ingevuld", "overschreven"):
+        assert tekst not in tabel
     keuze["versie_teller"] = 2
     bezet = _tekst(_post(client, f"{VMS}/nieuw", actie="opslaan", server_naam="", **keuze))
     assert "Opslaan is niet gelukt" in bezet
@@ -79,8 +84,49 @@ def test_us0202_naam_samenstellen_en_opslaan(client: FlaskClient) -> None:
 def test_fr040_geweigerde_vm_toont_melding_en_bewaart_invoer(client: FlaskClient) -> None:
     pagina = _tekst(_post(client, f"{VMS}/nieuw", server_naam="", vlan="v12", versie_teller=1))
     assert "Opslaan is niet gelukt" in pagina
-    assert "Server_naam is verplicht." in pagina
+    assert "Volgnummer is verplicht." in pagina
     assert 'value="v12"' in pagina
+
+
+def _rood(pagina: str) -> set[str]:
+    velden = re.findall(r"<(?:input|select)([^>]*)>", pagina)
+    return {re.findall(r'id="(\w+)"', v)[0] for v in velden if 'aria-invalid="true"' in v}
+
+
+def test_fr063_leeg_verplicht_veld_houdt_rode_rand_tot_het_is_ingevuld(
+    client: FlaskClient,
+) -> None:
+    keuze = {"os": "WINDOWS", "volgnummer": "1", "omgeving_tab": "P", "versie_teller": 1}
+    pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="opslaan", **keuze))
+    assert _rood(pagina) == {"alias", "tier", "beheer", "os_versie"}
+    assert "Beheer is verplicht." in pagina
+    assert 'name="geweigerd" value="ja"' in pagina
+    keuze |= {"geweigerd": "ja", "actie": "verversen", "beheer": "MANAGED", "tier": "FE"}
+    pagina = _tekst(
+        client.post(
+            f"{VMS}/nieuw",
+            data={"csrf_token": csrf(client), **keuze},
+            headers={"HX-Request": "true", "HX-Trigger-Name": "tier"},
+        )
+    )
+    assert _rood(pagina) == {"os_versie"}
+    assert '<option value="WEB" selected>' in pagina
+    keuze |= {"os_versie": "2022"}
+    assert _rood(_tekst(_post(client, f"{VMS}/nieuw", **keuze))) == set()
+    keuze["actie"] = "opslaan"
+    assert _post(client, f"{VMS}/nieuw", **keuze).status_code == 302
+
+
+def test_fr063_rode_rand_bij_product_en_file_share(client: FlaskClient) -> None:
+    pad = "/producten/nieuw"
+    assert _rood(_tekst(client.get(pad))) == set()
+    leeg = _tekst(_post(client, pad, actie="opslaan"))
+    assert _rood(leeg) == {"productnaam", "product_code", "kavel", "tenant_ap"}
+    deels = {"actie": "verversen", "geweigerd": "ja", "productnaam": "X", "kavel": "ALGEMEEN"}
+    assert _rood(_tekst(_post(client, pad, **deels))) == {"product_code"}
+    share_leeg = _tekst(_post(client, f"{SHARES}/nieuw", versie_teller=1))
+    assert _rood(share_leeg) == {"file_share"}
+    assert 'class="keuzes fout"' in share_leeg
 
 
 def test_vr020_beheerserver_volgt_de_omgeving_uit_het_formulier(client: FlaskClient) -> None:
@@ -90,6 +136,8 @@ def test_vr020_beheerserver_volgt_de_omgeving_uit_het_formulier(client: FlaskCli
         server_naam="MS-APPB-A01",
         omgeving_tab="P",
         omgeving="A",
+        beheer="MANAGED",
+        os_versie="2022",
         versie_teller=1,
     )
     assert antwoord.headers["Location"] == f"{VMS}?omgeving_tab=A"
@@ -116,7 +164,8 @@ def test_us0204_overschrijven_en_terugzetten_via_schermen(
 ) -> None:
     vm_id = vm(seeded, make_actor(seeded, Rol.INVOERDER), "tstada", "MS-APPP-A01")
     formulier = _tekst(client.get(f"{VMS}/{vm_id}/wijzigen"))
-    assert "— automatisch: Tier1 —" in formulier
+    assert '<option value="" selected>Tier1</option>' in formulier
+    assert "terugzetten" not in formulier
     assert "Deze gegevens liggen vast." in formulier
     for vast in ("server_naam", "volgnummer", "alias", "os", "omgeving", "tier"):
         assert f'id="{vast}"' not in formulier
@@ -127,18 +176,23 @@ def test_us0204_overschrijven_en_terugzetten_via_schermen(
         f"{VMS}/{vm_id}/wijzigen",
         tier="FE",
         tier_block_storage="TIER2",
+        beheer="MANAGED",
+        os_versie="2022",
         versie_teller=teller(seeded, "tstada"),
     )
     tabel = _tekst(client.get(f"{VMS}?omgeving_tab=P"))
-    assert "Handmatig overschreven; afgeleide waarde: Tier1" in tabel
-    assert "afgeleide waarde: BE" not in tabel  # Tier ligt vast
+    assert "<td>Tier2</td>" in tabel
+    assert "<td>BE</td>" in tabel  # Tier ligt vast
     pad = f"{VMS}/{vm_id}/terugzetten"
-    assert f'{pad}?veld=tier_block_storage"' in tabel
+    assert "terugzetten" not in tabel
+    formulier = _tekst(client.get(f"{VMS}/{vm_id}/wijzigen"))
+    assert f'{pad}?veld=tier_block_storage"' in formulier
+    assert '<option value="">Tier1</option>' in formulier
     assert "Wordt (automatisch)" in _tekst(client.get(f"{pad}?veld=tier_block_storage"))
     _post(client, pad, veld="tier_block_storage", versie_teller=teller(seeded, "tstada"))
     tabel = _tekst(client.get(f"{VMS}?omgeving_tab=P"))
     assert "Tier_block_storage van MS-APPP-A01 is teruggezet." in tabel
-    assert "Handmatig overschreven" not in tabel
+    assert "<td>Tier1</td>" in tabel
     assert client.get(f"{pad}?veld=tier").status_code == 400
 
 
@@ -306,7 +360,8 @@ def test_fr027_tenant_ot_terugzetten_via_scherm(client: FlaskClient) -> None:
     ververst = _tekst(_post(client, f"{pad}/wijzigen", **gegevens, actie="verversen"))
     assert 'value="tstada"' in ververst  # S-02: genormaliseerd getoond
     _post(client, f"{pad}/wijzigen", **gegevens)
-    assert "terugzetten?veld=tenant_ot" in _tekst(client.get(pad))
+    assert "terugzetten" not in _tekst(client.get(pad))
+    assert "terugzetten?veld=tenant_ot" in _tekst(client.get(f"{pad}/wijzigen"))
     assert "10000067 O/T" in _tekst(client.get(f"{pad}/terugzetten?veld=tenant_ot"))
     _post(client, f"{pad}/terugzetten", veld="tenant_ot", versie_teller=2)
     assert "Tenant_OT is teruggezet." in _tekst(client.get(pad))

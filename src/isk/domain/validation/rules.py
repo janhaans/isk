@@ -45,7 +45,7 @@ REQUIRED_FOR_DEFINITIEF: Mapping[str, tuple[tuple[str, str], ...]] = {
     ),
     "portaal_api": (("naam", "Naam"), ("context", "Context"), ("type", "Type")),
 }
-"""FR-063: velden die verplicht zijn voor definitief, per entiteit (veld, weergavenaam)."""
+"""FR-063: de verplichte velden per entiteit (veld, weergavenaam)."""
 
 
 def check_product_code(
@@ -125,10 +125,39 @@ def check_tenant_ap(
     return waarschuwing("VR-003", melding, "tenant_ap")
 
 
+def _tier_mismatch(
+    alias: str | None, tier: str | None, refdata: ReferenceData, labels: Mapping[str, str]
+) -> str | None:
+    """De melding als een ingevulde Tier niet die van de rol is, of None."""
+    rol = refdata.serverrollen.get(alias or "")
+    if rol is None or rol.tier is None or tier in (None, rol.tier):
+        return None
+    hoort = labels.get(rol.tier, rol.tier)
+    return f"Tier {labels.get(tier, tier)} past niet bij rol {alias}; daar hoort {hoort} bij."
+
+
+def refuse_tier(
+    alias: str | None, tier: str | None, refdata: ReferenceData, labels: Mapping[str, str]
+) -> Bevinding | None:
+    """VR-005: bij het invoeren horen Tier en rol bij elkaar (RD-06, besluit 1.15).
+
+    Args:
+        alias: Alias uit de Server_naam.
+        tier: Effectieve Tier van de VM.
+        refdata: Actuele referentiedata.
+        labels: Label per Tier.
+
+    Returns:
+        Een Fout, of None.
+    """
+    melding = _tier_mismatch(alias, tier, refdata, labels)
+    return fout("VR-005", melding, "tier") if melding else None
+
+
 def check_tier(
     alias: str | None, tier: str | None, refdata: ReferenceData, labels: Mapping[str, str]
 ) -> tuple[Bevinding, ...]:
-    """VR-005: de Tier is die van de rol; elke rol heeft precies één Tier (RD-06, B-3).
+    """VR-005: de Tier van een opgeslagen VM is die van de rol (RD-06, B-3).
 
     Args:
         alias: Alias uit de Server_naam.
@@ -143,13 +172,8 @@ def check_tier(
         return ()
     rol = refdata.serverrollen.get(alias)
     if rol is not None and rol.tier is not None:
-        if tier is None or tier == rol.tier:
-            return ()
-        hoort = labels.get(rol.tier, rol.tier)
-        melding = (
-            f"Tier {labels.get(tier, tier)} past niet bij rol {alias}; daar hoort {hoort} bij."
-        )
-        return (waarschuwing("VR-005", melding, "tier"),)
+        afwijking = _tier_mismatch(alias, tier, refdata, labels)
+        return (waarschuwing("VR-005", afwijking, "tier"),) if afwijking else ()
     melding = f"Alias {alias} heeft geen Tier-koppeling; kies de Tier handmatig."
     bevindingen = [waarschuwing("VR-005", melding, "tier")]
     if tier is None:
@@ -309,10 +333,36 @@ def check_database_suffix(database_suffix: str | None) -> Bevinding | None:
     )
 
 
+def _missing(
+    entiteit_type: str, velden: Mapping[str, object], extra: Iterable[tuple[str, str]]
+) -> Iterable[tuple[str, str]]:
+    verplicht = (*REQUIRED_FOR_DEFINITIEF[entiteit_type], *extra)
+    return ((v, label) for v, label in verplicht if velden.get(v) in (None, "", (), []))
+
+
+def refuse_missing(
+    entiteit_type: str, velden: Mapping[str, object], extra: Iterable[tuple[str, str]] = ()
+) -> tuple[Bevinding, ...]:
+    """VR-016: opslaan kan pas als elk verplicht veld een waarde heeft (FR-063, besluit 1.15).
+
+    Args:
+        entiteit_type: `product`, `vm`, `database` of `portaal_api`.
+        velden: Effectieve waarde per veld; None, lege tekst en lege lijst gelden als leeg.
+        extra: Aanvullende verplichte velden (veld, weergavenaam).
+
+    Returns:
+        Een Fout per ontbrekend veld.
+    """
+    return tuple(
+        fout("VR-016", f"{label} is verplicht.", veld)
+        for veld, label in _missing(entiteit_type, velden, extra)
+    )
+
+
 def check_required(
     entiteit_type: str, velden: Mapping[str, object], extra: Iterable[tuple[str, str]] = ()
 ) -> tuple[Bevinding, ...]:
-    """VR-016: de velden die verplicht zijn voor definitief zijn gevuld (FR-063, FR-064).
+    """VR-016: de verplichte velden van opgeslagen gegevens zijn gevuld (FR-063, FR-064).
 
     Args:
         entiteit_type: `product`, `vm`, `database` of `portaal_api`.
@@ -322,11 +372,9 @@ def check_required(
     Returns:
         Een bevinding Onvolledig per ontbrekend veld.
     """
-    verplicht = (*REQUIRED_FOR_DEFINITIEF[entiteit_type], *extra)
     return tuple(
         onvolledig("VR-016", f"{label} ontbreekt.", veld)
-        for veld, label in verplicht
-        if velden.get(veld) in (None, "", (), [])
+        for veld, label in _missing(entiteit_type, velden, extra)
     )
 
 

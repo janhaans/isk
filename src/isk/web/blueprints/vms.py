@@ -8,6 +8,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from werkzeug.wrappers import Response
 
 from isk.domain.codes import Omgeving, Rol
+from isk.domain.validation.findings import Bevinding
 from isk.services.errors import ConfirmationError, ValidationFailedError
 from isk.services.sharing import (
     VM_SOORT,
@@ -30,6 +31,8 @@ from isk.web.auth import current_actor, requires_role
 from isk.web.common import (
     ACTIE_VERVERSEN,
     int_value,
+    marked_fields,
+    refused_before,
     request_value,
     sessions,
     text_value,
@@ -69,6 +72,7 @@ def _invoer() -> VmInvoer:
         server_naam=text_value("server_naam") or "",
         alias=text_value("alias"),
         volgnummer=text_value("volgnummer"),
+        gewijzigd=request.headers.get("HX-Trigger-Name"),
         gekozen_omgeving=_omgeving().value,
         keuzes={veld: text_value(veld) for veld in AFLEIDBARE_VELDEN},
         beheer=text_value("beheer"),
@@ -78,10 +82,19 @@ def _invoer() -> VmInvoer:
 
 
 def _render_form(
-    product_code: str, invoer: VmInvoer | None, vm_id: int | None, **context: object
+    product_code: str,
+    invoer: VmInvoer | None,
+    vm_id: int | None,
+    fouten: tuple[Bevinding, ...] = (),
+    **context: object,
 ) -> str:
     formulier = vm_form(sessions(), current_actor(), product_code, invoer, vm_id)
-    return render_template("vms/form.html", f=formulier, soort=VM_SOORT, **context)
+    if refused_before() and not fouten:
+        fouten = formulier.ontbreekt
+    rood = marked_fields((*fouten, *formulier.bevindingen))
+    return render_template(
+        "vms/form.html", f=formulier, soort=VM_SOORT, fouten=fouten, rood=rood, **context
+    )
 
 
 def _handle_form(product_code: str, vm_id: int | None) -> Response | str:

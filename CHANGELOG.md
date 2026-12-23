@@ -6,8 +6,8 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 ### Toegevoegd — Stap 1.4: VM's en File Shares
 
-- Tabblad VM's (S-03) met sub-tabbladen O/T/A/P: toevoegen met automatisch samengestelde Server_naam (FR-023, FR-041, DR-005), controle tegen NC-01 (VR-004 t/m VR-007, VR-020), afgeleide Tier, Omgeving, OS, Tenant, AD_domain en Tier_block_storage (FR-021, DR-004, DR-006 t/m DR-010), IP als "koppeling Zabbix on hold" (FR-045), DFW_tag verborgen (FR-044).
-- Overschrijven van elk afgeleid VM-veld en van Tenant_OT, markering A/H, "Terugzetten" met bevestiging, melding bij een gewijzigde afleiding (FR-024 t/m FR-027, VR-015) en "Wacht op: ..." bij ontbrekende invoer (FR-022).
+- Tabblad VM's (S-03) met sub-tabbladen O/T/A/P: toevoegen met automatisch samengestelde Server_naam (FR-023, FR-041, DR-005), controle tegen NC-01 (VR-004 t/m VR-007, VR-020), afgeleide Tier, Omgeving, OS, Tenant, AD_domain en Tier_block_storage (FR-021, DR-004, DR-006 t/m DR-010), IP alleen-lezen en leeg (FR-045), DFW_tag verborgen (FR-044).
+- Overschrijven van elk afgeleid VM-veld en van Tenant_OT, "Terugzetten" met bevestiging, melding bij een gewijzigde afleiding (FR-024 t/m FR-027, VR-015) en "Wacht op: ..." bij ontbrekende invoer (FR-022).
 - Tabblad File Shares: toevoegen en wijzigen, naam uniek zonder onderscheid in hoofdletters (FR-046, A-07).
 - Bestaande VM's en File Shares zoeken, koppelen en ontkoppelen; verwijderen alleen als niemand het object nog gebruikt en na bevestiging (FR-042).
 - Herberekening van Tenant en AD_domain van de eigen VM's bij een wijziging van kavel of tenant, met automatische auditregels en in het impactoverzicht (FR-008, FR-028, FR-136, AR-1, AR-2).
@@ -17,9 +17,13 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 ### Gewijzigd — Stap 1.4
 
+- Rol en Tier volgen elkaar op het formulier "VM toevoegen": WEB–FE, APP–BE, DBS–DB, DBE–Reporting, BAT–Batch (DR-006, FR-041, PRD 1.15). Een Tier die niet bij de rol past, wordt geweigerd (VR-005); een opgeslagen VM houdt haar Tier.
+- Een leeg verplicht veld krijgt bij het opslaan een rode rand en opslaan lukt pas als het een waarde heeft (FR-063, VR-016, PRD 1.15). Dat geldt voor producten, VM's en File Shares; alle lege velden worden tegelijk gemeld.
+- Velden tonen alleen hun waarde: de markeringen A en H, "(leeg)" en "automatisch: ..." zijn weg, en IP toont "—" (§9.1, FR-045, PRD 1.15). "Terugzetten" staat nu op het wijzigformulier (FR-027).
+- Tabellen hebben ook lijnen tussen de kolommen (§9.1).
 - Alle schermen hebben een minimale, lichte vormgeving met één oranje accentkleur (§9.1, NFR-040, PRD 1.14). Alleen de opmaak is gewijzigd.
 - Server_naam, OS, rol, Tier en omgeving van een opgeslagen VM zijn niet meer te wijzigen; Tenant, AD_domain, Tier_block_storage, OS_versie, Beheer en VLAN wel (FR-040, PRD 1.13).
-- Een Tier die niet bij de rol past, geeft een waarschuwing (VR-005), net als een VM in een andere tenant dan een product erop (VR-019).
+- Een VM in een andere tenant dan een product erop geeft een waarschuwing (VR-019).
 - Een VM of File Share heeft geen eigenaar-product meer; producten worden erop gehost (A-06, FR-103, PRD 1.12). De kolom Gedeeld toont alleen de producten. Tenant en AD_domain volgen uit de producten op de VM; staat een product in een andere tenant dan de VM, dan volgt waarschuwing VR-019 (DR-004, DR-009). Migratie `0003` verwijdert de kolommen; draai `uv run isk db upgrade`.
 - `isk db upgrade` voert migraties alles-of-niets uit en controleert daarna de verwijzingen tussen tabellen (NFR-033).
 - Bestaat een ingevoerde Server_naam of File_Share al bij een ander product, dan biedt het toevoegformulier een knop om die VM of File Share meteen te koppelen (FR-041, FR-042, FR-046, DR-005, PRD 1.11). Na het koppelen opent het tabblad van de omgeving waarin de VM staat; de zoekresultaten bij "Bestaande ... koppelen" tonen nu ook de omgeving.

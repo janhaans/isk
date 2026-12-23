@@ -20,6 +20,7 @@ from isk.domain.validation.rules import (
     check_product_code,
     check_required,
     check_tenant_ap,
+    refuse_missing,
 )
 from isk.persistence.models import Product
 from isk.persistence.repositories.product import NewProduct
@@ -147,6 +148,28 @@ def explicitly_none(veld: Veld[str]) -> bool:
     return veld.waarde is None and veld.status is VeldStatusCode.OVERSCHREVEN
 
 
+def missing_input(state: ProductState) -> tuple[Bevinding, ...]:
+    """FR-063: de verplichte productvelden die nog leeg zijn, als Fout.
+
+    Args:
+        state: De stand na afleiding.
+
+    Returns:
+        Een Fout per leeg verplicht veld.
+    """
+    return refuse_missing(ENTITEIT, _required_values(state))
+
+
+def _required_values(state: ProductState) -> dict[str, str | None]:
+    return {
+        "productnaam": state.productnaam,
+        "product_code": state.product_code,
+        "kavel": state.kavel,
+        # Bewust "geen" is ingevuld en dus niet onvolledig (FR-063, besluit 1.10).
+        "tenant_ap": GEEN if explicitly_none(state.tenant_ap) else state.tenant_ap.waarde,
+    }
+
+
 def _existing_codes(session: Session, product_id: int | None) -> list[str]:
     statement = select(Product.product_code)
     if product_id is not None:
@@ -218,6 +241,8 @@ def input_findings(
     return [
         *check_product_code(nieuw.product_code, _existing_codes(session, product_id)),
         *(b for b in losse if b is not None),
+        # De andere verplichte velden hebben hierboven al hun eigen controle.
+        *(b for b in missing_input(nieuw) if b.veld == "tenant_ap"),
         *_check_clusters(nieuw, refdata),
     ]
 
@@ -246,18 +271,11 @@ def state_findings(refdata: ReferenceData, state: ProductState) -> list[Bevindin
         check_tenant_ap(state.tenant_ap.waarde, state.kavel, refdata),
         *(replace(b, veld=naam.lower(), onderdeel=naam) for naam, b in drift if b is not None),
     )
-    verplicht = {
-        "productnaam": state.productnaam,
-        "product_code": state.product_code,
-        "kavel": state.kavel,
-        # Bewust "geen" is ingevuld en dus niet onvolledig (FR-063, besluit 1.10).
-        "tenant_ap": GEEN if explicitly_none(state.tenant_ap) else state.tenant_ap.waarde,
-    }
     return [
         *check_product_code(state.product_code, ()),
         *(b for b in losse if b is not None),
         *_check_clusters(state, refdata),
-        *check_required(ENTITEIT, verplicht),
+        *check_required(ENTITEIT, _required_values(state)),
     ]
 
 

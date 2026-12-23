@@ -3,10 +3,19 @@
 | Kenmerk | Waarde |
 |-|-|
 | Document | PRD Infrastamkaart-applicatie |
-| Versie | 1.14 |
-| Datum | 2026-12-22 |
+| Versie | 1.15 |
+| Datum | 2026-12-23 |
 | Status | Concept; alle open vragen beantwoord |
 | Bronnen | `docs/ISK_data_v2.md` (leidend datamodel), `docs/Prompt_PRD_Infrastamkaart.md` (beslissingen B-1 t/m B-11), `Template_Infrastamkaart_v0.51.xlsx` (alleen referentie, niet geraadpleegd) |
+
+**Wijzigingen in versie 1.15** (besluit van de opdrachtgever, 2026-12-23):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Rol en Tier zijn 1-op-1 | FE hoort bij WEB, BE bij APP, DB bij DBS, Reporting bij DBE en Batch bij BAT. Wie de rol kiest, krijgt de Tier erbij, en omgekeerd. | DR-006, FR-041, FR-056 en RD-06 aangepast. Een Tier die niet bij de rol past, wordt bij het invoeren geweigerd (VR-005 wordt een Fout; dit vervangt de waarschuwing uit besluit 1.13). Een opgeslagen VM houdt haar Tier altijd, ook bij "Herberekenen" (US-02.05). |
+| Verplicht veld | Heeft een verplicht veld bij het opslaan geen waarde, dan krijgt het een rode rand en lukt het opslaan pas als het is ingevuld. | FR-060, FR-063, AR-10, DR-002 en VR-016 aangepast. "Verplicht voor definitief" wordt "verplicht"; niveau Onvolledig blijft voor gegevens die eerder of op een andere manier zijn opgeslagen. |
+| Rustige velden | Een veld toont alleen zijn waarde: niet of die automatisch of handmatig is, en geen tekst als het leeg is. | §9.1, FR-022, FR-024, FR-070, US-02.03 en 9.4.2 aangepast: de markeringen "A" en "H" vervallen op de schermen. Terugzetten staat op het wijzigformulier. De veldstatus blijft bestaan (FR-025). `IP` toont "—" (FR-045). |
+| Tabellen | Ook tussen de kolommen staat een lijn. | §9.1. |
 
 **Wijzigingen in versie 1.14** (besluit van de opdrachtgever, 2026-12-22):
 
@@ -338,14 +347,14 @@ Epics:
 - *Gegeven* `MS-APPP-A01` bestaat al, *wanneer* ik nog een APP-server in P toevoeg met volgnummer 01, *dan* wordt opslaan geweigerd met de melding dat het volgnummer niet vrij is en dat 02 het eerstvolgende vrije nummer is.
 
 **US-02.03 Overschrijven.** Als invoerder wil ik elke afgeleide waarde handmatig kunnen overschrijven.
-- *Gegeven* `Endpoint_BE` P = `ada-app-klant.msp.mhscibg.nl` (automatisch), *wanneer* ik hem overschrijf met `ada-klant-api.msp.mhscibg.nl`, *dan* is de veldstatus "handmatig overschreven", is dat zichtbaar met een markering, en wordt de afgeleide waarde ernaast getoond.
+- *Gegeven* `Endpoint_BE` P = `ada-app-klant.msp.mhscibg.nl` (automatisch), *wanneer* ik hem overschrijf met `ada-klant-api.msp.mhscibg.nl`, *dan* is de veldstatus "handmatig overschreven", en biedt het wijzigformulier "Terugzetten" aan; het bevestigingsscherm daarvan toont de afgeleide waarde.
 - *Gegeven* die overschrijving, *wanneer* Product_code wijzigt in `adr`, *dan* blijft de handmatige waarde staan en verschijnt de melding "De afgeleide waarde zou nu `adr-app-klant.msp.mhscibg.nl` zijn".
 
 **US-02.04 Overschrijving terugdraaien.** Als invoerder wil ik een overschreven waarde terugzetten naar de afgeleide waarde.
 - *Gegeven* een overschreven `Endpoint_BE`, *wanneer* ik "Terugzetten naar afgeleide waarde" kies en bevestig, *dan* krijgt het veld de actuele afgeleide waarde, status "automatisch", en wordt het voortaan weer automatisch bijgewerkt.
 
 **US-02.05 Herberekenen.** Als invoerder wil ik expliciet laten herberekenen nadat referentiedata is gewijzigd.
-- *Gegeven* een beheerder heeft in RD-06 alias `BAT` van Tier "Batch" naar "BE" gezet, *wanneer* ik bij product `ada` "Afgeleide waarden herberekenen" kies, *dan* toont de applicatie eerst welke waarden wijzigen, en na bevestiging zijn alleen niet-overschreven waarden bijgewerkt.
+- *Gegeven* een beheerder heeft de standaardwaarde van `Tier_block_storage` van Tier1 naar Tier2 gezet, *wanneer* ik bij product `ada` "Afgeleide waarden herberekenen" kies, *dan* toont de applicatie eerst welke waarden wijzigen, en na bevestiging zijn alleen niet-overschreven waarden bijgewerkt.
 
 ### E3 — Infrastructuurobjecten
 
@@ -481,7 +490,7 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 |-|-|-|-|
 | FR-020 | Elk veld heeft een vaste invoerwijze: Automatisch, Voorstel, Selectie of Handmatig, zoals in de veldtabellen van §6. | M | P, v2 §2 |
 | FR-021 | Automatische velden worden door de applicatie gevuld zodra alle invoer van de betreffende DR bekend is, zonder handeling van de gebruiker, in dezelfde transactie als de wijziging die de invoer completeerde. | M | P, v2 §1.3 |
-| FR-022 | Ontbreekt invoer voor een DR, dan blijft het afgeleide veld leeg en toont de UI bij het veld welke invoer ontbreekt (bijv. "Wacht op: Tenant_AP"). | M | P, v2 §1.6 |
+| FR-022 | Ontbreekt invoer voor een DR, dan blijft het afgeleide veld leeg en toont het formulier onder het veld welke invoer ontbreekt (bijv. "Wacht op: Tenant_AP"). In tabellen en leesschermen is een leeg veld gewoon leeg. | M | P, v2 §1.6 |
 | FR-023 | Voorstel-velden (`Server_naam`, `Database_server`) worden bij het toevoegen automatisch ingevuld zodra de benodigde invoer bekend is, zonder aparte stap. Het veld toont de waarde vóór het opslaan; de gebruiker kan een andere waarde invoeren. Na het opslaan wijzigt de waarde niet meer vanzelf (veldstatus `voorstel_overgenomen`). | M | P, B-3, v2 §3.3/§3.6, besluit 1.8 |
 | FR-024 | Elk automatisch ingevuld veld (ook lijstvelden zoals `Server_pool` en `Cluster_members`) kan handmatig worden overschreven, zonder uitzondering. Het invoerveld toont de automatische waarde, ook bij een vrij tekstveld (`AD_domain`); leegmaken betekent automatisch. OS, Omgeving en Tier van een VM zijn alleen bij het toevoegen te kiezen (FR-040). | M | P, v2 §1.4, besluit 1.13 |
 | FR-025 | Per afgeleid veld wordt de veldstatus bijgehouden: `automatisch`, `overschreven` (handmatig), `voorstel_overgenomen`, met de afgeleide waarde op het moment van overschrijven, tijdstip en gebruiker (entiteit `veldstatus`, §6.4). | M | P |
@@ -496,11 +505,11 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | ID | Requirement | Prio | Herkomst |
 |-|-|-|-|
 | FR-040 | VM: velden volgens v2 §3.3 en §6.3.2. Een VM wordt eenmalig vastgelegd (`Server_naam` globaal uniek) en kan aan 1..n producten gekoppeld zijn. Na het opslaan liggen Server_naam, OS, rol, Tier en Omgeving vast; Tenant, AD_domain, Tier_block_storage, OS_versie, Beheer en VLAN blijven te wijzigen. Een vast veld dat nog leeg is, mag nog worden ingevuld. Het toevoegformulier meldt dit vóór het opslaan. | M | v2 §3.3, P, besluit 1.13 |
-| FR-041 | Bij het toevoegen van een VM kiest de gebruiker OS, rol (alias) en omgeving (standaard die van het tabblad), elk één keer op het formulier; het platform (`MS` of `LX`) volgt uit het OS (RD-10). De gebruiker vult het volgnummer zelf in; de applicatie stelt daarmee `Server_naam` samen en weigert een volgnummer dat niet vrij is (DR-005). Is de naam van een VM van een ander product, dan biedt het formulier aan die VM te koppelen (FR-042). De gebruiker kan ook een vrije naam invoeren; die wordt gevalideerd (VR-004 t/m VR-007). | M | B-3, v2 NC-01 |
+| FR-041 | Bij het toevoegen van een VM kiest de gebruiker OS, rol (alias) en omgeving (standaard die van het tabblad), elk één keer op het formulier; rol en Tier volgen elkaar (DR-006) en het platform (`MS` of `LX`) volgt uit het OS (RD-10). De gebruiker vult het volgnummer zelf in; de applicatie stelt daarmee `Server_naam` samen en weigert een volgnummer dat niet vrij is (DR-005). Is de naam van een VM van een ander product, dan biedt het formulier aan die VM te koppelen (FR-042). De gebruiker kan ook een vrije naam invoeren; die wordt gevalideerd (VR-004 t/m VR-007). | M | B-3, v2 NC-01 |
 | FR-042 | "Bestaande VM koppelen": zoeken op `Server_naam` en een bestaande VM aan het product koppelen. Hetzelfde kan vanuit "VM toevoegen" zodra de ingevoerde naam van een bestaande VM van een ander product is. Een gekoppelde VM houdt haar eigen omgeving; na het koppelen opent het tabblad van die omgeving. Ontkoppelen verwijdert de VM alleen als geen enkel product hem meer gebruikt en de gebruiker dat bevestigt. De knop heet "Verwijderen" als geen ander product de VM gebruikt en anders "Ontkoppelen"; het bevestigingsscherm noemt het gevolg en bij ontkoppelen de producten waarvoor de VM blijft bestaan. | M | P (veel-op-veel), besluit 1.9, 1.11 |
 | FR-043 | Een VM hoort bij precies één omgeving (kolom `vm.omgeving`, O/T/A/P). Servers met omgevingsdeel `OTA` of `B` geven een waarschuwing (VR-020); de omgeving is dan de omgeving die de gebruiker kiest. | M | v2 §3.3, Q-01 |
 | FR-044 | `DFW_tag` bestaat in het datamodel, wordt in invoerschermen niet getoond en in de ISK-weergave/PDF niet opgenomen; in het datamodeloverzicht (docs) gemarkeerd als "toekomstig". | M | B-11 |
-| FR-045 | `IP` bestaat in het datamodel (State Live, Bron Zabbix), is in v1 alleen-lezen en leeg, en wordt in de UI getoond als "— (koppeling Zabbix on hold)". | M | P, v2 §3.3 |
+| FR-045 | `IP` bestaat in het datamodel (State Live, Bron Zabbix), is in v1 alleen-lezen en leeg, en wordt in de UI getoond als "—". | M | P, v2 §3.3 |
 | FR-046 | File Share: velden `File_Share` (globaal uniek) en `Omgeving` (meervoudig, O/T/A/P). Kan aan 1..n producten gekoppeld zijn; koppelen/ontkoppelen zoals FR-042. | M | v2 §3.4, A-07 |
 | FR-047 | Loadbalancer: alleen in A en P; ontstaat automatisch per combinatie (omgeving ∈ {A,P}) × (tier ∈ {FE,BE}) waarvoor het product ≥ 1 VM met die tier in die omgeving heeft (DR-015). | M | v2 §3.5, B-8 |
 | FR-048 | Database: per product per omgeving 0..n records, velden volgens v2 §3.6. Bij toevoegen is de optie "In alle vier de omgevingen aanmaken" standaard aangevinkt; uitvinken maakt alleen de gekozen omgeving aan. | M | v2 §3.6, B-9 |
@@ -511,17 +520,17 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | FR-053 | Bij `Type` ∈ {RestAPI, SoapService} en bij een backend-context wordt `Endpoint_FE` niet afgeleid (leeg). De invoerder mag het veld wel handmatig vullen; dat geeft waarschuwing VR-024. | M | B-5, v2 NC-02, besluit 1.4 |
 | FR-054 | Bij een backend-context (RD-05, "Alleen backend" = Ja) hoort `Type` RestAPI of SoapService te zijn; een ander Type mag, maar geeft waarschuwing VR-008; `Endpoint_extern_koppelvlak` is één waarde op portaal/API-niveau (DR-014). Bij overige contexten is `Endpoint_extern_koppelvlak` per omgeving (DR-013). | M | B-5, B-6, v2 RD-05 |
 | FR-055 | `Authenticatiemiddel` is een meervoudige selectie uit RD-09; `JWT_authenticatie` een enkele selectie Ja/Nee. | M | v2 §3.10 |
-| FR-056 | Afhankelijke keuzelijsten passen zich in de UI direct aan zonder volledige paginaherlaad: `OS_versie` na `OS`, `RDBMS_versie` en `RDBMS_licentie` na `RDBMS`, `Tenant_AP` na `Kavel`. `OS_versie` toont alleen versies van het OS (het overschreven OS, anders het OS uit Server_naam); een gekozen versie die niet meer past, vervalt in het formulier. Alleen een al opgeslagen versie van een ander OS blijft zichtbaar, met waarschuwing VR-025. Zolang het OS onbekend is, staan alle versies in de lijst, met hun OS erbij. `RDBMS_versie` en `RDBMS_licentie` tonen op dezelfde manier alleen waarden van het gekozen RDBMS. Een knop om het formulier bij te werken is er alleen als vangnet en is alleen zichtbaar als JavaScript uitstaat (§9.1). | M | P, besluiten 1.6 en 1.9 |
+| FR-056 | Afhankelijke keuzelijsten passen zich in de UI direct aan zonder volledige paginaherlaad: Tier na rol en omgekeerd, `OS_versie` na `OS`, `RDBMS_versie` en `RDBMS_licentie` na `RDBMS`, `Tenant_AP` na `Kavel`. `OS_versie` toont alleen versies van het OS (het overschreven OS, anders het OS uit Server_naam); een gekozen versie die niet meer past, vervalt in het formulier. Alleen een al opgeslagen versie van een ander OS blijft zichtbaar, met waarschuwing VR-025. Zolang het OS onbekend is, staan alle versies in de lijst, met hun OS erbij. `RDBMS_versie` en `RDBMS_licentie` tonen op dezelfde manier alleen waarden van het gekozen RDBMS. Een knop om het formulier bij te werken is er alleen als vangnet en is alleen zichtbaar als JavaScript uitstaat (§9.1). | M | P, besluiten 1.6 en 1.9 |
 | FR-057 | Bij hosting op Kubernetes gelden dezelfde `Endpoint_FE`/`Endpoint_BE` als bij VM's; de applicatie maakt geen onderscheid in endpointafleiding. | M | B-5 |
 
 ### 5.4 Validatie en volledigheid (E4)
 
 | ID | Requirement | Prio | Herkomst |
 |-|-|-|-|
-| FR-060 | Bevindingen hebben één van drie niveaus: **Fout** (opslaan geweigerd; alleen voor invoer die technisch niet op te slaan is, AR-10), **Onvolledig** (opslaan mag; definitief publiceren geblokkeerd), **Waarschuwing** (niets geblokkeerd; bij definitief publiceren expliciet bevestigen). | M | P, A-16 |
+| FR-060 | Bevindingen hebben één van drie niveaus: **Fout** (opslaan geweigerd; alleen voor een leeg verplicht veld, een Tier die niet bij de rol past en invoer die technisch niet op te slaan is, AR-10), **Onvolledig** (een opgeslagen object mist een gegeven; definitief publiceren geblokkeerd), **Waarschuwing** (niets geblokkeerd; bij definitief publiceren expliciet bevestigen). | M | P, A-16 |
 | FR-061 | Alle validatieregels VR-001 t/m VR-025 (§7.3) worden geïmplementeerd met het daar genoemde niveau en de daar genoemde meldingstekst. | M | B-3, B-5, B-9, v2 |
 | FR-062 | Het tabblad "Volledigheid" toont alle bevindingen van het product gegroepeerd per niveau en per onderdeel, elk met een link naar het betreffende veld. | M | P |
-| FR-063 | De lijst "verplicht voor definitief" is: Productnaam, Product_code, Kavel, Tenant_AP; per VM: Server_naam, Tier, Omgeving, Beheer, OS, OS_versie; per database: Database_naam, Database_rol, RDBMS, RDBMS_versie, plus Database_server of Cluster volgens FR-049; per portaal/API: Naam, Context, Type. Ontbreken = niveau Onvolledig. `Tenant_AP` = "geen" is een bewuste keuze en telt als ingevuld. | M | v2 (Verplicht), A-16, besluit 1.10 |
+| FR-063 | De verplichte velden zijn: Productnaam, Product_code, Kavel, Tenant_AP; per VM: Server_naam, Tier, Omgeving, Beheer, OS, OS_versie; per database: Database_naam, Database_rol, RDBMS, RDBMS_versie, plus Database_server of Cluster volgens FR-049; per portaal/API: Naam, Context, Type. Stelt de gebruiker de Server_naam samen, dan ook rol en Volgnummer. Opslaan lukt pas als elk verplicht veld een waarde heeft: ingevuld, gekozen of automatisch. Het formulier geeft na een geweigerde opslag elk leeg verplicht veld een rode rand en noemt het in de melding; de rand verdwijnt zodra het veld een waarde heeft. Een al opgeslagen object zonder verplichte waarde houdt niveau Onvolledig. `Tenant_AP` = "geen" is een bewuste keuze en telt als ingevuld. | M | v2 (Verplicht), A-16, besluiten 1.10 en 1.15 |
 | FR-064 | Een lege State of Bron blokkeert niets en wordt niet als ontbrekend gemeld. | M | B-1 |
 | FR-065 | Placeholders (bijv. `URL_API_Server` met `is_placeholder`) geven waarschuwing VR-014, nooit een blokkade. | M | B-7, A-30 |
 
@@ -529,7 +538,7 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 
 | ID | Requirement | Prio | Herkomst |
 |-|-|-|-|
-| FR-070 | De ISK-weergave toont de werkversie per onderdeel (hoofdstukindeling §10.1), met per veld de markeringen Desired/Live, overschreven, placeholder, conventie-afwijking. | M | P |
+| FR-070 | De ISK-weergave toont de werkversie per onderdeel (hoofdstukindeling §10.1), met per veld de markeringen Desired/Live, placeholder, conventie-afwijking. | M | P |
 | FR-071 | Publiceren maakt een ISK-versie: versienummer volgens §10.3, status Concept of Definitief, datum/tijd, auteur, verplichte wijzigingsomschrijving (1–500 tekens), JSON-snapshot van de volledige werkversie inclusief veldstatussen, bevindingen en regelsetversies, en de gegenereerde PDF. | M | P |
 | FR-072 | Een ISK-versie is onveranderlijk: geen enkele functie (ook niet voor beheerders) wijzigt snapshot, metadata of PDF van een gepubliceerde versie. Alleen het verwijderen van het hele product (FR-100) verwijdert zijn versies. | M | P |
 | FR-073 | De PDF van een gepubliceerde versie wordt bij publicatie gegenereerd en opgeslagen; opnieuw opvragen levert exact hetzelfde bestand (A-22). | M | P |
@@ -658,7 +667,7 @@ Ondersteunende tabellen zonder relatie in het diagram: `veldstatus` (§6.4), `au
 
 ### 6.3 Veldtabellen per entiteit
 
-Kolommen: **Veld** (v2-naam; technische naam = kleine letters), **Type**, **Verpl.** (J = altijd verplicht, D = verplicht voor definitief (FR-063), N = optioneel, — = niet van toepassing omdat het veld wordt afgeleid), **State** (D/L/leeg), **Bron** (v2), **Invoer** (Automatisch / Voorstel / Selectie / Handmatig / Systeem), **Validatie**, **Afleiding**. Alle Automatisch- en Voorstel-velden zijn overschrijfbaar (FR-024), zonder uitzondering (Q-13). Afgeleide objecten hebben daarnaast een interne `afleidingssleutel` (AR-9), die niet zichtbaar en niet overschrijfbaar is.
+Kolommen: **Veld** (v2-naam; technische naam = kleine letters), **Type**, **Verpl.** (J = altijd verplicht, D = verplicht bij het opslaan door de gebruiker (FR-063); in de database mag het veld leeg zijn, N = optioneel, — = niet van toepassing omdat het veld wordt afgeleid), **State** (D/L/leeg), **Bron** (v2), **Invoer** (Automatisch / Voorstel / Selectie / Handmatig / Systeem), **Validatie**, **Afleiding**. Alle Automatisch- en Voorstel-velden zijn overschrijfbaar (FR-024), zonder uitzondering (Q-13). Afgeleide objecten hebben daarnaast een interne `afleidingssleutel` (AR-9), die niet zichtbaar en niet overschrijfbaar is.
 
 #### 6.3.1 Product (v2 §3.2) — tabel `product`
 
@@ -924,7 +933,7 @@ Gedeelde VM's: wijzigt product X, of wordt het gekoppeld of ontkoppeld, dan word
 
 **AR-9 Afleidingssleutel (Q-13).** Elk afgeleid object (loadbalancer, AG, InnoDB Cluster, Kubernetes-record) krijgt bij aanmaken een interne, niet-zichtbare `afleidingssleutel` die de aanmaakvoorwaarde vastlegt: `LB:{omgeving}:{tier}`, `AG:db={database-id}`, `INNODB:{omgeving}`, `K8S:{omgeving}`. De herberekening (AR-1, FR-030) koppelt objecten op deze sleutel, niet op hun velden. Daardoor kan elk zichtbaar veld, ook Omgeving, Tier en Database, worden overschreven zonder dat de applicatie het object kwijtraakt of dubbel aanmaakt. De sleutel zelf is geen ISK-gegeven en verschijnt niet in UI of PDF.
 
-**AR-10 Handmatige invoer gaat voor regels (Q-13, besluiten 1.4 en 1.5).** Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer. Elk automatisch afgeleid veld en elk voorstel is overschrijfbaar, zonder uitzondering. Wijkt handmatige invoer (een overschrijving of een handmatig veld) af van een conventie of regel, dan is dat een bewuste keuze van de invoerder. Een handmatige waarde moet alleen technisch op te slaan zijn. Schendt de handmatige waarde een naamgevings-, afleidings- of structuurregel (bijv. een AG in Test, een Database_server in een andere omgeving), dan wordt opslaan niet geweigerd: er volgt een waarschuwing. Afhankelijke afleidingen gebruiken de effectieve (dus ook de overschreven) waarde als invoer; zo volgt bij een overschreven Omgeving van een database ook `Database_naam` (als die niet zelf is overschreven). Keuzelijsten tonen eerst de waarden die volgens de regels passen en daarna de overige, met een toelichting. Uitzondering: `OS_versie` toont alleen versies van het OS; wie een andere wil, overschrijft eerst het OS. Hetzelfde geldt voor `RDBMS_versie` en `RDBMS_licentie` bij het RDBMS (FR-056, besluit 1.6). Fouten (niveau F) gelden alleen voor invoer die technisch niet op te slaan is:
+**AR-10 Handmatige invoer gaat voor regels (Q-13, besluiten 1.4 en 1.5).** Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer. Elk automatisch afgeleid veld en elk voorstel is overschrijfbaar, zonder uitzondering. Wijkt handmatige invoer (een overschrijving of een handmatig veld) af van een conventie of regel, dan is dat een bewuste keuze van de invoerder. Een handmatige waarde moet alleen technisch op te slaan zijn. Twee uitzonderingen (besluit 1.15): een verplicht veld moet een waarde hebben (FR-063) en de Tier moet bij de rol horen (VR-005). Schendt de handmatige waarde een naamgevings-, afleidings- of structuurregel (bijv. een AG in Test, een Database_server in een andere omgeving), dan wordt opslaan niet geweigerd: er volgt een waarschuwing. Afhankelijke afleidingen gebruiken de effectieve (dus ook de overschreven) waarde als invoer; zo volgt bij een overschreven Omgeving van een database ook `Database_naam` (als die niet zelf is overschreven). Keuzelijsten tonen eerst de waarden die volgens de regels passen en daarna de overige, met een toelichting. Uitzondering: `OS_versie` toont alleen versies van het OS; wie een andere wil, overschrijft eerst het OS. Hetzelfde geldt voor `RDBMS_versie` en `RDBMS_licentie` bij het RDBMS (FR-056, besluit 1.6). Fouten (niveau F) gelden verder alleen voor invoer die technisch niet op te slaan is:
 - uniekheid (`Product_code`, `Server_naam`, `File_Share`, `Database_naam` binnen product en omgeving (VR-010), één database per AG);
 - een verwijzing naar iets dat niet bestaat of is gedeactiveerd: een waarde in een keuzelijst moet in de referentiedata staan (een beheerder kan haar toevoegen), en een database verwijst naar een cluster van hetzelfde product;
 - lege sleutelvelden: Productnaam, Product_code, Kavel, Server_naam, File_Share en minstens één omgeving bij een File Share;
@@ -945,7 +954,7 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 
 #### DR-002 Tenant_AP voorselecteren
 - **Invoer:** Kavel; koppeltabel kavel↔tenant (alleen actieve tenants met soort ≠ O&T).
-- **Uitvoer:** heeft de kavel precies één tenant, dan is dat `Tenant_AP` (status `automatisch`), ook na een kavelwissel. Bij meerdere tenants blijft `Tenant_AP` leeg; de keuze is verplicht voor definitief.
+- **Uitvoer:** heeft de kavel precies één tenant, dan is dat `Tenant_AP` (status `automatisch`), ook na een kavelwissel. Bij meerdere tenants blijft `Tenant_AP` leeg en moet de gebruiker kiezen (FR-063).
 - **Voorbeeld:** kavel OLAV → `Tenant_AP` = 10000141 OLAV. Kavel Actieve Donorregister → leeg (keuze tussen VGA en VWS).
 - **Ontbrekende invoer:** geen kavel → leeg.
 - **Overschrijving:** de gebruiker kiest een andere tenant; hoort die niet bij de kavel, dan waarschuwing VR-003; status `overschreven`. "Geen" wordt opgeslagen als leeg veld met status `overschreven`. Kiest de gebruiker de tenant die ook automatisch volgt, dan blijft de status `automatisch`. Bij een kavelwissel geldt FR-009.
@@ -981,7 +990,8 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 - **Uitvoer:** de Tier bij de alias.
 - **Voorbeelden:** `MS-WEBP-A01` → FE; `MS-APPA-A01` → BE; `LX-DBSP-K01` → DB; `MS-DBET-A01` → Reporting; `MS-BATP-A01` → Batch.
 - **Ontbrekende invoer:** naam niet ontleedbaar, of alias niet in RD-06 (bijv. een nieuwe alias die nog niet in RD-06 staat) → Tier leeg + waarschuwing VR-005; de gebruiker kiest de Tier handmatig (status `overschreven`).
-- **Overschrijving:** toegestaan.
+- **Omgekeerd:** kiest de gebruiker bij een nieuwe VM de Tier, dan volgt de rol: FE → WEB, BE → APP, DB → DBS, Reporting → DBE, Batch → BAT. De laatste keuze bepaalt de andere; leegmaken van de een maakt ook de ander leeg. Een getypte Server_naam bepaalt beide.
+- **Overschrijving:** alleen als RD-06 geen Tier bij de rol heeft; anders weigert VR-005 een afwijkende Tier.
 - **Herkomst:** B-3, v2 §3.3, RD-06.
 
 #### DR-007 Omgeving (en platform, alias) uit Server_naam
@@ -1198,7 +1208,7 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 
 Niveaus: **F** = Fout (technisch niet op te slaan), **O** = Onvolledig (blokkeert definitief publiceren), **W** = Waarschuwing.
 
-**Principe (besluit 1.5).** Handmatig moet alles ingevuld kunnen worden. Een validatieregel blokkeert handmatige invoer nooit omdat die afwijkt van een conventie of regel; dat geeft een waarschuwing. Niveau F is beperkt tot invoer die technisch niet op te slaan is (AR-10).
+**Principe (besluit 1.5).** Handmatig moet alles ingevuld kunnen worden. Een validatieregel blokkeert handmatige invoer nooit omdat die afwijkt van een conventie of regel; dat geeft een waarschuwing. Niveau F is beperkt tot lege verplichte velden (VR-016), een Tier die niet bij de rol past (VR-005) en invoer die technisch niet op te slaan is (AR-10).
 
 | ID | Regel | Niveau | Melding | Herkomst |
 |-|-|-|-|-|
@@ -1206,7 +1216,7 @@ Niveaus: **F** = Fout (technisch niet op te slaan), **O** = Onvolledig (blokkeer
 | VR-002 | Kavel is een actieve productkavel (W). Kavel is gevuld en bestaat (F). | W / F | "Kavel {k} is geen productkavel." / "Kavel {k} bestaat niet." | B-4, B-10 |
 | VR-003 | Tenant_AP is gekoppeld aan de kavel van het product en is niet van soort O&T (W). De tenant bestaat (F). | W / F | "Tenant {t} hoort niet bij kavel {k}." / "Tenant {t} bestaat niet." | B-10 |
 | VR-004 | Server_naam voldoet aan de NC-01-validatieregel uit de regelset: standaardpatroon `^(MS\|LX)-([A-Z]{3})(O\|T\|A\|P)-([A-Z])(\d{2})$` of een uitzondering uit de validatieregel (beginwaarde: geen). Een afwijkende naam is toegestaan. Ook: omgevingsletter in de naam ≠ gekozen omgeving. | W | "Server_naam {n} wijkt af van de servernaamconventie (bijv. MS-APPP-A01)." / "Omgevingsletter {x} in de naam past niet bij omgeving {o}." | B-3, NC-01 |
-| VR-005 | De alias in Server_naam heeft een Tier-koppeling in RD-06, en de Tier van de VM is die van de alias. | W, plus O zolang Tier leeg is | "Alias {a} heeft geen Tier-koppeling; kies de Tier handmatig." of "Tier {t} past niet bij rol {a}; daar hoort {x} bij." | B-3, besluit 1.13 |
+| VR-005 | De alias in Server_naam heeft een Tier-koppeling in RD-06, en de Tier van de VM is die van de alias. | F bij een nieuwe VM met een afwijkende Tier; W bij een opgeslagen VM of een alias zonder Tier | "Alias {a} heeft geen Tier-koppeling; kies de Tier handmatig." of "Tier {t} past niet bij rol {a}; daar hoort {x} bij." | B-3, besluit 1.15 |
 | VR-006 | OS past bij het platform (`MS` ↔ Windows, `LX` ↔ Ubuntu). | W | "Platform {p} past niet bij OS {os}." | B-3 |
 | VR-007 | De kavel-letter in Server_naam is gelijk aan de kavel-letter van de kavel van minstens één product op de VM (KT-01). | W | "Kavel-letter {x} past niet bij kavel {k} (verwacht {y})." | B-3, RD-01 |
 | VR-008 | Bij een backend-context is Type RestAPI of SoapService. | W | "Context {c} wordt normaal alleen door een backend geïmplementeerd (RestAPI of SoapService)." | B-5, besluit 1.4 |
@@ -1217,7 +1227,7 @@ Niveaus: **F** = Fout (technisch niet op te slaan), **O** = Onvolledig (blokkeer
 | VR-013 | Een cluster heeft ten minste 2 Cluster_members. | W bij 1 lid, O bij 0 leden | "Cluster {c} heeft {n} databaseserver(s); hoge beschikbaarheid vraagt er minstens 2." | A-10 |
 | VR-014 | De waarde is een placeholder (RD-03 `is_placeholder`). | W | "URL_API_Server is nog niet bekend (placeholder)." | B-7 |
 | VR-015 | Een overschreven waarde, terwijl de afgeleide waarde sinds de overschrijving is veranderd. | W | "De afgeleide waarde zou nu {x} zijn (overschreven waarde: {y})." | P |
-| VR-016 | De velden die verplicht zijn voor definitief (FR-063) zijn gevuld. | O | "{veld} ontbreekt." | v2, A-16 |
+| VR-016 | De verplichte velden (FR-063) zijn gevuld. | F bij opslaan; O bij al opgeslagen gegevens | "{veld} is verplicht." of "{veld} ontbreekt." | v2, A-16, besluit 1.15 |
 | VR-017 | Een loadbalancer heeft een lege Server_pool. | W | "Loadbalancer {n} heeft geen servers in de pool." | v2 §3.5 |
 | VR-018 | Een afgeleid object waarvan de aanmaakvoorwaarde niet meer geldt, maar dat handmatige gegevens bevat. | W | "{object} is volgens de regels niet meer van toepassing, maar bevat handmatige gegevens. Verwijder het of laat het bewust staan." | FR-030 |
 | VR-019 | Een VM en alle producten erop staan in dezelfde tenant: voor een VM in O of T de Tenant_OT van elk product, voor A en P de Tenant_AP. Een product zonder tenant telt niet mee. | W | "De VM staat in tenant {tenant}, maar product {product} in {tenant}, …. Een VM en de producten erop horen in dezelfde tenant." | Q-07, besluit 1.12, 1.13 |
@@ -1310,6 +1320,8 @@ Endpoint-segment: KT-04. Sjabloon extern koppelvlak: NC-08. (De context "Keten" 
 | DBS | Databaseserver | DB |
 | DBE | Database Extended (DWH/SSIS/Reporting) | Reporting |
 | BAT | Batch | Batch (komt zelden voor) |
+
+Rol en Tier zijn 1-op-1: een rol heeft hoogstens één Tier en een Tier hoort bij hoogstens één rol (besluit 1.15). Het beheerscherm (S-11) bewaakt dit.
 
 `DBC`, `DBW`, `DBR` en `REP` worden niet opgenomen (B-3).
 
@@ -1485,15 +1497,15 @@ Voorbeeld van een opgeslagen definitie (NC-02, versie 1):
 | Desired | label "D" (grijs) | kolom State "D" |
 | Live | label "L" (blauw) + cursieve waarde | kolom State "L" + grijze celachtergrond |
 | State onbekend | geen label | lege State |
-| Automatisch afgeleid | klein icoon "A" met tooltip "Automatisch ingevuld; volgt uit …" | geen markering |
-| Handmatig overschreven | label "H" (oranje) + afgeleide waarde in tooltip/uitklap | `*` achter waarde, voetnoot "handmatig overschreven" |
+| Automatisch afgeleid | geen markering (besluit 1.15) | geen markering |
+| Handmatig overschreven | geen markering; "Terugzetten" op het wijzigformulier (besluit 1.15) | `*` achter waarde, voetnoot "handmatig overschreven" |
 | Placeholder | label "nog niet bekend" (geel) | tekst "(nog niet bekend)" achter waarde |
 | Conventie-afwijking / waarschuwing | label "!" (geel) met meldingstekst | `(!)` achter waarde, melding in hoofdstuk Bevindingen |
 | Gedeactiveerde referentiewaarde | doorgestreepte waarde + "(gedeactiveerd)" | "(gedeactiveerd)" achter waarde |
 
 Markeringen gebruiken tekst of symbool naast kleur (NFR-040).
 
-**Vormgeving (besluit 1.14).** Minimaal en licht: witte achtergrond, dunne lijnen, afgeronde hoeken en één oranje accentkleur. Tekst, links en knoppen gebruiken donkeroranje wegens het contrast; het felle oranje is alleen versiering. Per scherm is er één gevulde hoofdknop; andere acties zijn wit met een rand. Definitief verwijderen is een rode knop; een knop die alleen naar het verwijderscherm leidt, is rood omrand. Brede tabellen schuiven binnen hun eigen kader. Alle opmaak staat in `static/css/isk.css`.
+**Vormgeving (besluit 1.14).** Minimaal en licht: witte achtergrond, dunne lijnen, afgeronde hoeken en één oranje accentkleur. Tekst, links en knoppen gebruiken donkeroranje wegens het contrast; het felle oranje is alleen versiering. Per scherm is er één gevulde hoofdknop; andere acties zijn wit met een rand. Definitief verwijderen is een rode knop; een knop die alleen naar het verwijderscherm leidt, is rood omrand. Tabellen hebben een lijn tussen de rijen en tussen de kolommen; brede tabellen schuiven binnen hun eigen kader. Een veld toont alleen zijn waarde en is leeg als die ontbreekt. Een leeg verplicht veld of een geweigerde waarde krijgt een rode rand, met de reden als tekst bovenaan het formulier. Alle opmaak staat in `static/css/isk.css`.
 
 ### 9.2 Navigatie
 
@@ -1566,21 +1578,20 @@ flowchart LR
 |   O | T | A | [P]                                                               |
 |--------------------------------------------------------------------------------|
 | Server_naam  D | Tier   | OS      | OS_versie | AD_domain | Tenant   | Gedeeld  |
-| MS-WEBP-A01  D | FE  A  | Windows | 2022      | MSP  A    | 10000083 |          |
-| MS-WEBP-A02  D | FE  A  | Windows | 2022      | MSP  A    | 10000083 |          |
-| MS-DBSP-A01  D | DB  A  | Windows | 2022      | MSP  A    | 10000083 | ada, dmo |
+| MS-WEBP-A01  D | FE     | Windows | 2022      | MSP       | 10000083 |          |
+| MS-WEBP-A02  D | FE     | Windows | 2022      | MSP       | 10000083 |          |
+| MS-DBSP-A01  D | DB     | Windows | 2022      | MSP       | 10000083 | ada, dmo |
 | [+ VM toevoegen] [Bestaande VM koppelen]                                        |
 |--------------------------------------------------------------------------------|
 | VM toevoegen (P)                                                                 |
-| OS: [Windows v]  Rol: [APP - Applicatieserver v]  Omgeving: [automatisch: P v]   |
+| OS: [Windows v]  Rol: [APP - Applicatieserver v]  Omgeving: [Productie v]        |
 | Volgnummer: [01]   Eerstvolgende vrije nummer: 01                                |
-| Server_naam: [automatisch: MS-APPP-A01 ]   ✓ voldoet aan de conventie             |
-| Tier: [automatisch: BE v]  AD_domain: [automatisch: MSP]                         |
+| Server_naam: [MS-APPP-A01             ]   ✓ voldoet aan de conventie             |
+| Tier: [BE v] (volgt de rol en omgekeerd)  AD_domain: [MSP]                       |
 | OS_versie: [2022 v]  Beheer: [Managed v]  VLAN: [        ]                       |
-| Tier_block_storage: [automatisch: Tier1 v]        [Opslaan] [Annuleren]          |
+| Tier_block_storage: [Tier1 v]                     [Opslaan] [Annuleren]          |
 | Server_naam, OS, rol, Tier en omgeving liggen na het opslaan vast.               |
 +--------------------------------------------------------------------------------+
- A = automatisch afgeleid; een overschreven waarde toont [H] met "Terugzetten".
 ```
 
 #### 9.4.3 S-10 Conventie bewerken (NC-03 Endpoint_BE)
@@ -2436,7 +2447,7 @@ Elke stap is een afgeronde, testbare eenheid die Claude Code één voor één ui
 | A-13 | Afgeleide waarden worden opgeslagen (gematerialiseerd) en herberekend bij wijziging van invoer binnen het product. Wijzigingen in niet-naamgevende referentiedata werken niet vanzelf door in bestaande waarden; daarvoor is er de actie "Herberekenen". | §7.1, FR-029 |
 | A-14 | Uitzondering op A-13: `URL_API_Server` volgt direct de actuele URL in RD-03, omdat de placeholders bedoeld zijn om later te worden vervangen. | DR-032, Q-11 |
 | A-15 | Versieschema `hoofd.sub`: concepten verhogen de subversie, definitief verhoogt de hoofdversie (0.1, 0.2, 1.0, 1.1, 2.0). Alleen bewust publiceren maakt een versie. | §10.3 |
-| A-16 | Drie bevindingniveaus (Fout/Onvolledig/Waarschuwing) en de lijst "verplicht voor definitief" uit FR-063. | FR-060, FR-063 |
+| A-16 | Drie bevindingniveaus (Fout/Onvolledig/Waarschuwing) en de lijst van verplichte velden uit FR-063. | FR-060, FR-063 |
 | A-17 | Onbekende geauthenticeerde gebruikers krijgen automatisch de rol Lezer. Een dev-modus zonder echte authenticatie bestaat alleen voor ontwikkeling. | FR-131, FR-132 |
 | A-18 | Rollen worden in de applicatie beheerd, niet via AD-groepen (geen LDAP-koppeling nodig). | ADR-005 |
 | A-19 | Alleen een Beheerder mag een product verwijderen. Invoerders mogen test-ISK's aanmaken en vullen zoals elk ander product, maar niet verwijderen; dat voorkomt dat een echt product per ongeluk verdwijnt. | FR-100, US-07.02 |

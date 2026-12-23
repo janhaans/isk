@@ -1,6 +1,6 @@
 /* ISK-opmaak: eigen bestand (CSP 'self', NFR-016); contrast ≥ 4,5:1 en zichtbare focus (NFR-040).
    --oranje is alleen voor versiering: te licht voor tekst en knoppen; gebruik daar --accent. */
-:root { --tekst:#1f2328; --zacht:#5b6470; --rand:#e4e6ea; --veldrand:#868e99; --vlak:#f8f9fa; --oranje:#ff3e00; --accent:#c23000; --gevaar:#b42318; --waarschuwing:#7a5200; --info:#1d5fa8; --hoek:8px; }
+:root { --tekst:#1f2328; --zacht:#5b6470; --rand:#e4e6ea; --tabelrand:#cfd4db; --veldrand:#868e99; --vlak:#f8f9fa; --oranje:#ff3e00; --accent:#c23000; --gevaar:#b42318; --waarschuwing:#7a5200; --info:#1d5fa8; --hoek:8px; }
 * { box-sizing:border-box; }
 body { margin:0; font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; font-size:15px; line-height:1.55; color:var(--tekst); background:#fff; }
 a { color:var(--accent); text-decoration:none; }
@@ -28,20 +28,23 @@ main { padding:1.5rem 2rem 4rem; max-width:96rem; margin:0 auto; }
 .subtabs ul { border:0; gap:.4rem; }
 .subtabs a { padding:.2rem .8rem; border:1px solid var(--rand); border-radius:99px; font-size:.9rem; margin:0; }
 .subtabs a[aria-current="page"] { border-color:var(--accent); color:var(--accent); }
-.tabel { overflow-x:auto; border:1px solid var(--rand); border-radius:var(--hoek); margin:1rem 0 .5rem; }
+.tabel { overflow-x:auto; border:1px solid var(--tabelrand); border-radius:var(--hoek); margin:1rem 0 .5rem; }
 table { border-collapse:collapse; width:100%; font-size:.87rem; }
-th, td { padding:.5rem .6rem; text-align:left; vertical-align:top; border-bottom:1px solid var(--rand); }
-tbody tr:last-child > * { border-bottom:0; }
+th, td { padding:.5rem .6rem; text-align:left; vertical-align:top; border:1px solid var(--tabelrand); }
+/* De buitenrand komt van het kader; zo ontstaat er geen dubbele lijn. */
+.tabel tr > :first-child { border-left:0; }
+.tabel tr > :last-child { border-right:0; }
+.tabel thead tr > * { border-top:0; }
+.tabel tbody tr:last-child > * { border-bottom:0; }
 tbody tr:hover { background:var(--vlak); }
 thead th { font-weight:500; color:var(--zacht); font-size:.8rem; background:var(--vlak); white-space:nowrap; }
 tbody th { font-weight:600; white-space:nowrap; }
 .acties a { display:block; white-space:nowrap; }
-/* De brede VM-tabel: waarde en markering blijven op één regel. */
+/* De brede VM-tabel: een waarde blijft op één regel. */
 .compact td { white-space:nowrap; }
 .compact th, .compact td { padding-left:.5rem; padding-right:.5rem; }
 .compact .ruim { white-space:normal; }
-.compact .uitleg.ruim { min-width:6rem; }
-.velden { max-width:52rem; margin-bottom:.75rem; border-top:1px solid var(--rand); }
+.velden { max-width:52rem; margin-bottom:.75rem; }
 .velden th { width:16rem; font-weight:500; color:var(--zacht); }
 .formulier { max-width:52rem; display:grid; grid-template-columns:1fr 1fr; gap:1rem 1.5rem; }
 .formulier > :not(.veld) { grid-column:1/-1; margin:0; }
@@ -57,6 +60,7 @@ input, select { font:inherit; width:100%; padding:.45rem .6rem; border:1px solid
 input[type="checkbox"] { width:auto; margin-right:.3rem; accent-color:var(--accent); }
 .keuzes { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; }
 input:hover, select:hover { border-color:var(--tekst); }
+[aria-invalid="true"], [aria-invalid="true"]:hover, .fout { border-color:var(--gevaar); box-shadow:0 0 0 1px var(--gevaar); }
 ::placeholder { color:var(--tekst); opacity:1; }
 .uitleg, .toelichting { font-size:.84rem; color:var(--zacht); margin:0; }
 .knoppen { display:flex; gap:.75rem; align-items:center; margin:1rem 0; }
@@ -80,8 +84,6 @@ button.link { background:none; border:0; padding:0; color:var(--accent); }
 .bevindingen li { padding:.15rem 0; font-size:.9rem; }
 .niveau-F strong { color:var(--gevaar); } .niveau-O strong { color:var(--info); } .niveau-W strong { color:var(--waarschuwing); }
 .label { display:inline-block; padding:0 .4rem; border-radius:99px; font-size:.72rem; font-weight:600; text-decoration:none; cursor:help; }
-.label-a { background:#eef0f3; color:var(--zacht); }
-.label-h { background:#ffe6dc; color:#9f2700; }
 .label-w { background:#fff1c2; color:var(--waarschuwing); }
 .paginering { display:flex; gap:1rem; margin:1rem 0; }
 .visueel-verborgen { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }

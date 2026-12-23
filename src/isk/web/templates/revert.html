@@ -3,8 +3,8 @@
 {% block content %}
 <h1>{{ r.veldnaam }} van {{ r.naam }} terugzetten naar afgeleide waarde</h1>
 <table class="velden"><tbody>
-  <tr><th scope="row">Nu (handmatig)</th><td>{{ r.huidig or '(leeg)' }}</td></tr>
-  <tr><th scope="row">Wordt (automatisch)</th><td>{{ r.afgeleid or '(leeg)' }}</td></tr>
+  <tr><th scope="row">Nu (handmatig)</th><td>{{ r.huidig }}</td></tr>
+  <tr><th scope="row">Wordt (automatisch)</th><td>{{ r.afgeleid }}</td></tr>
 </tbody></table>
 <p>Het veld wordt daarna weer automatisch bijgewerkt.</p>
 <form method="post">

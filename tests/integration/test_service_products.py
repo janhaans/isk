@@ -1,12 +1,15 @@
 """Productservice: aanmaken, wijzigen en raadplegen (FR-001 t/m FR-011, FR-133, FR-134)."""
 
+from dataclasses import replace
+
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from isk.domain.codes import Niveau, VeldStatusCode
 from isk.domain.derivation.tenant import GEEN
-from isk.persistence.models import AuditLog, Isk, ProductRegelversie
+from isk.persistence.db import transaction
+from isk.persistence.models import AuditLog, Isk, Product, ProductRegelversie, Veldstatus
 from isk.services.context import Actor
 from isk.services.errors import (
     ConflictError,
@@ -33,6 +36,18 @@ def _regels(bevindingen: object) -> set[tuple[str, Niveau]]:
     return {(b.regel, b.niveau) for b in bevindingen}  # type: ignore[attr-defined]
 
 
+def _zonder_tenant(factory: sessionmaker[Session], code: str) -> None:
+    """Een product van vóór besluit 1.15 kan nog zonder Tenant_AP zijn opgeslagen."""
+    with transaction(factory) as session:
+        product = session.scalars(select(Product).filter_by(product_code=code)).one()
+        product.tenant_ap_id = None
+        session.execute(
+            delete(Veldstatus).where(
+                Veldstatus.entiteit_type == "product", Veldstatus.entiteit_id == product.id
+            )
+        )
+
+
 def _fouten(exc: pytest.ExceptionInfo[ValidationFailedError]) -> set[str]:
     return {b.regel for b in exc.value.bevindingen}
 
@@ -46,7 +61,7 @@ def test_fr001_fr002_product_aanmaken_met_isk_en_regelset(
     assert view.state.productnaam == "Actieve Donor Administratie"
     assert view.kavel == "Algemeen"
     assert view.tenant_ap == "10000083 VGA"
-    assert view.versie == "—"
+    assert view.versie == ""
     with seeded() as session:
         assert session.scalar(select(func.count()).select_from(Isk)) == 1
         assert session.scalar(select(func.count()).select_from(ProductRegelversie)) == 13
@@ -72,25 +87,15 @@ def test_dr002_kavel_met_een_tenant_kiest_die_automatisch(
 
 
 @pytest.mark.parametrize(
-    ("kavel", "ap", "ot", "teksten"),
+    ("kavel", "ap", "ot", "verwacht"),
     [
-        (None, None, None, ("— kies eerst een kavel —", "— volgt uit Tenant_AP —")),
-        (
-            "ALGEMEEN",
-            None,
-            None,
-            ("— automatisch: 10000083 VGA —", "— automatisch: 10000067 O/T —"),
-        ),
-        ("OLAV", None, None, ("— automatisch: 10000141 OLAV —", "— automatisch: 10000141 OLAV —")),
-        ("ADR", None, None, ("— kies een tenant —", "— volgt uit Tenant_AP —")),
-        ("ADR", "10000087", None, ("— kies een tenant —", "— automatisch: 10000067 O/T —")),
-        ("ALGEMEEN", GEEN, None, ("— automatisch: 10000083 VGA —", "— automatisch: geen —")),
-        (
-            "ALGEMEEN",
-            None,
-            GEEN,
-            ("— automatisch: 10000083 VGA —", "— automatisch: 10000067 O/T —"),
-        ),
+        (None, None, None, (None, None)),
+        ("ALGEMEEN", None, None, ("10000083 VGA", "10000067 O/T")),
+        ("OLAV", None, None, ("10000141 OLAV", "10000141 OLAV")),
+        ("ADR", None, None, (None, None)),
+        ("ADR", "10000087", None, (None, "10000067 O/T")),
+        ("ALGEMEEN", GEEN, None, ("10000083 VGA", "geen")),
+        ("ALGEMEEN", None, GEEN, ("10000083 VGA", "10000067 O/T")),
     ],
 )
 def test_fr005_fr022_formulier_toont_de_automatische_tenants(
@@ -98,10 +103,13 @@ def test_fr005_fr022_formulier_toont_de_automatische_tenants(
     kavel: str | None,
     ap: str | None,
     ot: str | None,
-    teksten: tuple[str, str],
+    verwacht: tuple[str | None, str | None],
 ) -> None:
     opties = form_options(seeded, ProductInvoer("", "", kavel, ap, tenant_ot=ot))
-    assert (opties.tenant_ap_leeg, opties.tenant_ot_leeg) == teksten
+    labels = [k.label if k else None for k in opties.automatisch.values()]
+    assert tuple(labels) == verwacht
+    leeg = {b.veld for b in opties.ontbreekt}
+    assert ("tenant_ap" in leeg) is (verwacht[0] is None and ap is None)
     assert opties.tenants[0].code == opties.tenants_ot[0].code == GEEN
 
 
@@ -141,10 +149,15 @@ def test_dr002_automatische_tenant_volgt_een_kavelwissel(
     assert get_product(seeded, "ada").tenant_ap == "10000083 VGA"
 
 
-def test_dr002_kavel_met_meerdere_tenants_laat_tenant_leeg_en_onvolledig(
+def test_dr002_fr063_kavel_met_meerdere_tenants_vraagt_om_een_keuze(
     seeded: sessionmaker[Session], invoerder: Actor
 ) -> None:
-    create_product(seeded, invoerder, ProductInvoer("Donor", "adr", "ADR"))
+    invoer = ProductInvoer("Donor", "adr", "ADR", "10000087")
+    with pytest.raises(ValidationFailedError, match="Tenant_AP is verplicht") as exc:
+        create_product(seeded, invoerder, replace(invoer, tenant_ap=None))
+    assert [b.veld for b in exc.value.bevindingen] == ["tenant_ap"]
+    create_product(seeded, invoerder, invoer)
+    _zonder_tenant(seeded, "adr")
     view = get_product(seeded, "adr")
     assert view.state.tenant_ap.waarde is None
     assert ("VR-016", Niveau.ONVOLLEDIG) in _regels(view.bevindingen)
@@ -367,7 +380,8 @@ def test_s01_overzicht_toont_producten_met_bevindingen_per_pagina(
     seeded: sessionmaker[Session], invoerder: Actor
 ) -> None:
     create_product(seeded, invoerder, ADA)
-    create_product(seeded, invoerder, ProductInvoer("Donor", "adr", "ADR"))
+    create_product(seeded, invoerder, ProductInvoer("Donor", "adr", "ADR", "10000087"))
+    _zonder_tenant(seeded, "adr")
     pagina = list_products(seeded)
     assert [r.product_code for r in pagina.rijen] == ["ada", "adr"]
     assert (pagina.rijen[1].blokkerend, pagina.rijen[1].kavel) == (1, "Actieve Donorregister")

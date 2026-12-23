@@ -29,8 +29,9 @@ def maak(factory: Fabriek, actor: Actor, *producten: ProductInvoer) -> None:
 
 
 def vm(factory: Fabriek, actor: Actor, code: str, naam: str, **velden: object) -> int:
-    """Voeg een VM toe en geef haar ID."""
-    invoer = VmInvoer(server_naam=naam, **velden)  # type: ignore[arg-type]
+    """Voeg een VM toe en geef haar ID; verplichte velden zonder afleiding krijgen een waarde."""
+    basis = {"beheer": "MANAGED", "os_versie": "22.04" if naam.startswith("LX") else "2022"}
+    invoer = VmInvoer(server_naam=naam, **{**basis, **velden})  # type: ignore[arg-type]
     return add_vm(factory, actor, code, invoer, versie_teller=teller(factory, code)).id
 
 

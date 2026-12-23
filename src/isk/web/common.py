@@ -1,7 +1,12 @@
 """Gedeelde hulpfuncties van de routes: sessiefabriek, formulierwaarden en knoppen."""
 
+from collections.abc import Iterable
+
 from flask import current_app, request
 from sqlalchemy.orm import Session, sessionmaker
+
+from isk.domain.codes import Niveau
+from isk.domain.validation.findings import Bevinding
 
 ACTIE_VERVERSEN = "verversen"
 """Knop of HTMX-verzoek dat alleen het formulier opnieuw opbouwt (FR-056); niets opslaan."""
@@ -30,6 +35,29 @@ def request_value(naam: str) -> str:
         De waarde, of een lege tekst.
     """
     return request.form.get(naam, request.args.get(naam, ""))
+
+
+def refused_before() -> bool:
+    """FR-063: is opslaan van dit formulier al eens geweigerd?
+
+    Zo blijft de rode rand staan als het formulier zichzelf bijwerkt, tot het veld is ingevuld.
+
+    Returns:
+        True na een geweigerde opslag.
+    """
+    return request.form.get("geweigerd") == "ja"
+
+
+def marked_fields(bevindingen: Iterable[Bevinding]) -> frozenset[str]:
+    """FR-063, §9.1: de velden die een rode rand krijgen.
+
+    Args:
+        bevindingen: De bevindingen bij het formulier.
+
+    Returns:
+        De velden met een Fout.
+    """
+    return frozenset(b.veld for b in bevindingen if b.niveau is Niveau.FOUT and b.veld)
 
 
 def int_value(naam: str) -> int:

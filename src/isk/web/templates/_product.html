@@ -1,16 +1,8 @@
-{# Kop met tabbladen van een product (S-03) en de markeringen van §9.1. #}
+{# Kop met tabbladen van een product (S-03). #}
 {% macro tabs(code, actief) %}
 <nav aria-label="Tabbladen" class="tabs"><ul>
   {% for sleutel, naam, eindpunt in [('algemeen', 'Algemeen', 'products.detail'), ('vms', "VM's", 'vms.index'), ('file_shares', 'File Shares', 'file_shares.index')] %}
   <li><a{% if sleutel == actief %} aria-current="page"{% endif %} href="{{ url_for(eindpunt, product_code=code) }}">{{ naam }}</a></li>
   {% endfor %}
 </ul></nav>
-{% endmacro %}
-
-{% macro markering(veld, volgt_uit, afgeleid=None) %}
-  {%- if veld.status.value == 'automatisch' -%}
-  <abbr class="label label-a" title="Automatisch ingevuld; volgt uit {{ volgt_uit }}">A</abbr>
-  {%- else -%}
-  <abbr class="label label-h" title="Handmatig overschreven; afgeleide waarde: {{ afgeleid or veld.afgeleide_waarde or '(leeg)' }}">H</abbr>
-  {%- endif -%}
 {% endmacro %}

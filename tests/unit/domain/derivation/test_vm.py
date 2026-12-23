@@ -18,6 +18,7 @@ from isk.domain.derivation.vm import (
     derive_server_naam,
     derive_tier,
     derive_tier_block_storage,
+    match_role_and_tier,
     normalize_volgnummer,
     platform_for_os,
 )
@@ -111,6 +112,35 @@ def test_dr006_tier_uit_alias(
     naam: str, tier: str, regelset: Regelset, refdata: ReferenceData
 ) -> None:
     assert derive_tier(naam, regelset, refdata) == tier
+
+
+@pytest.mark.parametrize(
+    ("alias", "tier"),
+    [("WEB", "FE"), ("APP", "BE"), ("DBS", "DB"), ("DBE", "REPORTING"), ("BAT", "BATCH")],
+)
+def test_dr006_rol_en_tier_bepalen_elkaar(alias: str, tier: str, refdata: ReferenceData) -> None:
+    ander = ("WEB", "FE") if alias != "WEB" else ("APP", "BE")
+    for gewijzigd in ("alias", None):
+        assert match_role_and_tier(alias, None, gewijzigd, refdata) == (alias, tier)
+    for gewijzigd in ("tier", None):
+        assert match_role_and_tier(None, tier, gewijzigd, refdata) == (alias, tier)
+    assert match_role_and_tier(alias, ander[1], "alias", refdata) == (alias, tier)
+    assert match_role_and_tier(ander[0], tier, "tier", refdata) == (alias, tier)
+
+
+def test_dr006_rol_of_tier_leegmaken_maakt_beide_leeg(refdata: ReferenceData) -> None:
+    assert match_role_and_tier(None, "FE", "alias", refdata) == (None, None)
+    assert match_role_and_tier("WEB", None, "tier", refdata) == (None, None)
+
+
+def test_dr006_zonder_laatste_keuze_blijft_een_tegenspraak_staan(refdata: ReferenceData) -> None:
+    assert match_role_and_tier("WEB", "BE", None, refdata) == ("WEB", "BE")  # VR-005 weigert dit
+
+
+def test_dr006_rol_zonder_tier_in_de_referentiedata_laat_de_tier_vrij(
+    refdata: ReferenceData,
+) -> None:
+    assert match_role_and_tier("XYZ", "BE", "tier", refdata) == ("XYZ", "BE")
 
 
 @pytest.mark.parametrize("naam", ["MS-XYZP-A01", "MSAPPPA01"])

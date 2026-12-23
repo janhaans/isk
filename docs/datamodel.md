@@ -42,7 +42,7 @@ Modellen: `src/isk/persistence/models/` (`base.py`, `refdata.py`, `system.py`, `
 4. **FR-100, volgorde van verwijderen.** Door `trg_isk_niet_zonder_product` worden `isk`, `isk_versie` en `isk_versie_pdf` via de cascade van `product` verwijderd, niet als aparte stap ervóór. De overige volgorde uit §6.5 blijft gelden (stap 1.3).
 5. **Optimistic locking.** `product.versie_teller` is de `version_id_col` van SQLAlchemy: elke wijziging van de productrij verhoogt hem en een verouderde teller geeft `StaleDataError` (NFR-021). De servicelaag raakt bij elke wijziging van het aggregaat de productrij aan (stap 1.4).
 6. **Hoofdletterongevoelig uniek.** `gebruiker.gebruikersnaam` (A-17) en `file_share.file_share` (§6.3.5) hebben collatie `NOCASE`. `vm.server_naam` is gewoon uniek: de naam wordt in hoofdletters opgeslagen (NC-01).
-7. **Verplichtheid.** Velden die alleen voor definitief verplicht zijn (D in §6.3), zoals `vm.tier_id`, `vm.os_id` en `database.database_naam`, mogen leeg zijn; de controle is VR-016 (FR-063).
+7. **Verplichtheid.** Velden die bij het opslaan door de gebruiker verplicht zijn (D in §6.3), zoals `vm.tier_id`, `vm.os_id` en `database.database_naam`, mogen leeg zijn; de controle is VR-016 (FR-063).
 8. **`naamgevingsregel_versie`** heeft alleen `aangemaakt_op` en `aangemaakt_door` (onveranderlijk). `audit_log` heeft geen standaardkolommen en geen FK naar `product` (A-21).
 9. **Geen cascade** op `availability_group.database_id`: de servicelaag verwijdert een AG vóór zijn database (FR-030, FR-100).
 

@@ -1,15 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ view.state.product_code }}{% endblock %}
-{% from "_product.html" import tabs, markering %}
-{% macro terugzetten(veld) %}
-  {% if g.actor.has_role(rollen.INVOERDER) and view.state[veld].status.value == 'overschreven' %}
-  <a class="uitleg" href="{{ url_for('products.revert', product_code=view.state.product_code, veld=veld) }}">Terugzetten</a>
-  {% endif %}
-{% endmacro %}
+{% from "_product.html" import tabs %}
 {% block content %}
 <div class="paginakop">
   <h1>{{ view.state.product_code }} — {{ view.state.productnaam }}</h1>
-  <p>Laatste versie: {{ view.versie }}</p>
+  {% if view.versie %}<p>Laatste versie: {{ view.versie }}</p>{% endif %}
 </div>
 <div class="knoppen">
   {% if g.actor.has_role(rollen.INVOERDER) %}
@@ -27,14 +22,12 @@
       <tr><th scope="row">Productnaam</th><td>{{ view.state.productnaam }}</td></tr>
       <tr><th scope="row">Product_code</th><td>{{ view.state.product_code }}</td></tr>
       <tr><th scope="row">Kavel</th><td>{{ view.kavel }}</td></tr>
-      <tr><th scope="row">Tenant_AP</th><td>{{ view.tenant_ap or '(leeg)' }} {{ markering(view.state.tenant_ap, 'de kavel') }}{{ terugzetten('tenant_ap') }}</td></tr>
-      <tr><th scope="row">Tenant_OT</th><td>{{ view.tenant_ot or '(leeg)' }} {{ markering(view.state.tenant_ot, 'Tenant_AP') }}{{ terugzetten('tenant_ot') }}
-        {% if not view.tenant_ot and not view.tenant_ap %}<span class="uitleg">Wacht op: Tenant_AP</span>{% endif %}</td></tr>
-      <tr><th scope="row">Kubernetes_cluster_OTA</th><td>{{ view.kubernetes_cluster_ota or '(geen)' }}</td></tr>
-      <tr><th scope="row">Kubernetes_cluster_P</th><td>{{ view.kubernetes_cluster_p or '(geen)' }}</td></tr>
+      <tr><th scope="row">Tenant_AP</th><td>{{ view.tenant_ap }}</td></tr>
+      <tr><th scope="row">Tenant_OT</th><td>{{ view.tenant_ot }}</td></tr>
+      <tr><th scope="row">Kubernetes_cluster_OTA</th><td>{{ view.kubernetes_cluster_ota }}</td></tr>
+      <tr><th scope="row">Kubernetes_cluster_P</th><td>{{ view.kubernetes_cluster_p }}</td></tr>
     </tbody>
   </table>
-  <p class="toelichting">A = automatisch afgeleid, H = handmatig overschreven.</p>
   <p class="toelichting">Aangemaakt op {{ view.product.aangemaakt_op | datumtijd }} door {{ view.aangemaakt_door }};
     gewijzigd op {{ view.product.gewijzigd_op | datumtijd }} door {{ view.gewijzigd_door }}.</p>
 </section>

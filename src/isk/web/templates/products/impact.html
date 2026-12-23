@@ -7,7 +7,7 @@
 {% if impact.afgeleid_wijzigt %}
 <div class="tabel"><table>
   <thead><tr><th scope="col">Veld</th><th scope="col">Nu</th><th scope="col">Wordt</th></tr></thead>
-  <tbody>{% for r in impact.afgeleid_wijzigt %}<tr><td>{{ r.veld }}</td><td>{{ r.huidig or '(leeg)' }}</td><td>{{ r.nieuw or '(leeg)' }}</td></tr>{% endfor %}</tbody>
+  <tbody>{% for r in impact.afgeleid_wijzigt %}<tr><td>{{ r.veld }}</td><td>{{ r.huidig }}</td><td>{{ r.nieuw }}</td></tr>{% endfor %}</tbody>
 </table></div>
 {% else %}<p>Geen.</p>{% endif %}
 <h2>Overschreven waarden die blijven staan</h2>

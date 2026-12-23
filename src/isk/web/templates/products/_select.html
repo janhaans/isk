@@ -1,15 +1,27 @@
-{# `bijwerken`: het formulier na een keuze met HTMX opnieuw opbouwen (FR-056). #}
-{% macro select(naam, label, keuzes, gekozen, leeg='— geen —', beschrijving=None, bijwerken=False) %}
+{# Rode rand voor een verplicht of onjuist veld na een geweigerde opslag (§9.1). #}
+{% macro rood_als(fout) %}{% if fout %} aria-invalid="true"{% endif %}{% endmacro %}
+
+{# `bijwerken`: het formulier na een keuze met HTMX opnieuw opbouwen (FR-056).
+   `automatisch`: de keuze die geldt zolang de gebruiker niets anders kiest. Die staat gewoon in de
+   lijst, met een lege code: zo blijft de waarde automatisch (FR-024). `terugzetten`: webadres om
+   een handmatige waarde los te laten. #}
+{% macro select(naam, label, keuzes, gekozen, beschrijving=None, bijwerken=False, automatisch=None, fout=False, terugzetten=None) %}
+{% set auto = automatisch.code if automatisch and automatisch.code != gekozen else None %}
 <div class="veld">
   <label for="{{ naam }}">{{ label }}</label>
-  <select id="{{ naam }}" name="{{ naam }}"{% if beschrijving %} aria-describedby="{{ naam }}-uitleg"{% endif %}{% if bijwerken %} hx-post="{{ request.path | urlencode }}"{% endif %}>
-    {% if leeg is not none %}<option value="">{{ leeg }}</option>{% endif %}
+  <select id="{{ naam }}" name="{{ naam }}"{% if beschrijving %} aria-describedby="{{ naam }}-uitleg"{% endif %}{% if bijwerken %} hx-post="{{ request.path | urlencode }}"{% endif %}{{ rood_als(fout) }}>
+    {% if auto is none or auto not in keuzes | map(attribute='code') %}<option value="">{{ automatisch.label if auto }}</option>{% endif %}
     {% for k in keuzes %}
-    <option value="{{ k.code }}"{% if k.code == gekozen %} selected{% endif %}>{{ k.label }}</option>
+    <option value="{{ k.code if k.code != auto }}"{% if k.code == (gekozen or auto) %} selected{% endif %}>{{ k.label }}</option>
     {% endfor %}
   </select>
   {% if beschrijving %}<p class="uitleg" id="{{ naam }}-uitleg">{{ beschrijving }}</p>{% endif %}
+  {% if terugzetten %}{{ terugzetten_link(terugzetten, label) }}{% endif %}
 </div>
+{% endmacro %}
+
+{% macro terugzetten_link(pad, label) %}
+<p class="uitleg"><a href="{{ pad }}">Terugzetten<span class="visueel-verborgen"> van {{ label }}</span></a></p>
 {% endmacro %}
 
 {# Vangnet zonder JavaScript (§9.1). Niet in een HTMX-antwoord: een verborgen knop zou daar de

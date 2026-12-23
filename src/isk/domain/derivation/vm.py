@@ -20,6 +20,7 @@ class ServerNameDerivation:
         vrij_volgnummer: Het laagste vrije volgnummer, als hulp bij het invullen.
         voorlopig: De naam met volgnummer 0, om de andere velden alvast af te leiden.
         melding: Waarom er geen naam is te maken, indien van toepassing.
+        ontbreekt: De velden die de gebruiker daarvoor nog moet invullen.
     """
 
     server_naam: str | None = None
@@ -27,6 +28,7 @@ class ServerNameDerivation:
     vrij_volgnummer: str | None = None
     voorlopig: str | None = None
     melding: str | None = None
+    ontbreekt: tuple[str, ...] = ()
 
 
 def normalize_volgnummer(tekst: str | None, cijfers: int) -> str | None:
@@ -110,6 +112,32 @@ def derive_tier(server_naam: str, regelset: Regelset, refdata: ReferenceData) ->
     parts = parse_server_name(server_naam, regelset.server_naam)
     rol = refdata.serverrollen.get(parts.alias) if parts else None
     return rol.tier if rol else None
+
+
+def match_role_and_tier(
+    alias: str | None, tier: str | None, gewijzigd: str | None, refdata: ReferenceData
+) -> tuple[str | None, str | None]:
+    """DR-006: houd rol en Tier bij elkaar; bij elke rol hoort één Tier en omgekeerd (RD-06).
+
+    Args:
+        alias: De gekozen rol.
+        tier: De gekozen Tier.
+        gewijzigd: Het laatst gekozen veld (`alias` of `tier`); dat bepaalt het andere. Is het
+            geen van beide, dan wordt alleen een leeg veld ingevuld.
+        refdata: Actuele referentiedata (serverrollen).
+
+    Returns:
+        De rol en de Tier. Een rol zonder Tier in de referentiedata laat de Tier staan.
+    """
+    rol = refdata.serverrollen.get(alias or "")
+    if alias and (rol is None or rol.tier is None):
+        return alias, tier
+    if gewijzigd == "alias" or (gewijzigd != "tier" and tier is None):
+        return alias, rol.tier if rol else None
+    if gewijzigd == "tier" or alias is None:
+        rollen = [r.alias for r in refdata.serverrollen.values() if tier and r.tier == tier]
+        return rollen[0] if len(rollen) == 1 else None, tier
+    return alias, tier
 
 
 def derive_omgeving(server_naam: str, regelset: Regelset) -> Omgeving | None:

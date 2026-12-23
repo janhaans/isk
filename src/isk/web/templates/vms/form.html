@@ -1,24 +1,28 @@
 {% extends "base.html" %}
-{% from "products/_select.html" import select, bijwerk_attributen, bijwerk_knop %}
+{% from "products/_select.html" import select, rood_als, terugzetten_link, bijwerk_attributen, bijwerk_knop %}
 {% from "_koppelen.html" import koppel_voorstel, koppel_formulier %}
 {% block title %}{{ 'VM wijzigen' if f.vm_id else 'VM toevoegen' }}{% endblock %}
+{% macro terugzetten(veld) %}
+{%- if veld in f.terug_te_zetten %}{{ url_for('vms.revert', product_code=f.product_code, object_id=f.vm_id, veld=veld) }}{% endif -%}
+{% endmacro %}
 {% macro afleidbaar(veld, label) %}
 {% if veld in f.vast %}{{ vast(label, f.labels[veld]) }}{% else %}
 {{ select(veld, label, f.keuzelijsten[veld], f.invoer.keuze(veld),
-          '— automatisch: ' ~ (f.afgeleid[veld] or '(leeg)') ~ ' —', f.wacht_op[veld], bijwerken=True) }}
+          f.wacht_op[veld], bijwerken=True, automatisch=f.automatisch[veld], fout=veld in rood, terugzetten=terugzetten(veld)) }}
 {% endif %}
 {% endmacro %}
 {% macro vast(label, waarde) %}
-<p class="veld"><strong>{{ label }}</strong>: {{ waarde or '(leeg)' }}</p>
+<p class="veld"><strong>{{ label }}</strong>: {{ waarde }}</p>
 {% endmacro %}
 {% block content %}
 <h1>{{ f.product_code }} — {{ 'VM wijzigen' if f.vm_id else 'VM toevoegen' }}</h1>
 {% if f.producten | length > 1 %}
 <p class="melding melding-waarschuwing">Deze VM wordt gedeeld door {{ f.producten | join(', ') }}. Een wijziging geldt voor al deze producten.</p>
 {% endif %}
-<form method="post" class="formulier" id="formulier" {{ bijwerk_attributen() }}>
+<form method="post" class="formulier" id="formulier" novalidate {{ bijwerk_attributen() }}>
   {% with bevindingen=fouten, kop='Opslaan is niet gelukt' %}{% include "_bevindingen.html" %}{% endwith %}
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if fouten %}<input type="hidden" name="geweigerd" value="ja">{% endif %}
   <input type="hidden" name="versie_teller" value="{{ versie_teller or f.versie_teller }}">
   <input type="hidden" name="omgeving_tab" value="{{ f.invoer.gekozen_omgeving }}">
   <fieldset>
@@ -27,23 +31,25 @@
     {% if f.vm_id %}{{ vast('Server_naam', f.naam) }}{% endif %}
     {{ afleidbaar('os', 'OS') }}
     {% if not f.vm_id %}
-    {{ select('alias', 'Rol', f.keuzelijsten.alias, f.invoer.alias, '— kies —', bijwerken=True) }}
+    {{ select('alias', 'Rol', f.keuzelijsten.alias, f.invoer.alias, bijwerken=True, fout='alias' in rood) }}
     {% else %}
     {{ vast('Rol', f.labels.alias) }}
     {% endif %}
-    {{ afleidbaar('tier', 'Tier') }}
+    {% if 'tier' in f.vast %}{{ vast('Tier', f.labels.tier) }}{% else %}
+    {{ select('tier', 'Tier', f.keuzelijsten.tier, f.state.tier.waarde, f.wacht_op.tier or 'Rol en Tier horen bij elkaar: kies je de een, dan volgt de ander.', bijwerken=True, fout='tier' in rood) }}
+    {% endif %}
     {{ afleidbaar('omgeving', 'Omgeving') }}
     {% if not f.vm_id %}
     <div class="veld">
       <label for="volgnummer">Volgnummer</label>
-      <input id="volgnummer" name="volgnummer" inputmode="numeric" autocomplete="off" value="{{ f.invoer.volgnummer or '' }}"
+      <input id="volgnummer" name="volgnummer" inputmode="numeric" autocomplete="off" value="{{ f.invoer.volgnummer or '' }}"{{ rood_als('volgnummer' in rood) }}
              aria-describedby="volgnummer-uitleg" hx-post="{{ request.path | urlencode }}" hx-trigger="change">
       <p class="uitleg" id="volgnummer-uitleg">{% if f.opbouw.vrij_volgnummer %}Eerstvolgende vrije nummer: {{ f.opbouw.vrij_volgnummer }}.{% else %}Vul zelf in; de applicatie controleert of het nummer vrij is.{% endif %}</p>
     </div>
     <div class="veld">
       <label for="server_naam">Server_naam</label>
-      <input id="server_naam" name="server_naam" maxlength="30" value="{{ f.invoer.server_naam }}"
-             placeholder="— automatisch: {{ f.opbouw.server_naam or '(leeg)' }} —"
+      <input id="server_naam" name="server_naam" maxlength="30" value="{{ f.invoer.server_naam }}"{{ rood_als('server_naam' in rood) }}
+             placeholder="{{ f.opbouw.server_naam or '' }}"
              aria-describedby="server_naam-uitleg" hx-post="{{ request.path | urlencode }}" hx-trigger="change">
       <p class="uitleg" id="server_naam-uitleg">{{ (f.opbouw.melding ~ '.') if f.opbouw.melding and not f.invoer.server_naam else '' }} Typ zelf een naam om af te wijken; dat mag, met een waarschuwing.</p>
     </div>
@@ -57,23 +63,24 @@
   {% if f.naam and not f.bevindingen and not f.bestaand %}<p class="uitleg">✓ De naam voldoet aan de naamgevingsconventie.</p>{% endif %}
   {{ bijwerk_knop('Formulier bijwerken') }}
   <fieldset>
-    <legend>Afgeleide velden (automatisch of handmatig)</legend>
+    <legend>Tenant, domein en opslag</legend>
     {{ afleidbaar('tenant', 'Tenant') }}
     <div class="veld">
       <label for="ad_domain">AD_domain</label>
       <input id="ad_domain" name="ad_domain" maxlength="10" value="{{ f.invoer.keuze('ad_domain') or '' }}"
-             placeholder="— automatisch: {{ f.afgeleid.ad_domain or '(leeg)' }} —" aria-describedby="ad_domain-uitleg">
-      <p class="uitleg" id="ad_domain-uitleg">{{ f.wacht_op.ad_domain or 'Typ een waarde om af te wijken; maak het veld leeg voor automatisch.' }}</p>
+             placeholder="{{ f.automatisch.ad_domain.label if f.automatisch.ad_domain }}"{{ rood_als('ad_domain' in rood) }} aria-describedby="ad_domain-uitleg">
+      <p class="uitleg" id="ad_domain-uitleg">{{ f.wacht_op.ad_domain or 'Typ een waarde om af te wijken; maak het veld leeg voor de automatische waarde.' }}</p>
+      {% if 'ad_domain' in f.terug_te_zetten %}{{ terugzetten_link(terugzetten('ad_domain'), 'AD_domain') }}{% endif %}
     </div>
     {{ afleidbaar('tier_block_storage', 'Tier_block_storage') }}
   </fieldset>
-  {{ select('os_versie', 'OS_versie', f.keuzelijsten.os_versie, f.invoer.os_versie, '— nog niet gekozen —', ('Alleen versies van ' ~ f.versies_van ~ '.') if f.versies_van else 'Kies eerst een OS; dan blijven alleen de passende versies over.') }}
-  {{ select('beheer', 'Beheer', f.keuzelijsten.beheer, f.invoer.beheer, '— nog niet gekozen —') }}
+  {{ select('os_versie', 'OS_versie', f.keuzelijsten.os_versie, f.invoer.os_versie, ('Alleen versies van ' ~ f.versies_van ~ '.') if f.versies_van else 'Kies eerst een OS; dan blijven alleen de passende versies over.', bijwerken=fouten, fout='os_versie' in rood) }}
+  {{ select('beheer', 'Beheer', f.keuzelijsten.beheer, f.invoer.beheer, bijwerken=fouten, fout='beheer' in rood) }}
   <div class="veld">
     <label for="vlan">VLAN</label>
-    <input id="vlan" name="vlan" maxlength="100" value="{{ f.invoer.vlan or '' }}">
+    <input id="vlan" name="vlan" maxlength="100" value="{{ f.invoer.vlan or '' }}"{{ rood_als('vlan' in rood) }}>
   </div>
-  <p>IP: — (koppeling Zabbix on hold)</p>
+  <p>IP: —</p>
   <div class="knoppen">
     <button type="submit" name="actie" value="opslaan">Opslaan</button>
     <a href="{{ url_for('vms.index', product_code=f.product_code, omgeving_tab=f.invoer.gekozen_omgeving) }}">Annuleren</a>
