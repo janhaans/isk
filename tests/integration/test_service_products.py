@@ -122,7 +122,6 @@ def test_fr005_fr063_product_zonder_tenant_is_compleet(
     assert (view.tenant_ap, view.tenant_ot) == ("geen", "geen")
     assert (view.state.tenant_ap.waarde, view.state.tenant_ot.waarde) == (None, None)
     assert view.bevindingen == ()
-    assert list_products(seeded).rijen[0].tenant_ap == "geen"
     assert current_input(view.state) == invoer
     revert_tenant(seeded, invoerder, "k8s", "tenant_ap", versie_teller=1)
     view = get_product(seeded, "k8s")

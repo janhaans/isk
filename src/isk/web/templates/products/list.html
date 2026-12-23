@@ -13,7 +13,7 @@
   <thead>
     <tr>
       <th scope="col">Code</th><th scope="col">Productnaam</th><th scope="col">Kavel</th>
-      <th scope="col">Tenant_AP</th><th scope="col">Versie</th>
+      <th scope="col">Versie</th>
       <th scope="col"><abbr title="Waarschuwingen">!</abbr></th>
       <th scope="col"><abbr title="Fouten en onvolledig">X</abbr></th>
     </tr>
@@ -22,7 +22,7 @@
     {% for r in pagina.rijen %}
     <tr>
       <td><a href="{{ url_for('products.detail', product_code=r.product_code) }}">{{ r.product_code }}</a></td>
-      <td>{{ r.productnaam }}</td><td>{{ r.kavel }}</td><td>{{ r.tenant_ap }}</td>
+      <td>{{ r.productnaam }}</td><td>{{ r.kavel }}</td>
       <td>{{ r.versie }}</td><td>{{ r.waarschuwingen }}</td><td>{{ r.blokkerend }}</td>
     </tr>
     {% endfor %}

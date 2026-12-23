@@ -17,7 +17,10 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 ### Gewijzigd — Stap 1.4
 
-- Rol en Tier volgen elkaar op het formulier "VM toevoegen": WEB–FE, APP–BE, DBS–DB, DBE–Reporting, BAT–Batch (DR-006, FR-041, PRD 1.15). Een Tier die niet bij de rol past, wordt geweigerd (VR-005); een opgeslagen VM houdt haar Tier.
+- Rol is geen invoerveld meer op het formulier "VM toevoegen": de gebruiker kiest de Tier en de rol volgt daaruit, FE–WEB, BE–APP, DB–DBS, Reporting–DBE, Batch–BAT (DR-006, FR-041, PRD 1.16). Een Tier die niet bij de rol in een getypte Server_naam past, wordt geweigerd (VR-005); een opgeslagen VM houdt haar Tier.
+- Rustiger VM-formulier: het kader "Tenant, domein en opslag", IP en de teksten bij Volgnummer, Server_naam, AD_domain en OS_versie zijn weg (FR-022, FR-045, PRD 1.16).
+- Invoervelden zijn even groot en uitgelijnd; een kader in een formulier is heel lichtgrijs (§9.1, PRD 1.16).
+- Het productoverzicht toont Tenant_AP niet meer; die staat op het tabblad Algemeen (S-01, PRD 1.16).
 - Een leeg verplicht veld krijgt bij het opslaan een rode rand en opslaan lukt pas als het een waarde heeft (FR-063, VR-016, PRD 1.15). Dat geldt voor producten, VM's en File Shares; alle lege velden worden tegelijk gemeld.
 - Velden tonen alleen hun waarde: de markeringen A en H, "(leeg)" en "automatisch: ..." zijn weg, en IP toont "—" (§9.1, FR-045, PRD 1.15). "Terugzetten" staat nu op het wijzigformulier (FR-027).
 - Tabellen hebben ook lijnen tussen de kolommen (§9.1).
@@ -53,7 +56,7 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 ### Handmatige teststappen — Stap 1.4
 
 1. `uv run isk db upgrade`, `uv run isk serve --dev`, aanmelden als beheerder, product `tstada` (Algemeen, 10000083 VGA) en `tstuzi` (ZorgTSP (UZI), 10000111) aanmaken.
-2. `tstada` → VM's → P → "VM toevoegen": OS Windows, rol DBS, volgnummer 91 → Server_naam `MS-DBSP-A91` → OS_versie 2022, Beheer Managed → Opslaan → DB, MSP, 10000083 (A). Nogmaals met volgnummer 91 → geweigerd: niet vrij.
+2. `tstada` → VM's → P → "VM toevoegen": OS Windows, Tier DB, volgnummer 91 → Server_naam `MS-DBSP-A91` → OS_versie 2022, Beheer Managed → Opslaan → DB, MSP, 10000083 (A). Nogmaals met volgnummer 91 → geweigerd: niet vrij.
 3. "Wijzigen": Server_naam, OS, rol, Tier en omgeving staan er als tekst. Tier_block_storage Tier2 → markering H → "Terugzetten" → bevestigen → Tier1 (A).
 4. Omgeving A kiezen en naam `MS-APPB-A01` toevoegen → opgeslagen in A met de beheerdomein-waarschuwing; hetzelfde voor `MS-DEVO-001`.
 5. `tstuzi` → "Bestaande VM koppelen" → zoeken op `DBS` → Koppelen → kolom Gedeeld toont beide producten; waarschuwing: verschillende tenants.

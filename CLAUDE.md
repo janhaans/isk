@@ -77,7 +77,7 @@ Deze regels lopen door het hele PRD; wie ze mist, bouwt het verkeerd.
   - een verwijzing naar iets dat niet bestaat of is gedeactiveerd, of naar een cluster van een ander product;
   - lege sleutelvelden, te lange tekst en een Product_code die niet in een webadres past (VR-001).
 - **Wat een VM bepaalt, ligt na opslaan vast** (FR-040, besluit 1.13): Server_naam, OS, rol, Tier en Omgeving zijn niet te wijzigen, ook niet automatisch; de rest wel. Dit is een uitzondering op Q-13 en AR-10.
-- **Rol en Tier zijn 1-op-1** (DR-006, besluit 1.15): WEB–FE, APP–BE, DBS–DB, DBE–Reporting, BAT–Batch. Op het formulier volgt de een de ander.
+- **Rol en Tier zijn 1-op-1** (DR-006, besluit 1.16): WEB–FE, APP–BE, DBS–DB, DBE–Reporting, BAT–Batch. De gebruiker kiest alleen de Tier; de rol volgt daaruit en is geen invoerveld.
 - **Een veld toont alleen zijn waarde** (§9.1, besluit 1.15): geen markering automatisch/handmatig en geen tekst bij een leeg veld. Een leeg verplicht veld krijgt na een geweigerde opslag een rode rand.
 - **Drie bevindingniveaus:** Fout (niet op te slaan), Onvolledig (een opgeslagen object mist een gegeven; alleen definitief publiceren geblokkeerd), Waarschuwing (niets geblokkeerd; bij definitief publiceren bewust bevestigen).
 - **Regelset per product.** Bij het aanmaken van een product worden de actuele versies van alle NC's en KT's vastgelegd. Een nieuwe conventieversie raakt bestaande producten nooit (FR-085). Versies van conventies zijn onveranderlijk: geen UPDATE of DELETE.

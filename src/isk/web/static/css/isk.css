@@ -1,6 +1,8 @@
 /* ISK-opmaak: eigen bestand (CSP 'self', NFR-016); contrast ≥ 4,5:1 en zichtbare focus (NFR-040).
    --oranje is alleen voor versiering: te licht voor tekst en knoppen; gebruik daar --accent. */
-:root { --tekst:#1f2328; --zacht:#5b6470; --rand:#e4e6ea; --tabelrand:#cfd4db; --veldrand:#868e99; --vlak:#f8f9fa; --oranje:#ff3e00; --accent:#c23000; --gevaar:#b42318; --waarschuwing:#7a5200; --info:#1d5fa8; --hoek:8px; }
+/* --inzet: ruimte tussen een kader en zijn velden. Het kader steekt evenveel uit, zodat de velden
+   erbinnen en eronder even breed zijn en op één lijn staan. */
+:root { --inzet:1.25rem; --tekst:#1f2328; --zacht:#5b6470; --rand:#e4e6ea; --tabelrand:#cfd4db; --veldrand:#868e99; --vlak:#f8f9fa; --oranje:#ff3e00; --accent:#c23000; --gevaar:#b42318; --waarschuwing:#7a5200; --info:#1d5fa8; --hoek:8px; }
 * { box-sizing:border-box; }
 body { margin:0; font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; font-size:15px; line-height:1.55; color:var(--tekst); background:#fff; }
 a { color:var(--accent); text-decoration:none; }
@@ -48,16 +50,18 @@ tbody th { font-weight:600; white-space:nowrap; }
 .velden th { width:16rem; font-weight:500; color:var(--zacht); }
 .formulier { max-width:52rem; display:grid; grid-template-columns:1fr 1fr; gap:1rem 1.5rem; }
 .formulier > :not(.veld) { grid-column:1/-1; margin:0; }
-fieldset { display:grid; grid-template-columns:1fr 1fr; gap:1rem 1.5rem; border:1px solid var(--rand); border-radius:var(--hoek); padding:1rem 1.25rem 1.25rem; }
-legend { font-weight:600; padding:0 .4rem; margin-left:-.4rem; }
+fieldset { display:grid; grid-template-columns:1fr 1fr; gap:1rem 1.5rem; border:1px solid var(--rand); border-radius:var(--hoek); padding:1rem var(--inzet) 1.25rem; background:var(--vlak); min-width:0; }
+.formulier > fieldset:not(.veld) { margin:0 calc(-1px - var(--inzet)); }
+/* float: de kop staat binnen het grijze vlak in plaats van op de rand. */
+legend { float:left; grid-column:1/-1; font-weight:600; padding:0; }
 fieldset > .uitleg { grid-column:1/-1; }
 .veld { display:flex; flex-direction:column; gap:.3rem; min-width:0; }
 p.veld { display:block; margin:0; }
 .veld label { font-weight:500; font-size:.9rem; }
 form > .veld { max-width:26rem; }
 .formulier > .veld { max-width:none; }
-input, select { font:inherit; width:100%; padding:.45rem .6rem; border:1px solid var(--veldrand); border-radius:6px; background:#fff; color:var(--tekst); }
-input[type="checkbox"] { width:auto; margin-right:.3rem; accent-color:var(--accent); }
+input, select { font:inherit; width:100%; height:2.5rem; padding:.45rem .6rem; border:1px solid var(--veldrand); border-radius:6px; background:#fff; color:var(--tekst); }
+input[type="checkbox"] { width:auto; height:auto; margin-right:.3rem; accent-color:var(--accent); }
 .keuzes { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; }
 input:hover, select:hover { border-color:var(--tekst); }
 [aria-invalid="true"], [aria-invalid="true"]:hover, .fout { border-color:var(--gevaar); box-shadow:0 0 0 1px var(--gevaar); }
@@ -87,4 +91,4 @@ button.link { background:none; border:0; padding:0; color:var(--accent); }
 .label-w { background:#fff1c2; color:var(--waarschuwing); }
 .paginering { display:flex; gap:1rem; margin:1rem 0; }
 .visueel-verborgen { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
-@media (max-width:640px) { .formulier, fieldset { grid-template-columns:1fr; } main, .kopbalk { padding-left:1rem; padding-right:1rem; } }
+@media (max-width:640px) { :root { --inzet:.75rem; } .formulier, fieldset { grid-template-columns:1fr; } main, .kopbalk { padding-left:1rem; padding-right:1rem; } }

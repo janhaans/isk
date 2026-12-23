@@ -11,6 +11,7 @@ from isk.domain.derivation.vm import (
     check_domein,
     derive_ad_domain,
     derive_alias,
+    derive_alias_from_tier,
     derive_domein,
     derive_omgeving,
     derive_os,
@@ -18,7 +19,6 @@ from isk.domain.derivation.vm import (
     derive_server_naam,
     derive_tier,
     derive_tier_block_storage,
-    match_role_and_tier,
     normalize_volgnummer,
     platform_for_os,
 )
@@ -118,29 +118,13 @@ def test_dr006_tier_uit_alias(
     ("alias", "tier"),
     [("WEB", "FE"), ("APP", "BE"), ("DBS", "DB"), ("DBE", "REPORTING"), ("BAT", "BATCH")],
 )
-def test_dr006_rol_en_tier_bepalen_elkaar(alias: str, tier: str, refdata: ReferenceData) -> None:
-    ander = ("WEB", "FE") if alias != "WEB" else ("APP", "BE")
-    for gewijzigd in ("alias", None):
-        assert match_role_and_tier(alias, None, gewijzigd, refdata) == (alias, tier)
-    for gewijzigd in ("tier", None):
-        assert match_role_and_tier(None, tier, gewijzigd, refdata) == (alias, tier)
-    assert match_role_and_tier(alias, ander[1], "alias", refdata) == (alias, tier)
-    assert match_role_and_tier(ander[0], tier, "tier", refdata) == (alias, tier)
+def test_dr006_rol_volgt_uit_de_tier(alias: str, tier: str, refdata: ReferenceData) -> None:
+    assert derive_alias_from_tier(tier, refdata) == alias
 
 
-def test_dr006_rol_of_tier_leegmaken_maakt_beide_leeg(refdata: ReferenceData) -> None:
-    assert match_role_and_tier(None, "FE", "alias", refdata) == (None, None)
-    assert match_role_and_tier("WEB", None, "tier", refdata) == (None, None)
-
-
-def test_dr006_zonder_laatste_keuze_blijft_een_tegenspraak_staan(refdata: ReferenceData) -> None:
-    assert match_role_and_tier("WEB", "BE", None, refdata) == ("WEB", "BE")  # VR-005 weigert dit
-
-
-def test_dr006_rol_zonder_tier_in_de_referentiedata_laat_de_tier_vrij(
-    refdata: ReferenceData,
-) -> None:
-    assert match_role_and_tier("XYZ", "BE", "tier", refdata) == ("XYZ", "BE")
+@pytest.mark.parametrize("tier", [None, "ONZIN"])
+def test_dr006_zonder_bekende_tier_is_er_geen_rol(tier: str | None, refdata: ReferenceData) -> None:
+    assert derive_alias_from_tier(tier, refdata) is None
 
 
 @pytest.mark.parametrize("naam", ["MS-XYZP-A01", "MSAPPPA01"])

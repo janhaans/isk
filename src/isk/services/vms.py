@@ -16,8 +16,8 @@ from isk.domain.conventions.server_name import normalize_server_name
 from isk.domain.derivation.vm import (
     ServerNameDerivation,
     derive_alias,
+    derive_alias_from_tier,
     derive_server_naam,
-    match_role_and_tier,
     normalize_volgnummer,
     platform_for_os,
 )
@@ -63,7 +63,7 @@ MAX_LENGTE = {"server_naam": 30, "vlan": 100, "ad_domain": 10}
 VELDNAMEN = {**VM_AFGELEID, "server_naam": "Server_naam", "vlan": "VLAN", "beheer": "Beheer"}
 AFLEIDBARE_VELDEN = VM_AFGELEID
 """Velden met de keuze automatisch of handmatig, voor het formulier (FR-024)."""
-NAAMDELEN = {"os": "OS", "alias": "Rol", "volgnummer": "Volgnummer"}
+NAAMDELEN = {"os": "OS", "tier": "Tier", "volgnummer": "Volgnummer"}
 """Wat de gebruiker invult om een Server_naam samen te stellen (DR-005)."""
 KEUZEVELDEN = ("omgeving", "tier", "os", "tier_block_storage", "tenant", "beheer")
 """Velden waarvan de handmatige waarde uit een referentielijst komt."""
@@ -75,10 +75,9 @@ class VmInvoer:
 
     Attributes:
         server_naam: Zelf getypte naam; leeg bij een nieuwe VM betekent samengesteld (DR-005).
-        alias: Rol voor de samengestelde naam (RD-06).
         volgnummer: Handmatig volgnummer voor de samengestelde naam (DR-005).
         gewijzigd: Het veld dat de gebruiker het laatst koos, als het formulier zichzelf
-            bijwerkt; bepaalt of de rol de Tier volgt of omgekeerd (DR-006).
+            bijwerkt; na een getypte Server_naam volgt de Tier uit die naam (DR-006).
         gekozen_omgeving: Omgeving van het tabblad; geldt zolang de gebruiker geen omgeving
             kiest en de naam er geen oplevert (DR-007).
         keuzes: Handmatige waarde per veld uit `VM_AFGELEID`.
@@ -88,7 +87,6 @@ class VmInvoer:
     """
 
     server_naam: str = ""
-    alias: str | None = None
     volgnummer: str | None = None
     gewijzigd: str | None = None
     gekozen_omgeving: str = Omgeving.O.value
@@ -136,8 +134,7 @@ class VmPage:
 class VmForm:
     """Alles wat het VM-formulier toont.
 
-    `versies_van` is het label van het OS waarvan de lijst OS_versie de versies toont, of None
-    zolang het OS onbekend is. `naam` is de getypte of anders de samengestelde Server_naam;
+    `naam` is de getypte of anders de samengestelde Server_naam;
     `opbouw` is leeg bij een bestaande VM, want haar naam wijzigt niet vanzelf (DR-005).
     `automatisch` is per veld de waarde die geldt zolang de gebruiker niets anders kiest.
     `ontbreekt` zijn de verplichte velden die nog leeg zijn (FR-063). `vast` zijn de velden van
@@ -160,7 +157,6 @@ class VmForm:
     ontbreekt: tuple[Bevinding, ...]
     bevindingen: tuple[Bevinding, ...]
     producten: tuple[str, ...]
-    versies_van: str | None
     vast: frozenset[str]
     terug_te_zetten: frozenset[str]
     bestaand: Gevonden | None
@@ -266,10 +262,15 @@ def _compose_name(
     if os and platform is None:
         melding = f"OS {_label(context.refs, 'os', os)} heeft geen platform in de referentiedata"
         return ServerNameDerivation(melding=melding)
+    tier = invoer.keuze("tier")
+    alias = derive_alias_from_tier(tier, context.refdata)
+    if tier and alias is None:
+        melding = f"Tier {_label(context.refs, 'tier', tier)} heeft geen rol in de referentiedata"
+        return ServerNameDerivation(melding=melding)
     cijfers = producten.regelset.server_naam.volgnummer_cijfers
     opbouw = derive_server_naam(
         platform,
-        invoer.alias,
+        alias,
         effectief.omgeving_code,
         producten.producten[0].kavel,  # een nieuwe VM heeft één product
         normalize_volgnummer(invoer.volgnummer, cijfers),
@@ -278,7 +279,7 @@ def _compose_name(
     )
     if opbouw.server_naam or opbouw.melding:
         return opbouw
-    delen = {"os": os, "alias": invoer.alias, "volgnummer": invoer.volgnummer}
+    delen = {"os": os, "tier": tier, "volgnummer": invoer.volgnummer}
     ontbreekt = tuple(veld for veld, waarde in delen.items() if not waarde)
     if not ontbreekt:
         return opbouw
@@ -327,8 +328,9 @@ def _missing(
         "beheer": state.beheer,
         "os_versie": state.os_versie,
     }
-    delen = () if invoer.server_naam else (v for v in opbouw.ontbreekt if v != "os")
-    return refuse_missing("vm", velden, [(veld, NAAMDELEN[veld]) for veld in delen])
+    zonder_nummer = not invoer.server_naam and "volgnummer" in opbouw.ontbreekt
+    extra = [("volgnummer", NAAMDELEN["volgnummer"])] if zonder_nummer else []
+    return refuse_missing("vm", velden, extra)
 
 
 def _tier_errors(
@@ -342,21 +344,17 @@ def _tier_errors(
     return (bevinding,) if bevinding else ()
 
 
-def _with_role_and_tier(
+def _with_tier(
     context: VmContext, producten: VmProducten, invoer: VmInvoer, huidig: VmState | None
 ) -> VmInvoer:
-    """DR-006: vul bij een nieuwe VM de Tier in bij de rol, of de rol bij de Tier."""
-    if huidig is not None:
-        return invoer
-    alias, tier = invoer.alias, invoer.keuze("tier")
+    """DR-006: neem bij een nieuwe VM de Tier over van de rol in een getypte Server_naam."""
     uit_naam = derive_alias(invoer.server_naam, producten.regelset)
-    if uit_naam and (invoer.gewijzigd == "server_naam" or not (alias or tier)):
-        rol = context.refdata.serverrollen.get(uit_naam)
-        # Kent de referentiedata de rol in de naam niet, dan kiest de gebruiker de Tier zelf.
-        alias, tier = (uit_naam, rol.tier) if rol else (None, tier)
-    else:
-        alias, tier = match_role_and_tier(alias, tier, invoer.gewijzigd, context.refdata)
-    return replace(invoer, alias=alias, keuzes={**(invoer.keuzes or {}), "tier": tier})
+    if huidig is not None or (invoer.keuze("tier") and invoer.gewijzigd != "server_naam"):
+        return invoer
+    rol = context.refdata.serverrollen.get(uit_naam or "")
+    if rol is None or rol.tier is None:
+        return invoer  # geen bekende rol in de naam: de gebruiker kiest de Tier zelf
+    return replace(invoer, keuzes={**(invoer.keuzes or {}), "tier": rol.tier})
 
 
 def _choice_errors(refs: VmRefs, invoer: VmInvoer, huidig: VmState | None) -> list[Bevinding]:
@@ -444,7 +442,7 @@ def _checked_state(
     fouten = [*_choice_errors(context.refs, invoer, huidig), *_text_errors(invoer)]
     if fouten:
         raise ValidationFailedError(fouten)
-    invoer = _with_role_and_tier(context, producten, invoer, huidig)
+    invoer = _with_tier(context, producten, invoer, huidig)
     opbouw = _compose_name(context, producten, invoer, huidig)
     state = _form_state(context, producten, invoer, huidig, opbouw)
     fouten = [
@@ -521,9 +519,7 @@ def _choice_lists(
         waarde = getattr(huidig, veld) if huidig else None
         return waarde.waarde if isinstance(waarde, Veld) else waarde
 
-    lijsten = {
-        veld: to_choices(refs.items(veld), huidige_code(veld)) for veld in (*KEUZEVELDEN, "alias")
-    }
+    lijsten = {veld: to_choices(refs.items(veld), huidige_code(veld)) for veld in KEUZEVELDEN}
     versies = _os_versions(refs, os, huidig)
     return {
         **lijsten,
@@ -579,7 +575,7 @@ def vm_form(
         ongeldig = {b.veld for b in _choice_errors(context.refs, invoer, huidig)}
         keuzes = {v: None if v in ongeldig else k for v, k in (invoer.keuzes or {}).items()}
         invoer = replace(invoer, keuzes=keuzes)
-        invoer = _with_role_and_tier(context, producten, invoer, huidig)
+        invoer = _with_tier(context, producten, invoer, huidig)
         if invoer.server_naam:
             # Bij een samengestelde naam blijven de keuzes staan: de naam hangt ervan af.
             invoer = _settled(context, producten, invoer, huidig)
@@ -614,7 +610,6 @@ def vm_form(
                 *(_name_findings(context, state, producten, huidig) if naam else ()),
             ),
             producten=producten.codes,
-            versies_van=_label(context.refs, "os", state.os.waarde) or None,
             vast=fixed_fields(huidig) if huidig else frozenset(),
             terug_te_zetten=_revertable(huidig) if huidig else frozenset(),
             bestaand=bestaand,

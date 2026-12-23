@@ -58,15 +58,12 @@ from isk.services.vms import (
 HAND, AUTO = VeldStatusCode.OVERSCHREVEN, VeldStatusCode.AUTOMATISCH
 
 
-def _nieuw(volgnummer: str | None, **velden: object) -> VmInvoer:
+def _nieuw(volgnummer: str | None, tier: str | None = "BE", **velden: object) -> VmInvoer:
     basis = VmInvoer(
-        alias="APP",
-        gekozen_omgeving="P",
-        keuzes={"os": "WINDOWS"},
-        beheer="MANAGED",
-        os_versie="2022",
+        gekozen_omgeving="P", keuzes={"os": "WINDOWS"}, beheer="MANAGED", os_versie="2022"
     )
-    return replace(basis, volgnummer=volgnummer, **velden)  # type: ignore[arg-type]
+    invoer = replace(basis, volgnummer=volgnummer, **velden)  # type: ignore[arg-type]
+    return replace(invoer, keuzes={**(invoer.keuzes or {}), "tier": tier})
 
 
 def test_us0202_dr005_naam_volgt_uit_de_keuzes_en_het_volgnummer(
@@ -106,8 +103,8 @@ def test_fr040_dr005_bezet_volgnummer_wordt_geweigerd(seeded: Fabriek, invoerder
         add_vm(seeded, invoerder, "tstada", _nieuw("01"), versie_teller=2)
     assert vm_namen(seeded) == {"MS-APPP-A01"}
     add_vm(seeded, invoerder, "tstada", _nieuw("02"), versie_teller=2)
-    andere_rol = vm_form(seeded, invoerder, "tstada", _nieuw("01", alias="WEB"))
-    assert andere_rol.bevindingen == ()  # vrij per combinatie van OS, rol, omgeving en kavel
+    andere_tier = vm_form(seeded, invoerder, "tstada", _nieuw("01", "FE"))
+    assert andere_tier.bevindingen == ()  # vrij per combinatie van OS, rol, omgeving en kavel
 
 
 @pytest.mark.parametrize("naam", ["", "ms-appp-a01"])
@@ -175,7 +172,7 @@ def test_dr005_os_zonder_platform_geeft_een_melding(seeded: Fabriek, invoerder: 
     maak(seeded, invoerder, ADA)
     with transaction(seeded) as session:
         session.add(Os(code="AIX", label="AIX", volgorde=9, actief=True))
-    invoer = VmInvoer(alias="APP", keuzes={"os": "AIX"})
+    invoer = VmInvoer(keuzes={"os": "AIX", "tier": "BE"})
     opbouw = vm_form(seeded, invoerder, "tstada", invoer).opbouw
     assert (opbouw.server_naam, opbouw.melding) == (
         None,
@@ -424,8 +421,8 @@ def test_fr056_fr090_os_versies_horen_bij_het_os_en_gedeactiveerd_blijft_zichtba
 @pytest.mark.parametrize(
     ("invoer", "os", "aantal"),
     [
-        (VmInvoer(keuzes={"os": "WINDOWS"}), "Windows", 3),  # nog geen rol, dus nog geen naam
-        (VmInvoer(keuzes={"os": "UBUNTU"}, alias="APP"), "Ubuntu", 2),
+        (VmInvoer(keuzes={"os": "WINDOWS"}), "Windows", 3),  # nog geen Tier, dus nog geen naam
+        (VmInvoer(keuzes={"os": "UBUNTU", "tier": "BE"}), "Ubuntu", 2),
         (VmInvoer("LX-APPO-A01"), "Ubuntu", 2),  # de naam bepaalt het OS
         (VmInvoer("MS-APPO-A01", keuzes={"os": "UBUNTU"}), "Ubuntu", 2),  # AR-10
     ],
@@ -438,14 +435,13 @@ def test_fr056_os_versie_toont_alleen_versies_van_het_os(
     with transaction(seeded) as session:
         verwacht = set(session.scalars(select(OsVersie.code).join(Os).where(Os.label == os)))
     versies = {k.code for k in formulier.keuzelijsten["os_versie"]}
-    assert (formulier.versies_van, versies, len(versies)) == (os, verwacht, aantal)
+    assert (versies, len(versies)) == (verwacht, aantal)
 
 
 def test_fr056_onbekend_os_toont_alle_versies_met_hun_os(seeded: Fabriek, invoerder: Actor) -> None:
     maak(seeded, invoerder, ADA)
     formulier = vm_form(seeded, invoerder, "tstada", VmInvoer("AFWIJKEND"))
     labels = [k.label for k in formulier.keuzelijsten["os_versie"]]
-    assert formulier.versies_van is None
     assert "2022 (Windows)" in labels
     assert any(label.endswith("(Ubuntu)") for label in labels)
 
@@ -643,7 +639,7 @@ def test_fr063_verplichte_velden_worden_allemaal_tegelijk_gemeld(
     seeded: Fabriek, invoerder: Actor
 ) -> None:
     maak(seeded, invoerder, ADA)
-    alles = {"os", "alias", "tier", "volgnummer", "beheer", "os_versie"}
+    alles = {"os", "tier", "volgnummer", "beheer", "os_versie"}
     leeg = vm_form(seeded, invoerder, "tstada", VmInvoer())
     assert {b.veld for b in leeg.ontbreekt} == alles
     with pytest.raises(ValidationFailedError) as exc:
@@ -654,50 +650,58 @@ def test_fr063_verplichte_velden_worden_allemaal_tegelijk_gemeld(
 
 
 @pytest.mark.parametrize(
-    ("keuze", "naam"),
+    ("tier", "naam"),
     [
-        (VmInvoer(alias="APP", gewijzigd="tier", keuzes={"tier": "FE"}), "MS-WEBP-A01"),
-        (VmInvoer(alias="APP", gewijzigd="alias", keuzes={"tier": "FE"}), "MS-APPP-A01"),
-        (VmInvoer(keuzes={"tier": "BATCH"}), "MS-BATP-A01"),
+        ("FE", "MS-WEBP-A01"),
+        ("BE", "MS-APPP-A01"),
+        ("DB", "MS-DBSP-A01"),
+        ("REPORTING", "MS-DBEP-A01"),
+        ("BATCH", "MS-BATP-A01"),
     ],
 )
-def test_dr006_rol_en_tier_volgen_elkaar_in_het_formulier(
-    seeded: Fabriek, invoerder: Actor, keuze: VmInvoer, naam: str
+def test_dr006_gekozen_tier_bepaalt_de_rol_in_de_naam(
+    seeded: Fabriek, invoerder: Actor, tier: str, naam: str
 ) -> None:
     maak(seeded, invoerder, ADA)
-    keuzes = {**(keuze.keuzes or {}), "os": "WINDOWS"}
-    invoer = replace(keuze, volgnummer="01", gekozen_omgeving="P", keuzes=keuzes)
-    formulier = vm_form(seeded, invoerder, "tstada", invoer)
-    assert (formulier.naam, formulier.invoer.alias) == (naam, naam[3:6])
-    assert formulier.bevindingen == ()
-    # Opslaan van wat het formulier toont: de Tier volgt uit de naam en is geen overschrijving.
-    invoer = replace(formulier.invoer, beheer="MANAGED", os_versie="2022")
-    add_vm(seeded, invoerder, "tstada", invoer, versie_teller=1)
-    assert rij(seeded, "tstada", "P", naam).state.tier.status is AUTO
+    formulier = vm_form(seeded, invoerder, "tstada", _nieuw("01", tier))
+    assert (formulier.naam, formulier.bevindingen) == (naam, ())
+    assert "alias" not in formulier.keuzelijsten  # rol is geen invoer (besluit 1.16)
+    # De Tier volgt ook uit de opgeslagen naam en is dus geen overschrijving.
+    add_vm(seeded, invoerder, "tstada", _nieuw("01", tier), versie_teller=1)
+    opgeslagen = rij(seeded, "tstada", "P", naam).state
+    assert (opgeslagen.tier.waarde, opgeslagen.tier.status) == (tier, AUTO)
 
 
-def test_vr005_tier_die_niet_bij_de_rol_hoort_wordt_geweigerd(
+def test_dr006_tier_zonder_rol_in_de_referentiedata_geeft_een_melding(
     seeded: Fabriek, invoerder: Actor
 ) -> None:
     maak(seeded, invoerder, ADA)
-    for invoer in (
-        _nieuw("01", keuzes={"os": "WINDOWS", "tier": "FE"}),
-        _nieuw(None, alias=None, server_naam="MS-APPP-A01", keuzes={"tier": "FE"}),
-    ):
-        formulier = vm_form(seeded, invoerder, "tstada", invoer)
-        assert [(b.regel, b.niveau) for b in formulier.bevindingen] == [("VR-005", Niveau.FOUT)]
-        with pytest.raises(ValidationFailedError, match="Tier FE past niet bij rol APP"):
-            add_vm(seeded, invoerder, "tstada", invoer, versie_teller=1)
+    with transaction(seeded) as session:
+        session.add(Tier(code="CACHE", label="Cache", volgorde=9, actief=True))
+    opbouw = vm_form(seeded, invoerder, "tstada", _nieuw("01", "CACHE")).opbouw
+    assert opbouw.melding == "Tier Cache heeft geen rol in de referentiedata"
 
 
-def test_dr006_getypte_naam_bepaalt_rol_en_tier(seeded: Fabriek, invoerder: Actor) -> None:
+def test_vr005_tier_die_niet_bij_de_getypte_naam_hoort_wordt_geweigerd(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    invoer = _nieuw(None, "FE", server_naam="MS-APPP-A01")
+    formulier = vm_form(seeded, invoerder, "tstada", invoer)
+    assert [(b.regel, b.niveau) for b in formulier.bevindingen] == [("VR-005", Niveau.FOUT)]
+    with pytest.raises(ValidationFailedError, match="Tier FE past niet bij rol APP"):
+        add_vm(seeded, invoerder, "tstada", invoer, versie_teller=1)
+
+
+def test_dr006_getypte_naam_bepaalt_de_tier(seeded: Fabriek, invoerder: Actor) -> None:
     maak(seeded, invoerder, ADA)
     invoer = _nieuw(None, server_naam="MS-WEBP-A05", gewijzigd="server_naam")
     formulier = vm_form(seeded, invoerder, "tstada", invoer)
-    assert (formulier.invoer.alias, formulier.state.tier.waarde) == ("WEB", "FE")
-    onbekend = vm_form(seeded, invoerder, "tstada", replace(invoer, server_naam="MS-XYZP-A05"))
-    assert (onbekend.invoer.alias, onbekend.state.tier.waarde) == (None, None)
-    assert "tier" in {b.veld for b in onbekend.ontbreekt}
+    assert formulier.state.tier.waarde == "FE"  # de Tier stond op BE
+    onbekend = _nieuw(None, None, server_naam="MS-XYZP-A05", gewijzigd="server_naam")
+    formulier = vm_form(seeded, invoerder, "tstada", onbekend)
+    assert formulier.state.tier.waarde is None
+    assert {b.veld for b in formulier.ontbreekt} == {"tier"}
 
 
 def test_vr005_opgeslagen_vm_met_andere_tier_blijft_te_wijzigen(

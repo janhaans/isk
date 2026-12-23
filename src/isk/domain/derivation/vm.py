@@ -114,30 +114,18 @@ def derive_tier(server_naam: str, regelset: Regelset, refdata: ReferenceData) ->
     return rol.tier if rol else None
 
 
-def match_role_and_tier(
-    alias: str | None, tier: str | None, gewijzigd: str | None, refdata: ReferenceData
-) -> tuple[str | None, str | None]:
-    """DR-006: houd rol en Tier bij elkaar; bij elke rol hoort één Tier en omgekeerd (RD-06).
+def derive_alias_from_tier(tier: str | None, refdata: ReferenceData) -> str | None:
+    """DR-006: leid bij een nieuwe VM de rol af uit de gekozen Tier (RD-06, besluit 1.16).
 
     Args:
-        alias: De gekozen rol.
         tier: De gekozen Tier.
-        gewijzigd: Het laatst gekozen veld (`alias` of `tier`); dat bepaalt het andere. Is het
-            geen van beide, dan wordt alleen een leeg veld ingevuld.
         refdata: Actuele referentiedata (serverrollen).
 
     Returns:
-        De rol en de Tier. Een rol zonder Tier in de referentiedata laat de Tier staan.
+        De rol, of None als er niet precies één rol bij de Tier hoort.
     """
-    rol = refdata.serverrollen.get(alias or "")
-    if alias and (rol is None or rol.tier is None):
-        return alias, tier
-    if gewijzigd == "alias" or (gewijzigd != "tier" and tier is None):
-        return alias, rol.tier if rol else None
-    if gewijzigd == "tier" or alias is None:
-        rollen = [r.alias for r in refdata.serverrollen.values() if tier and r.tier == tier]
-        return rollen[0] if len(rollen) == 1 else None, tier
-    return alias, tier
+    rollen = [r.alias for r in refdata.serverrollen.values() if tier and r.tier == tier]
+    return rollen[0] if len(rollen) == 1 else None
 
 
 def derive_omgeving(server_naam: str, regelset: Regelset) -> Omgeving | None:

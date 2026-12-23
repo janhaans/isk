@@ -48,19 +48,27 @@ def _tekst(antwoord: TestResponse) -> str:
 
 def test_us0202_naam_samenstellen_en_opslaan(client: FlaskClient) -> None:
     leeg = _tekst(client.get(f"{VMS}/nieuw?omgeving_tab=P"))
-    assert "<p>IP: —</p>" in leeg
-    assert "on hold" not in leeg
+    for weg in (
+        "IP:",
+        "on hold",
+        'id="alias"',
+        "Tenant, domein en opslag",
+        "Typ zelf",
+        "Kies eerst",
+    ):
+        assert weg not in leeg
+    for veld in ("volgnummer", "server_naam", "ad_domain", "os_versie"):
+        assert f'id="{veld}-uitleg"' not in leeg
     assert "aria-invalid" not in leeg
     assert "DFW" not in leeg
     assert 'id="platform"' not in leeg
     assert leeg.count(">Omgeving") == 1
-    assert "zijn na het opslaan niet meer te wijzigen" in leeg
+    assert "OS, Tier, Omgeving en Volgnummer zijn na het opslaan niet meer te wijzigen<" in leeg
     assert '<option value="" selected>Productie</option>' in leeg
     assert 'placeholder="MSP"' in leeg
-    keuze = {"os": "WINDOWS", "alias": "APP", "omgeving_tab": "P", "versie_teller": 1}
+    keuze = {"os": "WINDOWS", "tier": "BE", "omgeving_tab": "P", "versie_teller": 1}
     pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="verversen", **keuze))
-    assert "Eerstvolgende vrije nummer: 01." in pagina
-    assert "Wacht op: Volgnummer." in pagina
+    assert "Eerstvolgende vrije nummer" not in pagina
     assert "Overnemen" not in pagina
     keuze["volgnummer"] = "1"
     pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="verversen", **keuze))
@@ -98,7 +106,7 @@ def test_fr063_leeg_verplicht_veld_houdt_rode_rand_tot_het_is_ingevuld(
 ) -> None:
     keuze = {"os": "WINDOWS", "volgnummer": "1", "omgeving_tab": "P", "versie_teller": 1}
     pagina = _tekst(_post(client, f"{VMS}/nieuw", actie="opslaan", **keuze))
-    assert _rood(pagina) == {"alias", "tier", "beheer", "os_versie"}
+    assert _rood(pagina) == {"tier", "beheer", "os_versie"}
     assert "Beheer is verplicht." in pagina
     assert 'name="geweigerd" value="ja"' in pagina
     keuze |= {"geweigerd": "ja", "actie": "verversen", "beheer": "MANAGED", "tier": "FE"}
@@ -110,7 +118,7 @@ def test_fr063_leeg_verplicht_veld_houdt_rode_rand_tot_het_is_ingevuld(
         )
     )
     assert _rood(pagina) == {"os_versie"}
-    assert '<option value="WEB" selected>' in pagina
+    assert '<option value="FE" selected>' in pagina
     keuze |= {"os_versie": "2022"}
     assert _rood(_tekst(_post(client, f"{VMS}/nieuw", **keuze))) == set()
     keuze["actie"] = "opslaan"
@@ -151,7 +159,7 @@ def test_fr056_formulier_heeft_htmx_en_os_versies_volgen_het_os(client: FlaskCli
     versies = re.split(r'<select id="os_versie"', pagina)[1].split("</select>")[0]
     assert "24.04 LTS" in versies
     assert "2022" not in versies
-    assert "Alleen versies van Ubuntu" in pagina
+    assert "Alleen versies van" not in pagina
     assert f'hx-post="{VMS}/nieuw"' in pagina
     script = re.search(r'<script src="([^"]+)"', pagina)
     assert script
@@ -223,7 +231,7 @@ def test_fr042_koppelen_en_ontkoppelen_via_schermen(client: FlaskClient, seeded:
 def test_fr042_koppelen_vanuit_vm_toevoegen(client: FlaskClient, seeded: Fabriek) -> None:
     vm_id = vm(seeded, make_actor(seeded, Rol.INVOERDER), "tstdel", "MS-WEBO-A01")
     knop = f'form="koppelformulier" name="object_id" value="{vm_id}"'
-    keuze = {"os": "WINDOWS", "alias": "WEB", "omgeving_tab": "O", "versie_teller": 1}
+    keuze = {"os": "WINDOWS", "tier": "FE", "omgeving_tab": "O", "versie_teller": 1}
     vrij = _tekst(_post(client, f"{VMS}/nieuw", actie="verversen", volgnummer="02", **keuze))
     assert 'id="koppelvoorstel"' not in vrij
     bezet = _tekst(_post(client, f"{VMS}/nieuw", actie="verversen", volgnummer="01", **keuze))

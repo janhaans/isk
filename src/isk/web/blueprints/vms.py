@@ -70,7 +70,6 @@ def index(product_code: str) -> str:
 def _invoer() -> VmInvoer:
     return VmInvoer(
         server_naam=text_value("server_naam") or "",
-        alias=text_value("alias"),
         volgnummer=text_value("volgnummer"),
         gewijzigd=request.headers.get("HX-Trigger-Name"),
         gekozen_omgeving=_omgeving().value,

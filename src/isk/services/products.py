@@ -92,7 +92,6 @@ class ProductRow:
     product_code: str
     productnaam: str
     kavel: str
-    tenant_ap: str
     versie: str
     waarschuwingen: int
     blokkerend: int
@@ -321,7 +320,6 @@ def _row(
         product_code=state.product_code,
         productnaam=state.productnaam,
         kavel=_label(refdata, "kavel", state.kavel),
-        tenant_ap=state.tenant_ap.waarde or _tenant_text(refdata, state, "tenant_ap"),
         versie=_versie_text(session, product.id),
         waarschuwingen=count_by_level(bevindingen, Niveau.WAARSCHUWING),
         blokkerend=count_by_level(bevindingen, Niveau.FOUT)

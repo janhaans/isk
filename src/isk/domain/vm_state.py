@@ -358,8 +358,6 @@ def vm_waits_for(state: VmState, producten: VmProducten) -> dict[str, str]:
         teksten["tier"] = "Niet uit Server_naam af te leiden; kies handmatig"
     if state.os.waarde is None:
         teksten["os"] = "Niet uit Server_naam af te leiden; kies handmatig"
-    if state.ad_domain.waarde is None:
-        teksten["ad_domain"] = "Geen domein voor deze kavel en omgeving"
     return teksten
 
 
