@@ -3,10 +3,16 @@
 | Kenmerk | Waarde |
 |-|-|
 | Document | PRD Infrastamkaart-applicatie |
-| Versie | 1.16 |
+| Versie | 1.17 |
 | Datum | 2026-12-23 |
 | Status | Concept; alle open vragen beantwoord |
 | Bronnen | `docs/ISK_data_v2.md` (leidend datamodel), `docs/Prompt_PRD_Infrastamkaart.md` (beslissingen B-1 t/m B-11), `Template_Infrastamkaart_v0.51.xlsx` (alleen referentie, niet geraadpleegd) |
+
+**Wijzigingen in versie 1.17** (besluit van de opdrachtgever, 2026-12-23):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Volgnummer uit getypte naam | Wie bij het toevoegen van een VM meteen de Server_naam typt, krijgt ook het Volgnummer automatisch ingevuld, net als OS, Tier en Omgeving. | FR-041 en DR-005 aangepast. Zolang er een getypte naam staat, is Volgnummer alleen-lezen. |
 
 **Wijzigingen in versie 1.16** (besluit van de opdrachtgever, 2026-12-23):
 
@@ -514,7 +520,7 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | ID | Requirement | Prio | Herkomst |
 |-|-|-|-|
 | FR-040 | VM: velden volgens v2 §3.3 en §6.3.2. Een VM wordt eenmalig vastgelegd (`Server_naam` globaal uniek) en kan aan 1..n producten gekoppeld zijn. Na het opslaan liggen Server_naam, OS, rol, Tier en Omgeving vast; Tenant, AD_domain, Tier_block_storage, OS_versie, Beheer en VLAN blijven te wijzigen. Een vast veld dat nog leeg is, mag nog worden ingevuld. Het toevoegformulier meldt dit vóór het opslaan. | M | v2 §3.3, P, besluit 1.13 |
-| FR-041 | Bij het toevoegen van een VM kiest de gebruiker OS, Tier en omgeving (standaard die van het tabblad), elk één keer op het formulier; de rol (alias) volgt uit de Tier en is geen invoerveld (DR-006) en het platform (`MS` of `LX`) volgt uit het OS (RD-10). De gebruiker vult het volgnummer zelf in; de applicatie stelt daarmee `Server_naam` samen en weigert een volgnummer dat niet vrij is (DR-005). Is de naam van een VM van een ander product, dan biedt het formulier aan die VM te koppelen (FR-042). De gebruiker kan ook een vrije naam invoeren; die wordt gevalideerd (VR-004 t/m VR-007). | M | B-3, v2 NC-01 |
+| FR-041 | Bij het toevoegen van een VM kiest de gebruiker OS, Tier en omgeving (standaard die van het tabblad), elk één keer op het formulier; de rol (alias) volgt uit de Tier en is geen invoerveld (DR-006) en het platform (`MS` of `LX`) volgt uit het OS (RD-10). De gebruiker vult het volgnummer zelf in; de applicatie stelt daarmee `Server_naam` samen en weigert een volgnummer dat niet vrij is (DR-005). Is de naam van een VM van een ander product, dan biedt het formulier aan die VM te koppelen (FR-042). De gebruiker kan ook een vrije naam invoeren; die wordt gevalideerd (VR-004 t/m VR-007) en vult OS, Tier, Omgeving en Volgnummer in voor zover ze eruit volgen. | M | B-3, v2 NC-01 |
 | FR-042 | "Bestaande VM koppelen": zoeken op `Server_naam` en een bestaande VM aan het product koppelen. Hetzelfde kan vanuit "VM toevoegen" zodra de ingevoerde naam van een bestaande VM van een ander product is. Een gekoppelde VM houdt haar eigen omgeving; na het koppelen opent het tabblad van die omgeving. Ontkoppelen verwijdert de VM alleen als geen enkel product hem meer gebruikt en de gebruiker dat bevestigt. De knop heet "Verwijderen" als geen ander product de VM gebruikt en anders "Ontkoppelen"; het bevestigingsscherm noemt het gevolg en bij ontkoppelen de producten waarvoor de VM blijft bestaan. | M | P (veel-op-veel), besluit 1.9, 1.11 |
 | FR-043 | Een VM hoort bij precies één omgeving (kolom `vm.omgeving`, O/T/A/P). Servers met omgevingsdeel `OTA` of `B` geven een waarschuwing (VR-020); de omgeving is dan de omgeving die de gebruiker kiest. | M | v2 §3.3, Q-01 |
 | FR-044 | `DFW_tag` bestaat in het datamodel, wordt in invoerschermen niet getoond en in de ISK-weergave/PDF niet opgenomen; in het datamodeloverzicht (docs) gemarkeerd als "toekomstig". | M | B-11 |
@@ -991,7 +997,7 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 - **Uitvoer:** `{PLATFORM}-{ALIAS}{OMGEVING}-{KAVEL}{VOLGNUMMER}` in hoofdletters, waarbij VOLGNUMMER het ingevoerde nummer is, aangevuld met voorloopnullen (`1` → `01`). Het nummer is vrij als de samengestelde naam nog niet bestaat, bij welk product dan ook; anders wordt opslaan geweigerd: "Volgnummer is niet vrij: Server_naam {naam} bestaat al." Is het een VM van een ander product, dan biedt het formulier aan haar te koppelen (FR-042). De melding noemt het eerstvolgende vrije nummer. Alleen bij het toevoegen; daarna ligt de naam vast (FR-040).
 - **Voorbeelden:** Windows, APP, P, Algemeen (A), 1 → `MS-APPP-A01`. Bestaat `MS-APPP-A01` al → geweigerd, met 02 als eerstvolgende vrije nummer. Ubuntu, DBS, A, ZorgTSP (UZI) (U), 01 → `LX-DBSA-U01`.
 - **Ontbrekende invoer:** OS, Tier of volgnummer ontbreekt → geen naam, met de melding "Wacht op: …"; ontbreekt alleen het volgnummer, dan worden Tier, Tenant, AD_domain en de andere velden al wel ingevuld. Een volgnummer dat geen getal van 01 t/m 99 is → geweigerd. OS zonder platform in RD-10 → geen naam, met de melding "OS {os} heeft geen platform in de referentiedata". Kavel zonder kavel-letter → geen naam, met de melding "Kavel heeft geen kavel-letter".
-- **Overschrijving:** de gebruiker mag een andere naam invoeren; VR-004 t/m VR-007 en VR-020 gelden en het volgnummer telt dan niet mee. Status `overschreven`; een samengestelde naam krijgt `voorstel_overgenomen`. Een gekozen OS of Omgeving die ook uit de naam volgt, is geen overschrijving en blijft `automatisch`; een veld dat al overschreven was, blijft dat (AR-3).
+- **Overschrijving:** de gebruiker mag een andere naam invoeren; VR-004 t/m VR-007 en VR-020 gelden. Volgnummer toont dan het nummer uit die naam (leeg als de naam niet ontleedbaar is) en is alleen-lezen; na het leegmaken van de naam is het weer te wijzigen (besluit 1.17). Status `overschreven`; een samengestelde naam krijgt `voorstel_overgenomen`. Een gekozen OS of Omgeving die ook uit de naam volgt, is geen overschrijving en blijft `automatisch`; een veld dat al overschreven was, blijft dat (AR-3).
 - **Herkomst:** B-3, v2 §3.3, NC-01, besluiten 1.7 en 1.8.
 
 #### DR-006 Tier uit Server_naam

@@ -64,6 +64,8 @@ input, select { font:inherit; width:100%; height:2.5rem; padding:.45rem .6rem; b
 input[type="checkbox"] { width:auto; height:auto; margin-right:.3rem; accent-color:var(--accent); }
 .keuzes { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; }
 input:hover, select:hover { border-color:var(--tekst); }
+/* Alleen-lezen: de waarde volgt uit een ander veld. */
+input[readonly], input[readonly]:hover { background:var(--vlak); border-color:var(--tabelrand); }
 [aria-invalid="true"], [aria-invalid="true"]:hover, .fout { border-color:var(--gevaar); box-shadow:0 0 0 1px var(--gevaar); }
 ::placeholder { color:var(--tekst); opacity:1; }
 .uitleg, .toelichting { font-size:.84rem; color:var(--zacht); margin:0; }

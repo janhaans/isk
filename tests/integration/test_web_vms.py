@@ -89,6 +89,21 @@ def test_us0202_naam_samenstellen_en_opslaan(client: FlaskClient) -> None:
     assert "Volgnummer is niet vrij" in bezet
 
 
+def test_dr005_getypte_naam_vult_het_volgnummer_in(client: FlaskClient) -> None:
+    def nummer(naam: str, oud: str) -> str:
+        pagina = _tekst(_post(client, f"{VMS}/nieuw", server_naam=naam, volgnummer=oud, **keuze))
+        return pagina.split('<input id="volgnummer"')[1].split(">")[0]
+
+    keuze = {"actie": "verversen", "omgeving_tab": "P", "versie_teller": 1}
+    getypt = nummer("ms-dbsp-a03", "")
+    assert 'value="03" readonly' in getypt
+    assert 'value="04" readonly' in nummer("MS-DBSP-A04", "03")
+    assert 'value="" readonly' in nummer("AFWIJKEND", "03")
+    los = nummer("", "03")  # naam weer leeg: het nummer blijft staan en is te wijzigen
+    assert 'value="03"' in los
+    assert "readonly" not in los
+
+
 def test_fr040_geweigerde_vm_toont_melding_en_bewaart_invoer(client: FlaskClient) -> None:
     pagina = _tekst(_post(client, f"{VMS}/nieuw", server_naam="", vlan="v12", versie_teller=1))
     assert "Opslaan is niet gelukt" in pagina

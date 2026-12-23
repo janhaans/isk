@@ -174,6 +174,20 @@ def derive_alias(server_naam: str, regelset: Regelset) -> str | None:
     return parts.alias if parts else None
 
 
+def derive_volgnummer(server_naam: str, regelset: Regelset) -> str | None:
+    """DR-005: het volgnummer in een zelf getypte Server_naam (NC-01, besluit 1.17).
+
+    Args:
+        server_naam: De servernaam.
+        regelset: Regelset van het product (NC-01).
+
+    Returns:
+        Het volgnummer, of None als de naam niet ontleedbaar is.
+    """
+    parts = parse_server_name(server_naam, regelset.server_naam)
+    return parts.volgnummer if parts else None
+
+
 def platform_for_os(os: str | None, refdata: ReferenceData) -> str | None:
     """DR-005: het platform voor Server_naam bij een gekozen OS (omgekeerde van DR-008).
 

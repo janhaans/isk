@@ -19,6 +19,7 @@ from isk.domain.derivation.vm import (
     derive_server_naam,
     derive_tier,
     derive_tier_block_storage,
+    derive_volgnummer,
     normalize_volgnummer,
     platform_for_os,
 )
@@ -96,6 +97,15 @@ def test_dr005_volgnummer_wordt_aangevuld_of_afgekeurd(
     invoer: str | None, verwacht: str | None
 ) -> None:
     assert normalize_volgnummer(invoer, 2) == verwacht
+
+
+@pytest.mark.parametrize(
+    ("naam", "nummer"), [("MS-DBSP-A03", "03"), ("LX-XYZT-K12", "12"), ("AFWIJKEND", None)]
+)
+def test_dr005_volgnummer_uit_getypte_naam(
+    naam: str, nummer: str | None, regelset: Regelset
+) -> None:
+    assert derive_volgnummer(naam, regelset) == nummer
 
 
 @pytest.mark.parametrize(

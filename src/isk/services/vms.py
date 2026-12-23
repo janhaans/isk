@@ -18,6 +18,7 @@ from isk.domain.derivation.vm import (
     derive_alias,
     derive_alias_from_tier,
     derive_server_naam,
+    derive_volgnummer,
     normalize_volgnummer,
     platform_for_os,
 )
@@ -579,6 +580,8 @@ def vm_form(
         if invoer.server_naam:
             # Bij een samengestelde naam blijven de keuzes staan: de naam hangt ervan af.
             invoer = _settled(context, producten, invoer, huidig)
+            nummer = derive_volgnummer(invoer.server_naam, producten.regelset)
+            invoer = replace(invoer, volgnummer=nummer)
         opbouw = _compose_name(context, producten, invoer, huidig)
         naam = invoer.server_naam or opbouw.server_naam or ""
         state = _form_state(context, producten, invoer, huidig, opbouw)

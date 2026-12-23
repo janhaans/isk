@@ -38,7 +38,7 @@
     {% if not f.vm_id %}
     <div class="veld">
       <label for="volgnummer">Volgnummer</label>
-      <input id="volgnummer" name="volgnummer" inputmode="numeric" autocomplete="off" value="{{ f.invoer.volgnummer or '' }}"{{ rood_als('volgnummer' in rood) }}
+      <input id="volgnummer" name="volgnummer" inputmode="numeric" autocomplete="off" value="{{ f.invoer.volgnummer or '' }}"{% if f.invoer.server_naam %} readonly{% endif %}{{ rood_als('volgnummer' in rood) }}
              hx-post="{{ request.path | urlencode }}" hx-trigger="change">
     </div>
     <div class="veld">

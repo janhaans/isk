@@ -19,6 +19,7 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 - Rol is geen invoerveld meer op het formulier "VM toevoegen": de gebruiker kiest de Tier en de rol volgt daaruit, FE–WEB, BE–APP, DB–DBS, Reporting–DBE, Batch–BAT (DR-006, FR-041, PRD 1.16). Een Tier die niet bij de rol in een getypte Server_naam past, wordt geweigerd (VR-005); een opgeslagen VM houdt haar Tier.
 - Rustiger VM-formulier: het kader "Tenant, domein en opslag", IP en de teksten bij Volgnummer, Server_naam, AD_domain en OS_versie zijn weg (FR-022, FR-045, PRD 1.16).
+- Een getypte Server_naam vult ook Volgnummer in; het veld is dan alleen-lezen (FR-041, DR-005, PRD 1.17).
 - Invoervelden zijn even groot en uitgelijnd; een kader in een formulier is heel lichtgrijs (§9.1, PRD 1.16).
 - Het productoverzicht toont Tenant_AP niet meer; die staat op het tabblad Algemeen (S-01, PRD 1.16).
 - Een leeg verplicht veld krijgt bij het opslaan een rode rand en opslaan lukt pas als het een waarde heeft (FR-063, VR-016, PRD 1.15). Dat geldt voor producten, VM's en File Shares; alle lege velden worden tegelijk gemeld.
