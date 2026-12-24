@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ f.titel }} verwijderen{% endblock %}
+{% block content %}
+<h1>{{ f.titel }} verwijderen</h1>
+<p class="melding melding-waarschuwing">Alle ingevoerde gegevens van {{ f.titel }} verdwijnen definitief.</p>
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="versie_teller" value="{{ f.versie_teller }}">
+  <div class="knoppen"><button type="submit" class="gevaar">Verwijderen</button> <a href="{{ terug }}">Annuleren</a></div>
+</form>
+{% endblock %}

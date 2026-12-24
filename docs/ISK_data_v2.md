@@ -11,7 +11,7 @@ Dit document beschrijft welke gegevens de ISK bevat, waar ze vandaan komen en ho
 1. **Eén ISK per product.** Elk product heeft precies één infrastamkaart. Wijzigingen in de tijd worden vastgelegd als versies van die ISK.
 2. **Desired en Live.** De ISK beschrijft vooral de gewenste toestand (*Desired*). Een klein deel beschrijft de operationele toestand (*Live*). De kolom **State** geeft aan welke van de twee het is.
 3. **Automatisch waar het kan.** Elk veld dat met een naamgevingsconventie of afleidingsregel kan worden bepaald, wordt automatisch ingevuld. Kan een veld maar gedeeltelijk worden bepaald, dan krijgt de gebruiker een voorstel.
-4. **Handmatig gaat altijd voor.** Elke automatisch ingevulde waarde kan handmatig worden gewijzigd. Een handmatig gewijzigde waarde wordt daarna **nooit meer automatisch overschreven**. Alleen de gebruiker kan haar terugzetten naar de automatische waarde. **Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer.** Wijkt invoer af van een conventie of regel in dit document, dan geeft de applicatie een waarschuwing en slaat zij de waarde op. Geweigerd wordt alleen een leeg verplicht veld, een Tier die niet bij de rol past en wat technisch niet op te slaan is (een dubbele naam, een waarde die niet in de referentiedata staat of te lang is).
+4. **Handmatig gaat altijd voor.** Elke automatisch ingevulde waarde kan handmatig worden gewijzigd. Een handmatig gewijzigde waarde wordt daarna **nooit meer automatisch overschreven**. Alleen de gebruiker kan haar terugzetten naar de automatische waarde. Uitzondering: wat een VM (§3.3) of database (§3.6) bepaalt, ligt na het opslaan vast. **Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer.** Wijkt invoer af van een conventie of regel in dit document, dan geeft de applicatie een waarschuwing en slaat zij de waarde op. Geweigerd wordt alleen een leeg verplicht veld, een Tier die niet bij de rol past en wat technisch niet op te slaan is (een dubbele naam, een waarde die niet in de referentiedata staat of te lang is).
 5. **OTAP-spiegeling.** De infrastructuur van Ontwikkel, Test en Acceptatie is een afspiegeling van Productie. Uitzondering: **Ontwikkel en Test zijn altijd enkelvoudig uitgevoerd**, dus zonder loadbalancer en zonder databasecluster. In Acceptatie en Productie staan alleen OLTP-databases in een cluster.
 6. **Onbekend is leeg.** Is een gegeven (nog) onbekend, dan blijft het veld leeg.
 7. **Bronnen.** Veel gegevens komen uit het PSA (Project Start Architecture) en indirect uit Sparx EA. Voorlopig worden ze handmatig ingevoerd. Later kunnen ze worden ingelezen uit een export in CSV of JSON.
@@ -23,7 +23,7 @@ Dit document beschrijft welke gegevens de ISK bevat, waar ze vandaan komen en ho
 ### Invoer
 | Waarde | Betekenis |
 |-|-|
-| **Automatisch** | De applicatie vult het veld zelf in met een regel (zie kolom *Regel*). Handmatig wijzigen kan altijd. |
+| **Automatisch** | De applicatie vult het veld zelf in met een regel (zie kolom *Regel*). Handmatig wijzigen kan altijd, behalve bij gegevens van een VM of database die na het opslaan vastliggen (§3.3, §3.6). |
 | **Voorstel** | De applicatie vult een waarde in zodra de benodigde invoer bekend is. De gebruiker kan hem aanpassen. Na het opslaan wijzigt de waarde niet meer vanzelf. |
 | **Selectie** | Keuze uit een lijst (referentiedata, zie §4). *Enkel* = één keuze, *Meervoudig* = nul of meer keuzes. |
 | **Handmatig** | Vrije invoer, eventueel gecontroleerd tegen een conventie. |
@@ -127,7 +127,9 @@ Een product kan per omgeving 0 of meer File Shares mounten. Producten kunnen Fil
 
 ### 3.6 Database
 
-Een product heeft **per omgeving 0 of meer databases**. Elke database in elke omgeving is een eigen record. Bij het toevoegen van een database biedt de applicatie aan om hem in alle vier de omgevingen aan te maken (OTAP-spiegeling).
+Een product heeft **per omgeving 0 of meer databases**. Elke database in elke omgeving is een eigen record. Een database wordt altijd in alle vier de omgevingen tegelijk toegevoegd en verwijderd (OTAP-spiegeling). Toevoegen kan pas als er in elke omgeving een passende databaseserver is.
+
+Na het opslaan liggen Database_naam, Omgeving, Database_rol, Database_suffix en RDBMS vast. RDBMS_versie, RDBMS_licentie, Beheer en de servers blijven per omgeving te wijzigen. Klopt een vast gegeven niet, dan verwijdert de gebruiker de database en voegt haar opnieuw toe. Een VM waar een database op staat, of die de enige server van een cluster met een database is, is niet te verwijderen of te ontkoppelen.
 
 Waar een database staat, hangt af van omgeving en Database_rol:
 
@@ -142,15 +144,15 @@ Waar een database staat, hangt af van omgeving en Database_rol:
 
 | Kolom | State | Bron | Invoer | OTAP | Regel / validatie | Waarden |
 |-|-|-|-|-|-|-|
-| Database_suffix | D | DBA | Handmatig, optioneel | OTAP | Verplicht voor de tweede en elke volgende database in dezelfde omgeving. Hoofdletters, geen spaties. | bijv. `REPORT` |
-| Database_naam | D | DBA | Automatisch | OTAP | NC-05. Uniek binnen product en omgeving. Afwijken is toegestaan, met een waarschuwing. | bijv. `ADA_PRD`, `ADA_REPORT_PRD` |
+| Database_suffix | D | DBA | Handmatig, optioneel | OTAP | Verplicht bij een tweede OLTP-database met hetzelfde RDBMS; elke OLTP-database heeft dan een eigen suffix en één ervan mag zonder. Bij voorkeur hoofdletters en cijfers, zonder spaties (anders een waarschuwing). | bijv. `REPORT` |
+| Database_naam | D | DBA | Automatisch | OTAP | NC-05. Uniek binnen product en omgeving. Een afwijkende naam is bij het toevoegen per omgeving in te vullen en geeft een waarschuwing. | bijv. `ADA_PRD`, `ADA_REPORTING_PRD` |
 | Database_rol | D | PSA | Selectie (enkel) | OTAP | | OLTP \| Rapportage |
-| Omgeving | D | | Automatisch | OTAP | Uit het laatste deel van Database_naam | O \| T \| A \| P |
+| Omgeving | D | | Automatisch | OTAP | Vastgelegd bij het toevoegen: één record per omgeving | O \| T \| A \| P |
 | Beheer | D | PSA | Automatisch | OTAP | Standaard Unmanaged | Managed \| Unmanaged |
 | RDBMS | D | PSA | Selectie (enkel) | OTAP | | MSSQL \| MySQL |
 | RDBMS_versie | D | PSA | Selectie (enkel) | OTAP | Alleen versies van het gekozen RDBMS | RD-08 |
 | RDBMS_licentie | D | PSA | Automatisch | OTAP | MSSQL → Standard, MySQL → Standaard (RD-08); alleen licenties van het gekozen RDBMS | RD-08 |
-| Database_server | D | | Voorstel | O, T; A, P bij Rapportage | Een VM van het product in dezelfde omgeving, OS passend bij RDBMS. OLTP: alias `DBS` (Tier=DB). Rapportage: altijd alias `DBE` (Tier=Reporting). | Server_naam |
+| Database_server | D | | Voorstel | O, T; A, P bij Rapportage | Een VM van het product in dezelfde omgeving, OS passend bij RDBMS. OLTP: alias `DBS` (Tier=DB). Rapportage: altijd alias `DBE` (Tier=Reporting). Andere servers zijn niet te kiezen. Bij het wijzigen mag ook een passende VM van een ander product, met een waarschuwing. | Server_naam |
 | Cluster | D | | Automatisch | A, P bij OLTP | MSSQL → de eigen AG van deze database, MySQL → het InnoDB Cluster van het product | AG_naam / InnoDB-cluster |
 
 ### 3.7 Always-On Availability Group (AG)
@@ -162,7 +164,7 @@ Waar een database staat, hangt af van omgeving en Database_rol:
 | AG_naam | D | | Automatisch | NC-06. Gebruikt de Database_suffix van de database. | bijv. `ADA_AG`, `ADA_REPORT_AG` |
 | Omgeving | D | | Automatisch | | A \| P |
 | Database | D | | Automatisch | Precies één database van het product in deze omgeving, met RDBMS=MSSQL en Database_rol=OLTP | Database_naam |
-| Cluster_members | D | | Automatisch | VM's van het product met Tier=DB, OS=Windows en dezelfde omgeving | lijst van Server_naam |
+| Cluster_members | D | | Automatisch | VM's van het product met alias `DBS`, OS=Windows en dezelfde omgeving. De gebruiker kan er zelf uit kiezen | lijst van Server_naam |
 | AG_listener_naam | D | | Automatisch | NC-07. Gebruikt de Database_suffix van de database. | bijv. `ADA_AGLP`, `ADA_REPORT_AGLP` |
 | AG_listener_VIP | L | | Handmatig | | |
 | AG_listener_poort | D | | Automatisch | Standaard 1433 | 1433 |
@@ -175,7 +177,7 @@ Waar een database staat, hangt af van omgeving en Database_rol:
 |-|-|-|-|-|-|
 | Omgeving | D | | Automatisch | | A \| P |
 | Databases | D | | Automatisch | Databases van het product in deze omgeving met RDBMS=MySQL en Database_rol=OLTP | lijst van Database_naam |
-| Cluster_members | D | | Automatisch | VM's van het product met Tier=DB, OS=Ubuntu en dezelfde omgeving | lijst van Server_naam |
+| Cluster_members | D | | Automatisch | VM's van het product met alias `DBS`, OS=Ubuntu en dezelfde omgeving. De gebruiker kan er zelf uit kiezen | lijst van Server_naam |
 
 ### 3.9 Kubernetes
 
@@ -328,7 +330,7 @@ Geen \| ADFS \| Big Login \| minvws login \| Email login \| DigiD \| DigiD macht
 | NC-02 | Endpoint_FE | O/T: `{product_code}-web-{context}-dev.{domein}`. A/P: `{product_code}-web-{context}.{domein}` | `ada-web-klant-dev.mst.mhsrijk.nl` |
 | NC-03 | Endpoint_BE | `{product_code}-app-{context}.{domein}` | `ada-app-systeemzoek.msa.mhscibg.nl` |
 | NC-04 | LB_VIP_naam | `{product_code}-{acceptatie\|productie}-{fe\|be}` | `ada-acceptatie-be` |
-| NC-05 | Database_naam | `{PRODUCT_CODE}_{DEV\|TST\|ACC\|PRD}`; met Database_suffix: `{PRODUCT_CODE}_{SUFFIX}_{DEV\|TST\|ACC\|PRD}` | `ADA_TST`, `ADA_REPORT_TST` |
+| NC-05 | Database_naam | `{PRODUCT_CODE}_{DEV\|TST\|ACC\|PRD}`; met Database_suffix: `{PRODUCT_CODE}_{SUFFIX}_{DEV\|TST\|ACC\|PRD}`. Database_rol Rapportage: `{PRODUCT_CODE}_REPORTING_{DEV\|TST\|ACC\|PRD}`; met Database_suffix: `{PRODUCT_CODE}_REPORTING_{SUFFIX}_{DEV\|TST\|ACC\|PRD}` | `ADA_TST`, `ADA_REPORT_TST`, `ADA_REPORTING_TST` |
 | NC-06 | AG_naam | `{PRODUCT_CODE}_AG`; met Database_suffix: `{PRODUCT_CODE}_{SUFFIX}_AG` | `ADA_AG`, `ADA_REPORT_AG` |
 | NC-07 | AG_listener_naam | A: `{PRODUCT_CODE}_AGLA`. P: `{PRODUCT_CODE}_AGLP`. Met Database_suffix: `{PRODUCT_CODE}_{SUFFIX}_AGLA` / `_AGLP` | `ADA_AGLA`, `ADA_REPORT_AGLP` |
 | NC-08 | Endpoint_extern_koppelvlak | **Standaard** (per omgeving): O: `ontwikkel.{context}.{product_code}.cibg.nl`. T: `test.{context}.{product_code}.cibg.nl`. A: `acceptatie.{context}.{product_code}.cibg.nl`. P: `{context}.{product_code}.cibg.nl`. **Systeem Zoek, Levering, Verwerking**: het vaste sjabloon uit RD-05 (één endpoint). | `test.klant.ada.cibg.nl`, `beheer.ada.cibg.nl`, `api.ada.nl/data` |

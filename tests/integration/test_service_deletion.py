@@ -70,6 +70,10 @@ def test_fr101_overzicht_toont_aantallen_en_versies(
     assert overzicht.aantallen == {
         "VM's": 0,
         "File Shares": 0,
+        "Databases": 0,
+        "Availability Groups": 0,
+        "InnoDB Clusters": 0,
+        "Loadbalancers": 0,
         "ISK": 1,
         "ISK-versies (met PDF)": 1,
         "Regels in de regelset": 13,

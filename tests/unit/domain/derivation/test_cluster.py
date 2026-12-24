@@ -139,6 +139,7 @@ VMS = [
     Vm(3, "MS-DBEP-A01", Omgeving.P, "REPORTING", "WINDOWS", "DBE"),
     Vm(4, "LX-DBSA-K01", Omgeving.A, "DB", "UBUNTU", "DBS"),
     Vm(5, "LX-DBSA-K02", Omgeving.A, "DB", "UBUNTU", "DBS"),
+    Vm(7, "AFWIJKEND", Omgeving.P, "DB", "WINDOWS", None),
     Vm(6, "MS-DBSA-A01", Omgeving.A, "DB", "WINDOWS", "DBS"),
 ]
 

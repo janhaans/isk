@@ -1,8 +1,8 @@
 """Product verwijderen (FR-100, FR-101, FR-104, FR-105; S-12).
 
 Verwijderd worden het product met ISK, ISK-versies (met PDF's), regelset en veldstatussen, en de
-VM's en File Shares die geen ander product gebruikt (FR-102). De overige objecten volgen in de
-stappen 1.5 en 1.6.
+VM's en File Shares die geen ander product gebruikt (FR-102), en de databases, clusters en
+loadbalancers. De overige objecten volgen in stap 1.6.
 """
 
 from collections.abc import Mapping
@@ -15,6 +15,10 @@ from isk.domain.codes import AuditActie, Rol
 from isk.domain.derivation.tenant import normalize_product_code
 from isk.persistence.models import IskVersie, Product, ProductRegelversie
 from isk.persistence.repositories import product as product_repo
+from isk.persistence.repositories.infrastructure import (
+    delete_infrastructure,
+    object_ids,
+)
 from isk.persistence.repositories.sharing import SOORTEN, VM, Soort, linked_objects
 from isk.persistence.repositories.veldstatus import count_fields, delete_fields
 from isk.services.aggregate import change_transaction, find_product
@@ -25,6 +29,13 @@ from isk.services.sharing import ReleasePlan, release_object, release_plans
 from isk.services.vm_aggregate import VmContext
 
 ENTITEIT = "product"
+INFRA_LABELS = {
+    "database": "Databases",
+    "availability_group": "Availability Groups",
+    "innodb_cluster": "InnoDB Clusters",
+    "loadbalancer": "Loadbalancers",
+}
+"""FR-101: databases, clusters en loadbalancers in het overzicht."""
 
 
 @dataclass(frozen=True)
@@ -47,6 +58,7 @@ class DeletionOverview:
         versies: De ISK-versies die verdwijnen.
         verdwijnt: Per soort de namen van de VM's en File Shares die verdwijnen (FR-102).
         blijft: Per soort de objecten die een ander product nog gebruikt (FR-101, FR-103).
+        verwijzingen: Databases van andere producten die hun Database_server verliezen.
     """
 
     product_code: str
@@ -56,6 +68,7 @@ class DeletionOverview:
     versies: tuple[VersieRegel, ...]
     verdwijnt: Mapping[str, tuple[str, ...]]
     blijft: Mapping[str, tuple[ReleasePlan, ...]]
+    verwijzingen: tuple[str, ...]
 
 
 def _overview(session: Session, product: Product) -> DeletionOverview:
@@ -71,30 +84,34 @@ def _overview(session: Session, product: Product) -> DeletionOverview:
     regelset = session.scalar(
         select(func.count()).select_from(ProductRegelversie).filter_by(product_id=product.id)
     )
+    infra = object_ids(session, product.id)
     return DeletionOverview(
         product_code=product.product_code,
         productnaam=product.productnaam,
         versie_teller=product.versie_teller,
         aantallen={
             **{soort.meervoud: len(lijst) for soort, lijst in verdwijnt.items()},
+            **{label: len(infra[soort]) for soort, label in INFRA_LABELS.items()},
             "ISK": 1,
             "ISK-versies (met PDF)": len(versies),
             "Regels in de regelset": regelset or 0,
             "Veldstatussen": count_fields(session, ENTITEIT, product.id)
-            + sum(count_fields(session, VM.entiteit, p.id) for p in verdwijnt[VM]),
+            + sum(count_fields(session, VM.entiteit, p.id) for p in verdwijnt[VM])
+            + sum(count_fields(session, s, i) for s, ids in infra.items() for i in ids),
         },
         versies=tuple(VersieRegel(v.versienummer, v.status) for v in versies),
         verdwijnt={s.meervoud: tuple(p.naam for p in lijst) for s, lijst in verdwijnt.items()},
         blijft={
             s.meervoud: tuple(p for p in lijst if not p.verdwijnt) for s, lijst in plannen.items()
         },
+        verwijzingen=tuple(v for p in verdwijnt[VM] for v in p.verwijzingen),
     )
 
 
 def _release(session: Session, audit: AuditWriter, soort: Soort, product: Product) -> None:
     context = VmContext.load(session)
     for obj in linked_objects(session, soort, product.id):
-        release_object(context, audit, soort, product, obj)
+        release_object(context, audit, soort, product, obj, product_verdwijnt=True)
 
 
 def _summary(overzicht: DeletionOverview) -> str:
@@ -166,6 +183,7 @@ def delete_product(
             raise ConflictError
         overzicht = _overview(session, product)
         audit = AuditWriter(session, actor)
+        delete_infrastructure(session, product.id)
         for soort in SOORTEN:
             _release(session, audit, soort, product)
         delete_fields(session, ENTITEIT, product.id)

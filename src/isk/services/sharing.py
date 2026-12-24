@@ -9,8 +9,10 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session, sessionmaker
 
 from isk.domain.codes import AuditActie, Omgeving, Rol
+from isk.domain.validation.infra_findings import cluster_title
 from isk.persistence.models import FileShare, Product, Vm
 from isk.persistence.repositories import sharing as repo
+from isk.persistence.repositories.infrastructure import products_with_server
 from isk.persistence.repositories.sharing import GedeeldObject, Soort
 from isk.services.aggregate import (
     change_transaction,
@@ -21,6 +23,12 @@ from isk.services.aggregate import (
 from isk.services.audit import AuditDoel, AuditWriter
 from isk.services.context import Actor, require_role
 from isk.services.errors import ConfirmationError, NotFoundError, ServiceError
+from isk.services.infra_aggregate import (
+    InfraContext,
+    load_product_infra,
+    recompute_infrastructure,
+    release_vm,
+)
 from isk.services.vm_aggregate import VmContext, recompute_vms
 
 # De weblaag kent de persistentielaag niet; zij krijgt de soorten van deze service.
@@ -49,11 +57,13 @@ class ReleasePlan:
         id: Het object.
         naam: Server_naam of File_Share.
         overige_producten: Product_codes die het object blijven gebruiken; leeg = verwijderen.
+        verwijzingen: Databases van andere producten die op een VM staan die verdwijnt (VR-011).
     """
 
     id: int
     naam: str
     overige_producten: tuple[str, ...]
+    verwijzingen: tuple[str, ...] = ()
 
     @property
     def verdwijnt(self) -> bool:
@@ -63,11 +73,15 @@ class ReleasePlan:
 
 @dataclass(frozen=True)
 class UnlinkPreview:
-    """Gegevens voor de bevestigingspagina van ontkoppelen."""
+    """Gegevens voor de bevestigingspagina van ontkoppelen.
+
+    `blokkades` zegt welke databases de VM nog nodig hebben; ontkoppelen kan dan niet.
+    """
 
     product_code: str
     versie_teller: int
     plan: ReleasePlan
+    blokkades: tuple[str, ...]
 
 
 def release_plans(
@@ -88,17 +102,70 @@ def release_plans(
     plannen = []
     for obj in objecten:
         overige = [p.product_code for p in gekoppeld.get(obj.id, []) if p.id != product.id]
-        plannen.append(ReleasePlan(obj.id, soort.naam(obj), tuple(overige)))
+        verwijzingen = (
+            () if overige or soort is not VM_SOORT else _references(session, product, obj)
+        )
+        plannen.append(ReleasePlan(obj.id, soort.naam(obj), tuple(overige), verwijzingen))
     return plannen
 
 
-def release_object(
-    context: VmContext, audit: AuditWriter, soort: Soort, product: Product, obj: GedeeldObject
+def _references(session: Session, product: Product, obj: GedeeldObject) -> tuple[str, ...]:
+    """Databases van andere producten die op deze VM staan; die verwijzing vervalt straks."""
+    gevonden = products_with_server(session, obj.id)
+    return tuple(
+        f"{naam} ({session.get_one(Product, product_id).product_code})"
+        for product_id, namen in gevonden.items()
+        if product_id != product.id
+        for naam in namen
+    )
+
+
+def _blockades(
+    session: Session, product: Product, obj: GedeeldObject, plan: ReleasePlan
+) -> tuple[str, ...]:
+    """FR-042, besluit 1.26: een VM waar een database op staat, is niet los te laten.
+
+    Verdwijnt de VM, dan tellen ook databases van andere producten. Van een cluster moet minstens
+    één server overblijven.
+    """
+    if not isinstance(obj, Vm):
+        return ()
+    eigen = products_with_server(session, obj.id).get(product.id, [])
+    namen = [*eigen, *plan.verwijzingen]
+    meldingen = []
+    if namen:
+        werkwoord, databases = (
+            ("staat", "die database") if len(namen) == 1 else ("staan", "die databases")
+        )
+        meldingen.append(
+            f"Op deze VM {werkwoord} {', '.join(namen)}. "
+            f"Kies bij {databases} eerst een andere server."
+        )
+    context = InfraContext.load(VmContext.load(session))
+    infra = load_product_infra(context, [product])[product.id]
+    meldingen += [
+        f"Deze VM is de enige server van {cluster_title(cluster, infra.basis)}. "
+        "Geef dat cluster eerst een andere server."
+        for cluster in infra.state.clusters
+        if cluster.cluster_members.waarde == (obj.server_naam,)
+        and infra.state.databases_in(cluster.sleutel)
+    ]
+    return tuple(meldingen)
+
+
+def release_object(  # noqa: PLR0913 - context, object en product horen bij de handeling.
+    context: VmContext,
+    audit: AuditWriter,
+    soort: Soort,
+    product: Product,
+    obj: GedeeldObject,
+    *,
+    product_verdwijnt: bool = False,
 ) -> None:
     """FR-102, FR-103: verwijder de koppeling, en het object als niemand het nog gebruikt.
 
     De aanroeper legt de handeling zelf vast in de audit trail; alleen de herberekening van een
-    VM die blijft, schrijft hier (automatische) auditregels.
+    VM die blijft en van de clusters en loadbalancers van het product schrijft hier auditregels.
 
     Args:
         context: Referentiedata en producten.
@@ -106,10 +173,15 @@ def release_object(
         soort: VM of File Share.
         product: Het product dat het object loslaat.
         obj: Het object.
+        product_verdwijnt: True als het product zelf wordt verwijderd; zijn eigen clusters en
+            loadbalancers hoeven dan niet meer te worden bijgewerkt.
     """
     session = context.session
     repo.remove_link(session, soort, product.id, obj.id)
     overige = repo.linked_products(session, soort, [obj.id]).get(obj.id, [])
+    if isinstance(obj, Vm):
+        loslater = None if product_verdwijnt else product
+        release_vm(context, audit, loslater, obj, verdwijnt=not overige)
     if not overige:
         repo.delete_object(session, soort, obj.id)
         return
@@ -269,7 +341,9 @@ def link_object(  # noqa: PLR0913 - product, object en versie_teller horen bij d
         audit = AuditWriter(session, actor)
         audit.record(AuditActie.AANMAKEN, doel, nieuwe_waarde=naam)
         if isinstance(obj, Vm):
-            recompute_vms(VmContext.load(session), audit, product, [obj])
+            context = VmContext.load(session)
+            recompute_vms(context, audit, product, [obj])
+            recompute_infrastructure(InfraContext.load(context), audit, [product])
         touch_products(session, [product], actor.gebruiker_id)
         return _found(session, soort, [obj])[0]
 
@@ -294,7 +368,8 @@ def unlink_preview(
         product = find_product(session, product_code)
         obj = linked_object(session, soort, product, object_id)
         plan = release_plans(session, soort, product, [obj])[0]
-        return UnlinkPreview(product.product_code, product.versie_teller, plan)
+        blokkades = _blockades(session, product, obj, plan)
+        return UnlinkPreview(product.product_code, product.versie_teller, plan, blokkades)
 
 
 def unlink_object(  # noqa: PLR0913 - bevestiging en versie_teller horen bij de handeling.
@@ -322,6 +397,7 @@ def unlink_object(  # noqa: PLR0913 - bevestiging en versie_teller horen bij de 
         Wat er is gebeurd.
 
     Raises:
+        ServiceError: als er nog een database op de VM staat.
         ConfirmationError: als het object zou verdwijnen zonder bevestiging.
     """
     require_role(actor, Rol.INVOERDER)
@@ -329,6 +405,9 @@ def unlink_object(  # noqa: PLR0913 - bevestiging en versie_teller horen bij de 
         product = open_for_change(session, product_code, versie_teller)
         obj = linked_object(session, soort, product, object_id)
         plan = release_plans(session, soort, product, [obj])[0]
+        blokkades = _blockades(session, product, obj, plan)
+        if blokkades:
+            raise ServiceError(" ".join(blokkades))
         if plan.verdwijnt and not verwijderen_bevestigd:
             raise ConfirmationError(
                 f"Geen ander product gebruikt {plan.naam}; bevestig dat de {soort.label} "

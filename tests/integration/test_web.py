@@ -138,6 +138,7 @@ def test_nfr012_lezer_krijgt_403_op_elke_wijzigende_route(
     assert routes, "er zijn wijzigende routes"
     for regel in routes:
         pad = regel.rule.replace("<product_code>", ada).replace("<int:object_id>", "1")
+        pad = re.sub(r"<any\((\w+)[^)]*\):\w+>", r"\1", pad)
         antwoord = client.post(pad, data={"csrf_token": token})
         assert antwoord.status_code == 403, regel.rule
 

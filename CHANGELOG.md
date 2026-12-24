@@ -4,6 +4,49 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 ## [Unreleased]
 
+### Toegevoegd — Stap 1.5: databases, clusters en loadbalancers
+
+- Tabblad Databases & clusters (S-03) met sub-tabbladen O/T/A/P, net als bij VM's; de knoppen voor toevoegen en verwijderen noemen alle vier de omgevingen (PRD 1.28): databases toevoegen, wijzigen en verwijderen (FR-048). Een nieuwe database komt altijd in O, T, A en P (PRD 1.21, US-03.03).
+- Automatische Database_naam, Beheer, RDBMS_licentie en Database_server (DR-020 t/m DR-024). Bij één passende server is die ingevuld, bij meer kiest de gebruiker; past er nog geen server, dan is de database niet toe te voegen (PRD 1.21).
+- Bij het toevoegen kiest de gebruiker per omgeving de servers: één Database_server (keuzerondjes), of bij een cluster de Cluster_members (aankruisvakjes), standaard alle passende (DR-024, DR-029, PRD 1.22).
+- AG's en InnoDB Clusters ontstaan en verdwijnen vanzelf met de databases in A en P, met namen, listener, poort en Cluster_members (FR-030, FR-050, DR-025 t/m DR-030).
+- Tabblad Loadbalancers: ontstaan vanzelf per omgeving (A, P) en Tier (FE, BE), met Type_LB, Server_poort en Server_pool (FR-047, DR-015 t/m DR-019, US-03.04).
+- Alle afgeleide velden zijn te overschrijven en terug te zetten (FR-024 t/m FR-027). LB_VIP en AG_listener_VIP zijn vrije velden; een ongeldig IP-adres geeft een waarschuwing.
+- Een afgeleid onderdeel met handmatige gegevens blijft staan als het niet meer nodig is, met een waarschuwing, en is dan te verwijderen (FR-030, VR-018).
+- RDBMS_versie en RDBMS_licentie tonen alleen waarden van het gekozen RDBMS (FR-056).
+- Een wijziging van een VM, een koppeling, Product_code of Tenant_AP werkt door in databases, clusters en loadbalancers; het impactoverzicht toont de nieuwe namen (FR-008, AR-1, AR-2).
+- Product verwijderen verwijdert ook databases, clusters en loadbalancers; het overzicht telt ze (FR-100, FR-101). Verdwijnt daarbij een VM waarop een database van een ander product staat, dan wordt haar Database_server leeg.
+- Migratie `0005_sta_lege_cluster_en_lb_velden_toe` (zie `docs/datamodel.md`); draai `uv run isk db upgrade`.
+
+### Gewijzigd — Stap 1.5
+
+- Database_suffix is verplicht bij een tweede OLTP-database met hetzelfde RDBMS, ook bij een zelf ingevulde naam; zo krijgen twee AG's nooit dezelfde naam (VR-009, PRD 1.27).
+- Database_naam, Omgeving, Database_rol, Database_suffix en RDBMS van een opgeslagen database liggen vast; het wijzigformulier toont ze als tekst (FR-048, PRD 1.26).
+- Een databasenaam die van de conventie afwijkt, is bij het toevoegen per omgeving in te vullen (DR-020, PRD 1.26).
+- Een database verwijderen haalt haar weg uit alle vier de omgevingen (FR-048, PRD 1.26). Migratie `0007_voeg_reeks_aan_database_toe`; draai `uv run isk db upgrade`.
+- Een VM waar een database op staat, of die de enige server van een cluster is, is niet te verwijderen of te ontkoppelen; het scherm zegt wat eerst moet gebeuren (FR-042, PRD 1.26).
+- "Product verwijderen" noemt databases van andere producten die hun Database_server verliezen (FR-101).
+- OLTP- en Rapportage-databases staan in aparte tabellen op het tabblad Databases & clusters (S-03, PRD 1.25).
+- Een Rapportage-database heet `{product_code}_REPORTING_{omgeving}`, met suffix `{product_code}_REPORTING_{suffix}_{omgeving}`, en botst zo niet meer met de OLTP-database (DR-020, NC-05, PRD 1.24). Migratie `0006_voeg_reporting_databasenaam_toe`; draai `uv run isk db upgrade`.
+- Ontbreekt er een databaseserver, dan zegt de melding welke: een OLTP- of rapportage-databaseserver, met het OS en `DBS` of `DBE` in de Server_naam (US-03.03, PRD 1.24).
+- Bij een database en bij Cluster_members zijn alleen servers te kiezen waar de database op mag staan: `DBS` voor OLTP, `DBE` voor Rapportage, in dezelfde omgeving en met het juiste OS (VR-011, DR-024, DR-029, PRD 1.23).
+- Het databaseformulier meldt tijdens het invullen niet meer dat RDBMS_versie ontbreekt (VR-016).
+- Alle formulieren, ook die van product en VM: achter de naam van een veld dat leeg mag blijven, staat "(optioneel)" (FR-063, §9.1, PRD 1.19).
+- Tenant en AD_domain van een VM zijn verplicht: zonder waarde wordt opslaan geweigerd (FR-063, PRD 1.20).
+- De melding bij een afwijkende naam noemt "de naamgevingsconventie" in plaats van de code ervan (VR-023, NFR-041).
+
+### Handmatige teststappen — Stap 1.5
+
+1. `uv run isk db upgrade`, `uv run isk serve --dev`, aanmelden als beheerder, product `tstada` (Algemeen, 10000083 VGA) aanmaken.
+2. VM's toevoegen: `MS-DBSO-A91`, `MS-DBST-A91`, `MS-DBSA-A91`, `MS-DBSA-A92`, `MS-DBSP-A91`, `MS-DBSP-A92`, `MS-WEBP-A91`, `MS-WEBP-A92`.
+3. "Loadbalancers" → `tstada-productie-fe` met beide WEB-servers. "Wijzigen" → LB_VIP `192.0.2.10` → Opslaan.
+4. "Databases & clusters" → "+ Database toevoegen (O, T, A en P)": OLTP, MSSQL, 2022 → onder "Servers per omgeving" zijn de servers al gekozen → Opslaan. Elk sub-tabblad O, T, A en P toont één database: `TSTADA_DEV`, `_TST`, `_ACC` en `_PRD`. In A en P staat ook AG `TSTADA_AG` met `TSTADA_AGLA` en `TSTADA_AGLP`.
+5. Nogmaals een database toevoegen zonder suffix → geweigerd, ook met eigen namen: vul een Database_suffix in. Met suffix `REPORT` lukt het. Kies daarna Rapportage → de melding noemt de ontbrekende rapportage-databaseserver; voeg `MS-DBEO-A91`, `MS-DBET-A91`, `MS-DBEA-A91` en `MS-DBEP-A91` toe → zonder suffix ontstaan `TSTADA_REPORTING_DEV` t/m `_PRD`.
+6. `MS-WEBP-A91` en `MS-WEBP-A92` verwijderen → de loadbalancer blijft staan met een waarschuwing, omdat LB_VIP is ingevuld → "Verwijderen".
+7. Van `TSTADA_DEV` op "Wijzigen" → naam, omgeving, rol, suffix en RDBMS staan er als tekst. `MS-DBSO-A91` verwijderen → het scherm meldt dat `TSTADA_DEV` erop staat.
+8. `TSTADA_PRD` verwijderen → de bevestiging noemt de database in alle vier de omgevingen en AG `TSTADA_AG` in Acceptatie en Productie → bevestigen → alles daarvan is weg.
+9. `tstada` verwijderen → het overzicht telt databases en clusters → bevestigen → alles is weg.
+
 ### Toegevoegd — Stap 1.4: VM's en File Shares
 
 - Tabblad VM's (S-03) met sub-tabbladen O/T/A/P: toevoegen met automatisch samengestelde Server_naam (FR-023, FR-041, DR-005), controle tegen NC-01 (VR-004 t/m VR-007, VR-020), afgeleide Tier, Omgeving, OS, Tenant, AD_domain en Tier_block_storage (FR-021, DR-004, DR-006 t/m DR-010), IP alleen-lezen en leeg (FR-045), DFW_tag verborgen (FR-044).

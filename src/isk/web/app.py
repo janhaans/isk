@@ -19,10 +19,11 @@ from werkzeug.wrappers import Response
 from isk.config import AppEnv, AuthMode, Config
 from isk.domain.codes import Rol
 from isk.domain.tijd import format_datum_tijd
+from isk.domain.validation.rules import OPTIONAL_FIELDS
 from isk.services.database import connect, open_sessions
 from isk.services.errors import ConflictError, NotAuthorizedError, NotFoundError, ServiceError
 from isk.web import auth
-from isk.web.blueprints import file_shares, products, vms
+from isk.web.blueprints import databases, derived_objects, file_shares, products, vms
 
 LOGGER_NAME = "isk"
 LOG_MAX_BYTES = 10 * 1024 * 1024
@@ -106,6 +107,8 @@ def create_app(config: Config, engine: Engine | None = None) -> Flask:
     app.extensions["isk.sessions"] = sessions
     CSRFProtect(app)
     app.jinja_env.filters["datumtijd"] = format_datum_tijd
+    # Een global, want een geïmporteerde macro ziet de context processor niet.
+    app.jinja_env.globals["optionele_velden"] = OPTIONAL_FIELDS
     app.context_processor(
         lambda: {"rollen": Rol, "config_auth_dev": config.auth.mode is AuthMode.DEV}
     )
@@ -117,6 +120,8 @@ def create_app(config: Config, engine: Engine | None = None) -> Flask:
     app.register_blueprint(products.bp)
     app.register_blueprint(vms.bp)
     app.register_blueprint(file_shares.bp)
+    app.register_blueprint(databases.bp)
+    app.register_blueprint(derived_objects.bp)
     app.add_url_rule("/", "index", lambda: redirect(url_for("products.index")))
     return app
 

@@ -36,6 +36,8 @@ REQUIRED_FOR_DEFINITIEF: Mapping[str, tuple[tuple[str, str], ...]] = {
         ("beheer", "Beheer"),
         ("os", "OS"),
         ("os_versie", "OS_versie"),
+        ("tenant", "Tenant"),
+        ("ad_domain", "AD_domain"),
     ),
     "database": (
         ("database_naam", "Database_naam"),
@@ -46,6 +48,18 @@ REQUIRED_FOR_DEFINITIEF: Mapping[str, tuple[tuple[str, str], ...]] = {
     "portaal_api": (("naam", "Naam"), ("context", "Context"), ("type", "Type")),
 }
 """FR-063: de verplichte velden per entiteit (veld, weergavenaam)."""
+OPTIONAL_FIELDS = frozenset(
+    {
+        "tenant_ot",
+        "kubernetes_cluster_ota",
+        "kubernetes_cluster_p",
+        "vlan",
+        "database_suffix",
+        "lb_vip",
+        "ag_listener_vip",
+    }
+)
+"""FR-063, §6.3: invoervelden die leeg mogen blijven; elk formulier zet er "(optioneel)" bij."""
 
 
 def check_product_code(
@@ -413,7 +427,7 @@ def check_authenticatiemiddelen(codes: Collection[str]) -> Bevinding | None:
 
 
 def check_convention_deviation(
-    veld: str, waarde: str | None, verwacht: str | None, regel: str
+    veld: str, waarde: str | None, verwacht: str | None
 ) -> Bevinding | None:
     """VR-023: een overschreven gegenereerde naam wijkt af van de conventie (besluit 1.4).
 
@@ -421,7 +435,6 @@ def check_convention_deviation(
         veld: v2-veldnaam, bijv. `Database_naam`.
         waarde: De overschreven waarde.
         verwacht: De afgeleide waarde volgens de regelset.
-        regel: De conventie, bijv. `NC-05`.
 
     Returns:
         Een waarschuwing, of None als de waarde gelijk is of er niets te vergelijken is.
@@ -430,7 +443,7 @@ def check_convention_deviation(
         return None
     return waarschuwing(
         "VR-023",
-        f"{veld} {waarde} wijkt af van {regel} (verwacht {verwacht}).",
+        f"{veld} {waarde} wijkt af van de naamgevingsconventie (verwacht {verwacht}).",
         veld.lower(),
     )
 

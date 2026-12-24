@@ -1,6 +1,11 @@
 {# Rode rand voor een verplicht of onjuist veld na een geweigerde opslag (§9.1). #}
 {% macro rood_als(fout) %}{% if fout %} aria-invalid="true"{% endif %}{% endmacro %}
 
+{# Label van een invoerveld; een veld dat leeg mag blijven, zegt dat erbij (FR-063, §9.1). #}
+{% macro veldlabel(naam, label, verplicht=False) %}
+<label for="{{ naam }}">{{ label }}{% if naam in optionele_velden and not verplicht %} <span class="optioneel">(optioneel)</span>{% endif %}</label>
+{% endmacro %}
+
 {# `bijwerken`: het formulier na een keuze met HTMX opnieuw opbouwen (FR-056).
    `automatisch`: de keuze die geldt zolang de gebruiker niets anders kiest. Die staat gewoon in de
    lijst, met een lege code: zo blijft de waarde automatisch (FR-024). `terugzetten`: webadres om
@@ -8,7 +13,7 @@
 {% macro select(naam, label, keuzes, gekozen, beschrijving=None, bijwerken=False, automatisch=None, fout=False, terugzetten=None) %}
 {% set auto = automatisch.code if automatisch and automatisch.code != gekozen else None %}
 <div class="veld">
-  <label for="{{ naam }}">{{ label }}</label>
+  {{ veldlabel(naam, label) }}
   <select id="{{ naam }}" name="{{ naam }}"{% if beschrijving %} aria-describedby="{{ naam }}-uitleg"{% endif %}{% if bijwerken %} hx-post="{{ request.path | urlencode }}"{% endif %}{{ rood_als(fout) }}>
     {% if auto is none or auto not in keuzes | map(attribute='code') %}<option value="">{{ automatisch.label if auto }}</option>{% endif %}
     {% for k in keuzes %}

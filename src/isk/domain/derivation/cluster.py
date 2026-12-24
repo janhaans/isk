@@ -10,7 +10,7 @@ from isk.domain.codes import (
     Keuzelijst,
     Omgeving,
     RegelCode,
-    TierCode,
+    ServerAlias,
 )
 from isk.domain.conventions.regelset import Regelset
 from isk.domain.model import (
@@ -190,7 +190,7 @@ def check_ag_listener_naam(
         return None
     return onvolledig(
         "DR-028",
-        f"Geen AG_listener_naam volgens NC-07 voor omgeving {refdata.omgeving_label(omgeving)}",
+        f"Geen conventie voor AG_listener_naam in omgeving {refdata.omgeving_label(omgeving)}",
         "ag_listener_naam",
     )
 
@@ -222,8 +222,9 @@ def derive_ag_listener_poort(refdata: ReferenceData) -> str | None:
 def derive_cluster_members(
     cluster_type: ClusterType, omgeving: Omgeving | None, vms: Iterable[Vm], refdata: ReferenceData
 ) -> tuple[Vm, ...]:
-    """DR-029: Cluster_members: DB-VM's met het OS van het clustertype in dezelfde omgeving.
+    """DR-029: Cluster_members: DBS-servers met het OS van het clustertype in dezelfde omgeving.
 
+    Een cluster bevat OLTP-databases; die staan alleen op een server met DBS in de naam (1.23).
     AG → OS van MSSQL (Windows); InnoDB Cluster → OS van MySQL (Ubuntu), via RD-08.
 
     Args:
@@ -241,7 +242,7 @@ def derive_cluster_members(
             (
                 vm
                 for vm in vms
-                if vm.tier == TierCode.DB and vm.os in os_codes and vm.omgeving == omgeving
+                if vm.alias == ServerAlias.DBS and vm.os in os_codes and vm.omgeving == omgeving
             ),
             key=lambda vm: vm.server_naam,
         )

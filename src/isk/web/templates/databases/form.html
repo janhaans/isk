@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "products/_select.html" import bijwerk_attributen, bijwerk_knop %}
+{% from "_velden.html" import veld %}
+{% set titel = 'Database wijzigen' if f.database_id else 'Database toevoegen' %}
+{% block title %}{{ titel }}{% endblock %}
+{% macro toon(v) %}
+{% set terug = url_for('derived_objects.revert', product_code=f.product_code, soort='database', object_id=f.database_id, veld=v.naam, omgeving_tab=omgeving_tab) if v.terugzetten %}
+{{ veld(v, rood, terug, request.path | urlencode, half=true) }}
+{% endmacro %}
+{% block content %}
+<h1>{{ f.product_code }} — {{ titel }}</h1>
+<form method="post" class="formulier" id="formulier" novalidate {{ bijwerk_attributen() }}>
+  {% with bevindingen=fouten, kop='Opslaan is niet gelukt' %}{% include "_bevindingen.html" %}{% endwith %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if fouten %}<input type="hidden" name="geweigerd" value="ja">{% endif %}
+  <input type="hidden" name="versie_teller" value="{{ versie_teller or f.versie_teller }}">
+  <input type="hidden" name="omgeving_tab" value="{{ omgeving_tab }}">
+  <fieldset class="gestapeld">
+    <legend>Database</legend>
+    {% if f.database_id %}
+    <p class="uitleg">Deze gegevens liggen vast. Klopt er iets niet, verwijder de database dan en voeg haar opnieuw toe.</p>
+    {% for label, waarde in f.vast %}<p class="veld"><strong>{{ label }}</strong>: {{ waarde }}</p>{% endfor %}
+    {% else %}
+    <p class="uitleg">Let op: Database_naam, Database_rol, Database_suffix en RDBMS zijn na het opslaan niet meer te wijzigen.</p>
+    {% for v in f.kader %}{{ toon(v) }}{% endfor %}
+    {% endif %}
+  </fieldset>
+  {% for v in f.velden %}{{ toon(v) }}{% endfor %}
+  {% if f.database_id %}{% for v in f.servers %}{{ toon(v) }}{% endfor %}
+  {% elif f.servers %}
+  <h2>Database_naam per omgeving</h2>
+  <p class="uitleg">De naam volgt de naamgevingsconventie. Vul alleen een naam in als die afwijkt.</p>
+  {% for v in f.namen %}{{ toon(v) }}{% endfor %}
+  <h2>Servers per omgeving</h2>
+  <input type="hidden" name="servers_voor" value="{{ f.servers_voor }}">
+  {% if f.zonder_server %}
+  <p class="melding melding-waarschuwing">Er is nog geen {{ f.serversoort }} in {% for code, naam in f.zonder_server %}<a href="{{ url_for('vms.new', product_code=f.product_code, omgeving_tab=code) }}">{{ naam }}</a>{{ ', ' if not loop.last }}{% endfor %}. Voeg eerst die VM toe; daarna kun je de database toevoegen.</p>
+  {% endif %}
+  {% for v in f.servers %}{{ toon(v) }}{% endfor %}
+  {% endif %}
+  {{ bijwerk_knop('Formulier bijwerken') }}
+  {% if not fouten %}{% with bevindingen=f.bevindingen, kop='Controle' %}{% include "_bevindingen.html" %}{% endwith %}{% endif %}
+  <div class="knoppen">
+    <button type="submit" name="actie" value="opslaan">Opslaan</button>
+    <a href="{{ url_for('databases.index', product_code=f.product_code, omgeving_tab=omgeving_tab) }}">Annuleren</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,10 +1,10 @@
 """Producten aanmaken, wijzigen en raadplegen (FR-001 t/m FR-009, FR-011, S-01 t/m S-03).
 
-Een wijziging van Kavel of een tenant werkt door in de VM's van het product (AR-2); endpoints
-en andere objecten volgen in de stappen 1.5 en 1.6.
+Een wijziging van Product_code, Kavel of een tenant werkt door in de VM's, databases, clusters en
+loadbalancers van het product (AR-2); Kubernetes en endpoints volgen in stap 1.6.
 """
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from sqlalchemy import func, select
@@ -12,9 +12,11 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from isk.domain.codes import Niveau, Omgeving, Rol, VeldStatusCode
 from isk.domain.derivation.tenant import GEEN, normalize_product_code
+from isk.domain.infra_state import derive_infrastructure
 from isk.domain.overrides import Veld
 from isk.domain.refdata import ReferenceData
 from isk.domain.validation.findings import Bevinding, can_save, count_by_level
+from isk.domain.validation.infra_findings import object_label
 from isk.domain.vm_state import VM_AFGELEID, VmProducten, derive_from_products
 from isk.persistence.models import Gebruiker, IskVersie, Product
 from isk.persistence.repositories import product as product_repo
@@ -30,6 +32,14 @@ from isk.services.audit import AuditWriter
 from isk.services.choices import Keuze
 from isk.services.context import Actor, require_role
 from isk.services.errors import NotFoundError, ServiceError, ValidationFailedError
+from isk.services.infra_aggregate import (
+    InfraContext,
+    infra_check,
+    infra_findings,
+    load_product_infra,
+    recompute_infrastructure,
+    refuse_unstorable,
+)
 from isk.services.product_state import (
     ProductState,
     ProductWriter,
@@ -46,6 +56,10 @@ PAGINA_GROOTTE = 50
 """S-01: paginering per 50."""
 GEEN_KEUZE = Keuze(GEEN, "geen")
 """Bewust geen tenant (besluit 1.10)."""
+PRODUCT_AFHANKELIJK = frozenset(
+    {"database_naam", "lb_vip_naam", "type_lb", "ag_naam", "ag_listener_naam"}
+)
+"""AR-2: velden van databases, clusters en loadbalancers die van productvelden afhangen."""
 OTA = frozenset({Omgeving.O, Omgeving.T, Omgeving.A})
 P = frozenset({Omgeving.P})
 TENANTVELDEN = {"tenant_ap": "Tenant_AP", "tenant_ot": "Tenant_OT"}
@@ -289,21 +303,26 @@ def list_products(factory: sessionmaker[Session], pagina: int = 1) -> ProductPag
             .offset((pagina - 1) * PAGINA_GROOTTE)
             .limit(PAGINA_GROOTTE)
         ).all()
-        per_product = _object_findings(VmContext.load(session), [p.id for p in producten])
+        per_product = _object_findings(VmContext.load(session), producten)
         rijen = tuple(_row(session, refdata, ids, p, per_product.get(p.id, ())) for p in producten)
     return ProductPage(rijen, pagina, paginas)
 
 
 def _object_findings(
-    context: VmContext, product_ids: list[int]
+    context: VmContext, producten: Collection[Product]
 ) -> dict[int, tuple[Bevinding, ...]]:
-    """De bevindingen van de VM's per product; een gedeelde VM telt bij elk product mee."""
-    vms = linked_vms(context.session, product_ids)
+    """De bevindingen van alle objecten per product; een gedeelde VM telt bij elk product mee."""
+    infra_context = InfraContext.load(context)
+    infra = load_product_infra(infra_context, producten)
+    vms = linked_vms(context.session, list(infra))
     uniek = {vm.id: vm for lijst in vms.values() for vm in lijst}
     per_vm = vm_findings(context, uniek.values())
     return {
-        product_id: tuple(b for vm in lijst for b in per_vm[vm.id])
-        for product_id, lijst in vms.items()
+        product_id: (
+            *(b for vm in vms.get(product_id, ()) for b in per_vm[vm.id]),
+            *infra_findings(infra_context, objecten),
+        )
+        for product_id, objecten in infra.items()
     }
 
 
@@ -349,7 +368,7 @@ def get_product(factory: sessionmaker[Session], product_code: str) -> ProductVie
         refdata, ids = load_reference_data(session), load_product_ref_ids(session)
         product = find_product(session, product_code)
         state = load_state(session, product, ids)
-        van_objecten = _object_findings(VmContext.load(session), [product.id])
+        van_objecten = _object_findings(VmContext.load(session), [product])
         return ProductView(
             state=state,
             kavel=_label(refdata, "kavel", state.kavel),
@@ -449,15 +468,15 @@ def _field_impact(
 
 
 @dataclass(frozen=True)
-class VmImpact:
-    """Gevolgen van een productwijziging voor de VM's van het product (AR-2)."""
+class ObjectImpact:
+    """Gevolgen van een productwijziging voor de objecten van het product (AR-2)."""
 
     regels: tuple[tuple[ImpactRegel | None, ImpactRegel | None], ...]
     oude_bevindingen: tuple[Bevinding, ...]
     nieuwe_bevindingen: tuple[Bevinding, ...]
 
 
-def _vm_impact(context: VmContext, product: Product, nieuw: ProductState) -> VmImpact:
+def _vm_impact(context: VmContext, product: Product, nieuw: ProductState) -> ObjectImpact:
     """Bereken in het geheugen wat Tenant en AD_domain van de VM's worden (FR-008)."""
 
     def gewijzigd(producten: VmProducten) -> VmProducten:
@@ -489,14 +508,37 @@ def _vm_impact(context: VmContext, product: Product, nieuw: ProductState) -> VmI
         na = derive_from_products(voor, producten_nieuw)
         for veld in ("tenant", "ad_domain"):
             naam = f"{VM_AFGELEID[veld]} van {voor.naam}"
-            label = _vm_label(labels.get(veld, {}))
+            label = _code_label(labels.get(veld, {}))
             regels.append(_field_impact(label, naam, getattr(voor, veld), getattr(na, veld)))
         oude.extend(context.check(voor, producten_oud))
         nieuwe.extend(context.check(na, producten_nieuw))
-    return VmImpact(tuple(regels), tuple(oude), tuple(nieuwe))
+    return ObjectImpact(tuple(regels), tuple(oude), tuple(nieuwe))
 
 
-def _vm_label(labels: Mapping[str, str]) -> Label:
+def _infra_impact(context: InfraContext, product: Product, nieuw: ProductState) -> ObjectImpact:
+    """Bereken in het geheugen de nieuwe namen en Type_LB (FR-008); weiger dubbele namen."""
+    infra = load_product_infra(context, [product])[product.id]
+    basis = replace(infra.basis, product_code=nieuw.product_code, tenant_ap=nieuw.tenant_ap.waarde)
+    state = derive_infrastructure(infra.state, basis)
+    refuse_unstorable(context, state, basis)
+    label = _code_label(context.refs.labels()["type_lb"])
+    regels = [
+        _field_impact(
+            label,
+            f"{voor.velden[veld]} van {object_label(voor, infra.basis)}",
+            getattr(voor, veld),
+            getattr(na, veld),
+        )
+        for voor in infra.state.onderdelen
+        if (na := state.find(voor.soort, voor.sleutel)) is not None
+        for veld in voor.velden
+        if veld in PRODUCT_AFHANKELIJK
+    ]
+    nieuwe = (b for lijst in infra_check(context, state, basis).findings().values() for b in lijst)
+    return ObjectImpact(tuple(regels), infra_findings(context, infra), tuple(nieuwe))
+
+
+def _code_label(labels: Mapping[str, str]) -> Label:
     return lambda code: labels.get(code, code) if code else ""
 
 
@@ -504,7 +546,7 @@ def _impact(
     refdata: ReferenceData,
     oud: ProductState,
     nieuw: ProductState,
-    vms: VmImpact,
+    objecten: Sequence[ObjectImpact],
     *,
     tenant_gekozen: bool,
 ) -> Impact | None:
@@ -520,13 +562,14 @@ def _impact(
     def tenant(code: str | None) -> str:
         return _label(refdata, "tenant", code)
 
-    regels = [_field_impact(tenant, "Tenant_OT", oud.tenant_ot, nieuw.tenant_ot), *vms.regels]
+    regels = [_field_impact(tenant, "Tenant_OT", oud.tenant_ot, nieuw.tenant_ot)]
+    regels += [regel for deel in objecten for regel in deel.regels]
     if not tenant_gekozen:
         regels.insert(0, _field_impact(tenant, "Tenant_AP", oud.tenant_ap, nieuw.tenant_ap))
-    oude = {
-        (b.onderdeel, b.melding) for b in (*state_findings(refdata, oud), *vms.oude_bevindingen)
-    }
-    alle_nieuwe = (*state_findings(refdata, nieuw), *vms.nieuwe_bevindingen)
+    oude_objecten = [b for deel in objecten for b in deel.oude_bevindingen]
+    nieuwe_objecten = [b for deel in objecten for b in deel.nieuwe_bevindingen]
+    oude = {(b.onderdeel, b.melding) for b in (*state_findings(refdata, oud), *oude_objecten)}
+    alle_nieuwe = (*state_findings(refdata, nieuw), *nieuwe_objecten)
     return Impact(
         afgeleid_wijzigt=tuple(a for a, _ in regels if a is not None),
         overschreven_blijft=tuple(b for _, b in regels if b is not None),
@@ -584,15 +627,21 @@ def update_product(  # noqa: PLR0913 - versie_teller en bevestiging horen bij de
         nieuw = apply_input(oud, invoer_to_state(invoer), refdata)
         _refuse_errors(input_findings(session, refdata, nieuw, oud, product.id))
         gekozen = _chosen_tenants(invoer, oud, nieuw)
-        vms = _vm_impact(VmContext.load(session), product, nieuw)
-        impact = _impact(refdata, oud, nieuw, vms, tenant_gekozen="tenant_ap" in gekozen)
+        context = VmContext.load(session)
+        gevolgen = (
+            _vm_impact(context, product, nieuw),
+            _infra_impact(InfraContext.load(context), product, nieuw),
+        )
+        impact = _impact(refdata, oud, nieuw, gevolgen, tenant_gekozen="tenant_ap" in gekozen)
         if impact is not None and not bevestigd:
             return UpdateResult(oud.product_code, opgeslagen=False, impact=impact)
         audit = AuditWriter(session, actor)
         ProductWriter(session, audit, ids, gekozen=gekozen).update(product, oud, nieuw)
         # AR-1: herbereken in dezelfde transactie, ook de VM's die het product deelt (A-06).
         eigen_vms = linked_vms(session, [product.id]).get(product.id, [])
-        recompute_vms(VmContext.load(session), audit, product, eigen_vms)
+        context = VmContext.load(session)
+        recompute_vms(context, audit, product, eigen_vms)
+        recompute_infrastructure(InfraContext.load(context), audit, [product])
         return UpdateResult(nieuw.product_code, opgeslagen=True, impact=impact)
 
 

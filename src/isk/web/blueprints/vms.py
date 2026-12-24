@@ -7,7 +7,7 @@ hetzelfde verzoek vanzelf na een keuze en wordt alleen het formulier vervangen (
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from werkzeug.wrappers import Response
 
-from isk.domain.codes import Omgeving, Rol
+from isk.domain.codes import Rol
 from isk.domain.validation.findings import Bevinding
 from isk.services.errors import ConfirmationError, ValidationFailedError
 from isk.services.sharing import (
@@ -32,20 +32,13 @@ from isk.web.common import (
     ACTIE_VERVERSEN,
     int_value,
     marked_fields,
+    omgeving_tab,
     refused_before,
-    request_value,
     sessions,
     text_value,
 )
 
 bp = Blueprint("vms", __name__, url_prefix="/producten/<product_code>/vms")
-
-
-def _omgeving() -> Omgeving:
-    try:
-        return Omgeving(request_value("omgeving_tab"))
-    except ValueError:
-        return Omgeving.O
 
 
 def _tab_url(product_code: str, omgeving: str) -> str:
@@ -63,7 +56,7 @@ def index(product_code: str) -> str:
     Returns:
         De pagina.
     """
-    pagina = list_vms(sessions(), product_code, _omgeving())
+    pagina = list_vms(sessions(), product_code, omgeving_tab())
     return render_template("vms/list.html", pagina=pagina)
 
 
@@ -72,7 +65,7 @@ def _invoer() -> VmInvoer:
         server_naam=text_value("server_naam") or "",
         volgnummer=text_value("volgnummer"),
         gewijzigd=request.headers.get("HX-Trigger-Name"),
-        gekozen_omgeving=_omgeving().value,
+        gekozen_omgeving=omgeving_tab().value,
         keuzes={veld: text_value(veld) for veld in AFLEIDBARE_VELDEN},
         beheer=text_value("beheer"),
         os_versie=text_value("os_versie"),
@@ -128,7 +121,7 @@ def new(product_code: str) -> Response | str:
         Het formulier of een doorverwijzing naar het tabblad.
     """
     if request.method == "GET":
-        return _render_form(product_code, VmInvoer(gekozen_omgeving=_omgeving().value), None)
+        return _render_form(product_code, VmInvoer(gekozen_omgeving=omgeving_tab().value), None)
     return _handle_form(product_code, None)
 
 
@@ -203,15 +196,15 @@ def link(product_code: str) -> Response | str:
         flash(f"VM {vm.naam} is gekoppeld en staat in omgeving {omgeving}.", "succes")
         return redirect(_tab_url(product_code, omgeving))
     zoekterm = request.args.get("q", "")
-    pagina = list_vms(sessions(), product_code, _omgeving())
+    pagina = list_vms(sessions(), product_code, omgeving_tab())
     return render_template(
         "link.html",
         soort=VM_SOORT,
         pagina=pagina,
         zoekterm=zoekterm,
         gevonden=search_objects(sessions(), current_actor(), VM_SOORT, product_code, zoekterm),
-        omgeving_tab=_omgeving().value,
-        terug=_tab_url(product_code, _omgeving().value),
+        omgeving_tab=omgeving_tab().value,
+        terug=_tab_url(product_code, omgeving_tab().value),
         actief="vms",
     )
 
@@ -228,7 +221,7 @@ def unlink(product_code: str, object_id: int) -> Response | str:
     Returns:
         De bevestigingspagina of een doorverwijzing naar het tabblad.
     """
-    terug = _tab_url(product_code, _omgeving().value)
+    terug = _tab_url(product_code, omgeving_tab().value)
     fout = None
     if request.method == "POST":
         try:
@@ -253,6 +246,6 @@ def unlink(product_code: str, object_id: int) -> Response | str:
         soort=VM_SOORT,
         u=voorbeeld,
         fout=fout,
-        omgeving_tab=_omgeving().value,
+        omgeving_tab=omgeving_tab().value,
         terug=terug,
     )

@@ -48,7 +48,7 @@ uv run isk seed         # beginwaarden uit PRD §8 toevoegen
 - **`isk seed`** is idempotent: het voegt alleen ontbrekende beginwaarden toe en toont per tabel wat er is toegevoegd. Waarden die een beheerder heeft gewijzigd of gedeactiveerd, blijven zoals ze zijn; van een bestaande conventie wordt geen nieuwe versie gemaakt (FR-093, ADR-007). Na een update met nieuwe beginwaarden opnieuw draaien is veilig.
 - De database dwingt een aantal regels zelf af (triggers, zie [`datamodel.md`](datamodel.md)): bij elk product hoort precies één ISK, en versies van conventies en koppeltabellen kunnen niet worden gewijzigd of verwijderd.
 
-**Voor ontwikkelaars:** een nieuwe migratie maken met `uv run alembic revision --autogenerate --rev-id 0004 -m "voeg_x_toe"` (beschrijvende naam, volgnummer als revisie-ID). `alembic` gebruikt dezelfde configuratie als de applicatie (`ISK_CONFIG` of `config.toml`). Controleren of modellen en migraties gelijklopen: `uv run alembic check` (ook als test in `tests/integration/test_migrations.py`).
+**Voor ontwikkelaars:** een nieuwe migratie maken met `uv run alembic revision --autogenerate --rev-id 0008 -m "voeg_x_toe"` (beschrijvende naam, volgnummer als revisie-ID). `alembic` gebruikt dezelfde configuratie als de applicatie (`ISK_CONFIG` of `config.toml`). Controleren of modellen en migraties gelijklopen: `uv run alembic check` (ook als test in `tests/integration/test_migrations.py`).
 
 ## Gebruikers en aanmelden (stap 1.3)
 
@@ -65,6 +65,17 @@ uv run isk seed         # beginwaarden uit PRD §8 toevoegen
 - **Verplicht:** Beheer en OS_versie van een VM en Tenant_AP van een product zijn bij het opslaan verplicht (FR-063). Een VM of product dat eerder zonder die gegevens is opgeslagen, blijft bestaan met een melding "ontbreekt"; bij de eerstvolgende wijziging moeten ze worden ingevuld.
 - **Wijzigen:** Server_naam, OS, rol, Tier en omgeving van een opgeslagen VM liggen vast (FR-040); de overige gegevens zijn te wijzigen. Klopt een van die gegevens niet, verwijder de VM dan en voeg hem opnieuw toe; bij een gedeelde VM moeten eerst alle producten hem loslaten.
 - **Verwijderen:** een VM of File Share verdwijnt alleen als geen enkel product hem meer gebruikt. Bij "Product verwijderen" toont het overzicht vooraf wat verdwijnt en wat blijft; de namen van wat blijft staan ook in de auditregel.
+
+## Databases, clusters en loadbalancers (stap 1.5)
+
+- **Update naar stap 1.5:** draai `uv run isk db upgrade` (migraties `0005` t/m `0007`) vóór het starten.
+- **Naam van een Rapportage-database:** `ADA_REPORTING_PRD`, met suffix `ADA_REPORTING_LOG_PRD`. Een product dat vóór migratie `0006` al een Rapportage-database had, houdt de oude naamgeving.
+- **Vanzelf:** AG's, InnoDB Clusters en loadbalancers zijn niet zelf toe te voegen. Ze ontstaan in Acceptatie en Productie door een OLTP-database of een VM met Tier FE of BE, en verdwijnen als die er niet meer is. Bestaande producten krijgen hun loadbalancers bij de eerstvolgende wijziging van een VM of van Product_code, Kavel of Tenant_AP.
+- **Blijft staan:** heeft zo'n onderdeel handmatige gegevens (bijv. een VIP), dan blijft het staan met een waarschuwing en een link "Verwijderen".
+- **Database_server:** is er precies één passende server, dan is die ingevuld. Zijn er meer, dan moet de gebruiker kiezen. Is er geen, dan is de database niet toe te voegen: voeg eerst de VM toe.
+- **Tweede OLTP-database:** Database_suffix is dan verplicht, omdat de namen van de Availability Group en listener daaruit volgen.
+- **Wijzigen en verwijderen:** naam, omgeving, rol, suffix en RDBMS van een database liggen vast; versie, licentie, Beheer en server zijn per omgeving te wijzigen. Verwijderen geldt voor alle vier de omgevingen.
+- **VM vervangen waar een database op staat:** voeg de nieuwe VM toe, kies die bij de database en verwijder daarna de oude. Andersom kan niet. Alleen "Product verwijderen" kan een VM weghalen waar een database van een ander product op staat; het overzicht noemt die database en haar Database_server wordt leeg.
 
 ## Applicatie starten
 

@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from isk.domain.codes import Hoofdletters, Omgeving, RegelCode
+from isk.domain.codes import DatabaseRol, Hoofdletters, Omgeving, RegelCode
 from isk.domain.conventions.regelset import Regelset
 from isk.domain.conventions.registry import (
     parse_convention,
@@ -166,3 +166,41 @@ def test_domeintabel_met_dubbele_rij_of_onbekende_omgeving_geeft_fout() -> None:
 def test_koppeltabel_met_ontbrekende_kolom_geeft_fout() -> None:
     with pytest.raises(ConventionError, match="'letter' ontbreekt"):
         parse_koppeltabel(RegelCode.KT_01, 2, {"rijen": [{"kavel": "ALGEMEEN"}]})
+
+
+def test_nc05_versie_zonder_rolvarianten_blijft_geldig(definities: Definities) -> None:
+    definitie = definities[RegelCode.NC_05][1]
+    definitie["varianten"] = definitie["varianten"][:2]
+    conventie = parse_convention(RegelCode.NC_05, 1, definitie)
+    naam = conventie.render(
+        {"product_code": "ada", "suffix": ""},
+        omgeving=Omgeving.P,
+        met_suffix=False,
+        database_rol=DatabaseRol.RAPPORTAGE,
+    )
+    assert naam == "ADA_PRD"
+
+
+def test_fr082_ontbrekende_variant_voor_een_database_rol_geeft_fout(
+    definities: Definities,
+) -> None:
+    definitie = definities[RegelCode.NC_05][1]
+    definitie["varianten"] = definitie["varianten"][2:]
+    with pytest.raises(ConventionError, match="zonder suffix bij OLTP"):
+        parse_convention(RegelCode.NC_05, 2, definitie)
+
+
+@pytest.mark.parametrize(
+    ("code", "rol", "melding"),
+    [
+        (RegelCode.NC_05, "ARCHIEF", "Onbekende Database_rol"),
+        (RegelCode.NC_06, "RAPPORTAGE", "niet per Database_rol"),
+    ],
+)
+def test_fr082_onjuiste_database_rol_geeft_fout(
+    code: RegelCode, rol: str, melding: str, definities: Definities
+) -> None:
+    definitie = definities[code][1]
+    definitie["varianten"][0]["database_rol"] = rol
+    with pytest.raises(ConventionError, match=melding):
+        parse_convention(code, 2, definitie)

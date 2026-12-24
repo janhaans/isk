@@ -1,15 +1,11 @@
 {% extends "base.html" %}
-{% from "_product.html" import tabs %}
+{% from "_product.html" import tabs, omgeving_tabs, let_op, rij_bevindingen %}
 {% block title %}{{ pagina.product_code }} – VM's{% endblock %}
 {% set mag_wijzigen = g.actor.has_role(rollen.INVOERDER) %}
 {% block content %}
 <h1>{{ pagina.product_code }} — {{ pagina.productnaam }}</h1>
 {{ tabs(pagina.product_code, 'vms') }}
-<nav aria-label="Omgevingen" class="tabs subtabs"><ul>
-  {% for code, aantal in pagina.aantallen.items() %}
-  <li><a{% if code == pagina.omgeving.value %} aria-current="page"{% endif %} href="{{ url_for('vms.index', product_code=pagina.product_code, omgeving_tab=code) }}">{{ code }} ({{ aantal }})</a></li>
-  {% endfor %}
-</ul></nav>
+{{ omgeving_tabs(pagina, 'vms.index') }}
 {% if mag_wijzigen %}
 <div class="knoppen">
   <a class="knop" href="{{ url_for('vms.new', product_code=pagina.product_code, omgeving_tab=pagina.omgeving.value) }}">+ VM toevoegen</a>
@@ -28,7 +24,7 @@
   <tbody>
     {% for r in pagina.rijen %}
     <tr>
-      <th scope="row">{{ r.state.naam }}{% if r.bevindingen %} <abbr class="label label-w" title="{{ r.bevindingen | map(attribute='melding') | join(' ') }}">!</abbr>{% endif %}</th>
+      <th scope="row">{{ r.state.naam }}{{ let_op(r.bevindingen) }}</th>
       {% for veld in ('omgeving', 'tier', 'beheer', 'os', 'os_versie', 'ad_domain', 'tenant', 'tier_block_storage') %}
       <td>{{ r.labels[veld] }}</td>
       {% endfor %}
@@ -43,10 +39,7 @@
     {% endfor %}
   </tbody>
 </table></div>
-{% for r in pagina.rijen if r.bevindingen %}{% if loop.first %}
-<section class="bevindingen" aria-labelledby="bevindingen-kop"><h2 id="bevindingen-kop">Bevindingen (!)</h2>{% endif %}
-  {% with bevindingen=r.bevindingen, zonder_kop=true %}{% include "_bevindingen.html" %}{% endwith %}
-{% if loop.last %}</section>{% endif %}{% endfor %}
+{{ rij_bevindingen(pagina.rijen) }}
 {% else %}
 <p>Er zijn nog geen VM's in deze omgeving.</p>
 {% endif %}

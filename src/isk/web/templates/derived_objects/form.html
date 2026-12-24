@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_velden.html" import veld %}
+{% block title %}{{ f.titel }} wijzigen{% endblock %}
+{% block content %}
+<h1>{{ f.product_code }} — {{ f.titel }} wijzigen</h1>
+<form method="post" class="formulier" novalidate>
+  {% with bevindingen=fouten, kop='Opslaan is niet gelukt' %}{% include "_bevindingen.html" %}{% endwith %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="versie_teller" value="{{ versie_teller or f.versie_teller }}">
+  {% for v in f.velden %}
+  {% set terug = url_for('derived_objects.revert', product_code=f.product_code, soort=f.soort, object_id=f.id, veld=v.naam, omgeving_tab=omgeving_tab) if v.terugzetten %}
+  {{ veld(v, rood, terug, '') }}
+  {% endfor %}
+  {% if not fouten %}{% with bevindingen=f.bevindingen, kop='Controle' %}{% include "_bevindingen.html" %}{% endwith %}{% endif %}
+  <div class="knoppen">
+    <button type="submit">Opslaan</button>
+    <a href="{{ terug }}">Annuleren</a>
+  </div>
+</form>
+{% endblock %}

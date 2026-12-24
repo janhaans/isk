@@ -2,7 +2,7 @@
 
 Het ontwerp staat in PRD §6 en §8; het leidende datamodel in [`ISK_data_v2.md`](ISK_data_v2.md).
 
-**Stand na stap 1.2:** migratie `0001_eerste_schema` met alle tabellen uit PRD §6 en §8, plus de seed met de beginwaarden uit §8. Dit document beschrijft per migratie het schema zoals gebouwd, met gemotiveerde verschillen ten opzichte van het PRD.
+**Stand na stap 1.5:** migraties `0001` t/m `0007`. Migratie `0001_eerste_schema` bevat alle tabellen uit PRD §6 en §8, plus de seed met de beginwaarden uit §8. Dit document beschrijft per migratie het schema zoals gebouwd, met gemotiveerde verschillen ten opzichte van het PRD.
 
 ## Migratie `0001_eerste_schema` (stap 1.2)
 
@@ -49,6 +49,15 @@ Modellen: `src/isk/persistence/models/` (`base.py`, `refdata.py`, `system.py`, `
 10. **`product_file_share.gekoppeld_op` en `gekoppeld_door`** (migratie `0002`, stap 1.4). PRD §6.3.5 noemt alleen de sleutel; de koppeltabel krijgt dezelfde kolommen als `product_vm`. Bestaande koppelingen krijgen het aanmaakmoment van de File Share.
 11. **Geen eigenaar** (migratie `0003`, stap 1.4, PRD 1.12). `vm.eigenaar_product_id` en `file_share.eigenaar_product_id` zijn vervallen; het gebruik staat volledig in `product_vm` en `product_file_share`. SQLite bouwt beide tabellen daarvoor opnieuw op. `isk db upgrade` zet de vreemde sleutels daarbij tijdelijk uit, controleert ze daarna en draait alles terug als er iets niet klopt.
 12. **`vm.ad_domain` is tekst(255)** (migratie `0004`, stap 1.4, PRD 1.18) en bevat de volledige domeinnaam. De migratie zet automatische waarden om met KT-03 uit de regelset van de producten op de VM; handmatige waarden blijven staan. De omzetting zelf geeft geen auditregels.
+13. **Lege waarden bij clusters en loadbalancers** (migratie `0005`, stap 1.5). `loadbalancer.type_lb_id`, `availability_group.ag_listener_naam` en `availability_group.database_id` mogen leeg zijn. Reden: Tenant_AP mag "geen" zijn (PRD 1.10), waardoor er geen Type_LB volgt; een naar O of T overschreven AG heeft geen conventie voor de listener (AR-10); een vervallen AG met handmatige gegevens blijft staan zonder database (FR-030). Alle bestaande CHECK-constraints blijven behouden.
+14. **NC-05 versie 2** (migratie `0006`, stap 1.5, PRD 1.24), zonder schemawijziging. Een bestaande database krijgt een nieuwe versie van NC-05 met eigen varianten voor Rapportage. Producten zonder Rapportage-database gaan mee naar die versie (hun namen blijven gelijk), zonder auditregel; een product met een Rapportage-database houdt zijn regelset (FR-085). Een nieuwe database krijgt deze varianten via de seed als versie 1. Terugdraaien laat de versie staan, want versies zijn onveranderlijk (ADR-007).
+15. **`database.reeks`** (migratie `0007`, stap 1.5, PRD 1.26): een nummer binnen het product dat voor dezelfde database in O, T, A en P gelijk is, zodat verwijderen in alle omgevingen kan. De naam is daar niet geschikt voor, want die kan per omgeving afwijken. Bestaande databases zijn gegroepeerd op rol, suffix en RDBMS.
+
+## Gebruik van het schema vanaf stap 1.5
+
+- `veldstatus` met `entiteit_type` `database` heeft zes rijen per database (`omgeving`, `database_naam`, `beheer`, `rdbms_licentie`, `database_server`, `cluster`), `loadbalancer` zeven, `availability_group` vijf en `innodb_cluster` twee. Lijsten (`server_pool`, `cluster_members`) staan er als JSON-lijst van Server_namen in; een cluster als zijn `afleidingssleutel`.
+- Welke databases in een cluster staan, is één gegeven met twee weergaven (DR-028, DR-030): het veld Cluster van de database. `availability_group.database_id` volgt daaruit en heeft geen eigen veldstatus.
+- De audit trail toont bij Cluster de naam, nooit de interne `afleidingssleutel` (AR-9).
 
 ## Gebruik van het schema vanaf stap 1.4
 
@@ -87,9 +96,9 @@ De domeinmodule leest de definities van conventies en koppeltabellen (`naamgevin
 }
 ```
 
-- Een variant kan beperkt zijn tot `omgevingen`, een `context` (contextcode uit RD-05) en/of `suffix` (`true` = alleen met, `false` = alleen zonder Database_suffix). De engine kiest de meest specifieke passende variant: context > omgeving > algemeen; bij gelijke specificiteit de eerste.
+- Een variant kan beperkt zijn tot `omgevingen`, een `context` (contextcode uit RD-05) en/of `suffix` (`true` = alleen met, `false` = alleen zonder Database_suffix). Bij NC-05 kan een variant ook voor één `database_rol` gelden (`OLTP` of `RAPPORTAGE`). De engine kiest de meest specifieke passende variant: context of Database_rol > omgeving > algemeen; bij gelijke specificiteit de eerste.
 - `omgevingswaarden` en `tierwaarden` zijn optioneel; `{omgeving}` en `{tier}` leveren hun waarde via deze tabellen.
-- Bij inlezen wordt gecontroleerd (FR-082): alleen toegestane placeholders (§8.3.2), accolades in balans, `{suffix}` alleen in een suffixvariant, en een variant (met omgevings- en tierwaarden) voor elke verplichte omgeving. Verplichte omgevingen: O/T/A/P voor NC-01, -02, -03, -05, -08, -09; A/P voor NC-04, -06, -07. NC-05, -06 en -07 hebben een variant met én zonder suffix nodig.
+- Bij inlezen wordt gecontroleerd (FR-082): alleen toegestane placeholders (§8.3.2), accolades in balans, `{suffix}` alleen in een suffixvariant, en een variant (met omgevings- en tierwaarden) voor elke verplichte omgeving. Verplichte omgevingen: O/T/A/P voor NC-01, -02, -03, -05, -08, -09; A/P voor NC-04, -06, -07. NC-05, -06 en -07 hebben een variant met én zonder suffix nodig, NC-05 voor elke Database_rol.
 
 **NC-01 (servernaam)** heeft precies één variant en daarnaast de beheerbare validatieregel (FR-086):
 

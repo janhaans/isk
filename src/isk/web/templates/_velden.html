@@ -1,0 +1,36 @@
+{# Toont een `FormVeld` van databases, clusters en loadbalancers. #}
+{% from "products/_select.html" import select, rood_als, terugzetten_link, veldlabel %}
+
+{% macro veld(v, rood, terug, pad, half=false) %}
+{% set terug_pad = terug if v.terugzetten else none %}
+{% if v.soort == 'keuze' %}
+{{ select(v.naam, v.label, v.keuzes, v.waarde, bijwerken=v.bijwerken, automatisch=v.automatisch, fout=v.naam in rood, terugzetten=terug_pad) }}
+{% elif v.soort == 'radio' %}
+{# Zolang de automatische waarde geldt, gaat er een lege waarde mee (FR-024), net als bij `select`. #}
+{% set auto = v.automatisch.code if v.automatisch and v.automatisch.code != v.waarde else none %}
+<fieldset class="veld{% if v.naam in rood %} fout{% endif %}">
+  <legend>{{ v.label }}</legend>
+  {% for k in v.keuzes %}
+  <label><input type="radio" id="{{ v.naam }}-{{ loop.index }}" name="{{ v.naam }}" value="{{ k.code if k.code != auto }}"{% if k.code == (v.waarde or auto) %} checked{% endif %}{% if v.bijwerken %} hx-post="{{ pad }}" hx-trigger="change"{% endif %}> {{ k.label }}</label>
+  {% else %}<p class="uitleg">Er is niets om te kiezen.</p>
+  {% endfor %}
+</fieldset>
+{% elif v.soort == 'lijst' %}
+<fieldset class="{{ 'veld' if half else 'keuzes servers' }}{% if v.naam in rood %} fout{% endif %}">
+  <legend>{{ v.label }}</legend>
+  {% for k in v.keuzes %}
+  <label><input type="checkbox" id="{{ v.naam }}-{{ loop.index }}" name="{{ v.naam }}" value="{{ k.code }}"{% if k.code in v.waarde %} checked{% endif %}{% if v.bijwerken %} hx-post="{{ pad }}" hx-trigger="change"{% endif %}> {{ k.label }}</label>
+  {% else %}<p class="uitleg">Er is niets om te kiezen.</p>
+  {% endfor %}
+  {% if terug_pad %}{{ terugzetten_link(terug_pad, v.label) }}{% endif %}
+</fieldset>
+{% else %}
+<div class="veld">
+  {{ veldlabel(v.naam, v.label, v.verplicht) }}
+  <input id="{{ v.naam }}" name="{{ v.naam }}" maxlength="{{ v.max_lengte }}" autocomplete="off" value="{{ v.waarde or '' }}"
+         placeholder="{{ v.automatisch.label if v.automatisch }}"{{ rood_als(v.naam in rood) }}{% if v.bijwerken %}
+         hx-post="{{ pad }}" hx-trigger="change"{% endif %}>
+  {% if terug_pad %}{{ terugzetten_link(terug_pad, v.label) }}{% endif %}
+</div>
+{% endif %}
+{% endmacro %}

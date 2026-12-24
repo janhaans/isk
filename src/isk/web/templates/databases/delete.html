@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Database verwijderen{% endblock %}
+{% block content %}
+<h1>Database verwijderen in alle omgevingen</h1>
+<ul>{% for naam in d.namen %}<li>{{ naam }}</li>{% endfor %}</ul>
+<p class="melding melding-waarschuwing">Deze databases en alle ingevoerde gegevens ervan verdwijnen definitief.
+  {%- if d.verdwijnt %} Ook {{ d.verdwijnt | join(' en ') }} {{ 'verdwijnt' if d.verdwijnt | length == 1 else 'verdwijnen' }}, want daar staat dan geen database meer in.{% endif %}
+  {%- if d.blijft %} {{ d.blijft | join(' en ') }} {{ 'blijft' if d.blijft | length == 1 else 'blijven' }} bestaan.{% endif %}</p>
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="versie_teller" value="{{ d.versie_teller }}">
+  <div class="knoppen"><button type="submit" class="gevaar">Verwijderen (O, T, A en P)</button> <a href="{{ terug }}">Annuleren</a></div>
+</form>
+{% endblock %}

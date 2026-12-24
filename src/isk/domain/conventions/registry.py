@@ -9,8 +9,9 @@ verplichte variant aanwezig is.
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from itertools import product
 
-from isk.domain.codes import Hoofdletters, Omgeving, RegelCode, TierCode
+from isk.domain.codes import DatabaseRol, Hoofdletters, Omgeving, RegelCode, TierCode
 from isk.domain.conventions.convention import Convention, Variant
 from isk.domain.conventions.regelset import DomeinTabel, Koppeltabel, Regelset
 from isk.domain.conventions.server_name import (
@@ -33,12 +34,14 @@ class ConventionSpec:
         placeholders: Toegestane placeholders.
         omgevingen: Omgevingen waarvoor een variant verplicht is.
         suffix: Of varianten met én zonder suffix verplicht zijn.
+        per_rol: Of een variant voor één Database_rol mag gelden.
         tiers: Tier-codes waarvoor een tierwaarde verplicht is.
     """
 
     placeholders: frozenset[str]
     omgevingen: frozenset[Omgeving]
     suffix: bool = False
+    per_rol: bool = False
     tiers: frozenset[str] = frozenset()
 
 
@@ -57,7 +60,7 @@ SPECS: Mapping[RegelCode, ConventionSpec] = {
         tiers=frozenset({TierCode.FE, TierCode.BE}),
     ),
     RegelCode.NC_05: ConventionSpec(
-        frozenset({"product_code", "omgeving", "suffix"}), _OTAP, suffix=True
+        frozenset({"product_code", "omgeving", "suffix"}), _OTAP, suffix=True, per_rol=True
     ),
     RegelCode.NC_06: ConventionSpec(frozenset({"product_code", "suffix"}), _AP, suffix=True),
     RegelCode.NC_07: ConventionSpec(
@@ -81,24 +84,25 @@ def _variant_problems(code: RegelCode, variant: Variant, spec: ConventionSpec) -
         problems.append(f"{code}: onbekende placeholder(s) {lijst} in '{variant.sjabloon}'.")
     if "suffix" in names and variant.suffix is not True:
         problems.append(f"{code}: '{variant.sjabloon}' gebruikt {{suffix}} zonder suffixvariant.")
+    if variant.database_rol is not None and not spec.per_rol:
+        problems.append(f"{code}: '{variant.sjabloon}' mag niet per Database_rol gelden.")
     return problems
 
 
 def _coverage_problems(convention: Convention, spec: ConventionSpec) -> list[str]:
     problems: list[str] = []
     suffixen: tuple[bool | None, ...] = (False, True) if spec.suffix else (None,)
-    for omgeving in sorted(spec.omgevingen):
-        for met_suffix in suffixen:
-            variant = convention.select(omgeving, None, met_suffix)
-            soort = (
-                "" if met_suffix is None else (" met suffix" if met_suffix else " zonder suffix")
-            )
-            if variant is None:
-                problems.append(f"{convention.code}: geen variant voor {omgeving}{soort}.")
-            elif "omgeving" in placeholders(variant.sjabloon) and (
-                omgeving not in convention.omgevingswaarden
-            ):
-                problems.append(f"{convention.code}: geen omgevingswaarde voor {omgeving}.")
+    rollen: tuple[DatabaseRol | None, ...] = tuple(DatabaseRol) if spec.per_rol else (None,)
+    for omgeving, met_suffix, rol in product(sorted(spec.omgevingen), suffixen, rollen):
+        variant = convention.select(omgeving, None, met_suffix, rol)
+        soort = "" if met_suffix is None else (" met suffix" if met_suffix else " zonder suffix")
+        soort += f" bij {rol}" if rol else ""
+        if variant is None:
+            problems.append(f"{convention.code}: geen variant voor {omgeving}{soort}.")
+        elif "omgeving" in placeholders(variant.sjabloon) and (
+            omgeving not in convention.omgevingswaarden
+        ):
+            problems.append(f"{convention.code}: geen omgevingswaarde voor {omgeving}.")
     for tier in sorted(spec.tiers):
         if tier not in convention.tierwaarden:
             problems.append(f"{convention.code}: geen tierwaarde voor {tier}.")
@@ -170,6 +174,14 @@ def _omgeving(value: object) -> Omgeving:
         raise ConventionError(f"Onbekende omgeving '{value}'.") from None
 
 
+def _database_rol(data: Definitie) -> DatabaseRol | None:
+    waarde = _optional_str(data, "database_rol")
+    try:
+        return DatabaseRol(waarde) if waarde is not None else None
+    except ValueError:
+        raise ConventionError(f"Onbekende Database_rol '{waarde}'.") from None
+
+
 def _parse_variant(raw: object) -> Variant:
     data = _mapping(raw, "Een variant")
     omgevingen = data.get("omgevingen")
@@ -183,6 +195,7 @@ def _parse_variant(raw: object) -> Variant:
         omgevingen=None if omgevingen is None else frozenset(_omgeving(o) for o in omgevingen),
         context=_optional_str(data, "context"),
         suffix=suffix,
+        database_rol=_database_rol(data),
     )
 
 

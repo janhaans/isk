@@ -58,7 +58,7 @@ def test_fr101_overzicht_noemt_wat_verdwijnt_en_wat_blijft(
     overzicht = deletion_overview(gedeeld, beheerder, "tstada")
     assert overzicht.verdwijnt == {"VM's": ("MS-WEBP-A91",), "File Shares": ()}
     assert overzicht.aantallen["VM's"] == 1
-    assert overzicht.aantallen["Veldstatussen"] == 2 + 7
+    assert overzicht.aantallen["Veldstatussen"] == 2 + 7 + 7  # product, VM en loadbalancer
     for soort, naam in (("VM's", "MS-DBSP-A91"), ("File Shares", SHARE)):
         plan = overzicht.blijft[soort][0]
         assert (plan.naam, plan.overige_producten) == (naam, ("tstdel",))
@@ -73,7 +73,9 @@ def test_fr102_gedeelde_objecten_blijven_bij_het_andere_product(
     assert list_file_shares(gedeeld, "tstdel").rijen[0].producten == ("tstdel",)
     with gedeeld() as session:
         assert session.scalars(select(ProductVm.product_id).distinct()).all() == [2]
-        assert len(session.scalars(select(Veldstatus.id)).all()) == 2 + 2 * 7
+        assert (
+            len(session.scalars(select(Veldstatus.id)).all()) == 2 + 3 * 7
+        )  # twee VM's, een loadbalancer
 
 
 def test_fr104_fr105_alleen_een_auditregel_komt_erbij(gedeeld: Fabriek, beheerder: Actor) -> None:

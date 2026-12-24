@@ -760,3 +760,15 @@ def test_dr003_tenant_ot_overschrijven_en_terugzetten_werkt_door_in_vms(
 def test_dr003_onbekende_tenant_ot_wordt_geweigerd(seeded: Fabriek, invoerder: Actor) -> None:
     with pytest.raises(ValidationFailedError, match="Tenant_OT 1 bestaat niet"):
         maak(seeded, invoerder, replace(ADA, tenant_ot="1"))
+
+
+def test_fr063_tenant_is_verplicht_als_het_product_er_geen_heeft(
+    seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, replace(ADA, tenant_ap="GEEN"))
+    with pytest.raises(ValidationFailedError) as geweigerd:
+        vm(seeded, invoerder, "tstada", "MS-WEBP-A01")
+    assert [b.melding for b in geweigerd.value.bevindingen] == ["Tenant is verplicht."]
+    assert vm_namen(seeded) == set()
+    vm(seeded, invoerder, "tstada", "MS-WEBP-A01", keuzes={"tenant": "10000083"})
+    assert rij(seeded, "tstada", "P", "MS-WEBP-A01").state.tenant.waarde == "10000083"

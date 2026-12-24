@@ -105,7 +105,7 @@ class AuditWriter:
             voor, na = getattr(oud, veld), getattr(nieuw, veld)
             automatisch = (
                 isinstance(na, Veld)
-                and na.status is VeldStatusCode.AUTOMATISCH
+                and na.status is not VeldStatusCode.OVERSCHREVEN
                 and veld not in gekozen
             )
             if field_value(voor) != field_value(na):
@@ -127,13 +127,16 @@ class AuditWriter:
                 )
 
 
-def field_value(waarde: Veld[str] | str | None) -> str | None:
-    """Geef de effectieve waarde van een veld met of zonder veldstatus.
+def field_value(waarde: object) -> str | None:
+    """Geef de effectieve waarde van een veld met of zonder veldstatus als tekst.
 
     Args:
-        waarde: Een `Veld` of een gewone waarde.
+        waarde: Een `Veld` of een gewone waarde; een lijst wordt met komma's samengevoegd.
 
     Returns:
-        De waarde.
+        De waarde, of None.
     """
-    return waarde.waarde if isinstance(waarde, Veld) else waarde
+    kern = waarde.waarde if isinstance(waarde, Veld) else waarde
+    if isinstance(kern, tuple):
+        return ", ".join(kern)
+    return None if kern is None else str(kern)

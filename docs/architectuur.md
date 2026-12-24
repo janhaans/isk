@@ -44,7 +44,7 @@ Zuivere functies en onveranderlijke dataclasses; referentiedata en regelset gaan
 | `refdata.py` | Dataclasses voor de niet-naamgevende referentiedata (RD-01 t/m RD-12) en `ReferenceData` |
 | `model.py` | Dataclasses van het aggregaat zoals de regels ze gebruiken (`Vm`, `Database`, specificaties van afgeleide objecten) en de afleidingssleutels (AR-9) |
 | `conventions/template.py` | Sjabloontaal: placeholders, hoofdletters, invullen, sjabloon → regex (§8.3.1) |
-| `conventions/convention.py` | `Convention` en `Variant`: variantkeuze (context > omgeving > algemeen), omgevings- en tierwaarden |
+| `conventions/convention.py` | `Convention` en `Variant`: variantkeuze (context of Database_rol > omgeving > algemeen), omgevings- en tierwaarden |
 | `conventions/server_name.py` | NC-01 met validatieregel: ruim en strikt ontleden, VR-004, VR-020 |
 | `conventions/regelset.py` | `Regelset` (NC-01 t/m NC-09, KT-01 t/m KT-04) |
 | `conventions/registry.py` | Placeholdercatalogus (§8.3.2), controle (FR-082), inlezen van `definitie_json` |
@@ -53,6 +53,8 @@ Zuivere functies en onveranderlijke dataclasses; referentiedata en regelset gaan
 | `validation/rules.py`, `validation/infrastructure.py` | VR-001 t/m VR-025 |
 | `overrides.py` | Veldstatus: afleiden, overschrijven, voorstel vastleggen, terugzetten, VR-015 (AR-1 t/m AR-6) |
 | `vm_state.py` | De VM-velden met veldstatus: afleiden uit naam en de producten op de VM, keuzes verwerken, bevindingen, "Wacht op" (DR-004 t/m DR-010, AR-1 t/m AR-6, AR-10) |
+| `infra_state.py` | Databases, clusters en loadbalancers van een product met veldstatus: afleiden, aanmaken en laten vervallen, keuzes verwerken (DR-015 t/m DR-030, FR-030, AR-9) |
+| `validation/infra_findings.py` | Alle bevindingen van die objecten, per object |
 | `versioning.py` | Versienummering (§10.3) |
 
 De orkestratie van AR-1 staat in `services/vm_aggregate.py` (zie hieronder); snapshot (§10.4) in stap 1.8 en diff (§10.5) in stap 3.2.
@@ -109,6 +111,25 @@ Rollen worden twee keer gecontroleerd: de route weigert met HTTP 403 (`requires_
 **Rol, Tier en verplichte velden.** De gebruiker kiest de Tier; `derive_alias_from_tier` levert de rol voor de samengestelde naam (DR-006). Na het typen van een Server_naam (de HTMX-header `HX-Trigger-Name`) volgt de Tier uit die naam (`_with_tier`). `refuse_missing` en `refuse_tier` weigeren het opslaan (VR-016, VR-005); dezelfde controle levert `ontbreekt` voor het formulier. Na een geweigerde opslag stuurt het formulier `geweigerd=ja` mee, zodat de rode rand blijft staan tot het veld een waarde heeft.
 
 **HTMX.** Een formulier wordt bij een keuze opnieuw opgebouwd door dezelfde route met `actie=verversen`; HTMX vervangt alleen `#formulier` (`hx-select`). Zonder JavaScript doet een knop hetzelfde. Er zijn dus geen aparte fragmentroutes. HTMX staat als `static/vendor/htmx-2.0.11.min.js` in de repository; inline stijl en `eval` staan uit vanwege de Content-Security-Policy.
+
+## Databases, clusters en loadbalancers (stap 1.5)
+
+| Module | Inhoud |
+|-|-|
+| `repositories/infrastructure.py` | Alle objecten van een of meer producten laden en wegschrijven, inclusief veldstatus en koppeltabellen |
+| `services/infra_aggregate.py` | `load_product_infra`, `save_infrastructure` (verschil wegschrijven met audit), `recompute_infrastructure` en `release_vm`; aangeroepen vanuit VM's, delen, product wijzigen en product verwijderen |
+| `services/databases.py` | Databases toevoegen (altijd in vier omgevingen, met de servers per omgeving), wijzigen en verwijderen (FR-048 t/m FR-050) |
+| `services/derived_objects.py` | De tabbladen, en loadbalancers en clusters wijzigen, terugzetten en opruimen; terugzetten geldt ook voor databases |
+| `services/infra_forms.py` | `FormVeld`: één opbouw en één sjabloon (`_velden.html`) voor alle formulieren; controle van invoer (AR-10) |
+| `web/blueprints/databases.py`, `derived_objects.py` | De tabbladen Databases & clusters en Loadbalancers |
+
+**Eén stand per product.** `InfraState` bevat alle objecten van een product. Elke wijziging, waar ook in de applicatie, volgt hetzelfde pad: laden → keuze verwerken → `derive_infrastructure` → `refuse_unstorable` → `save_infrastructure`, dat alleen de verschillen schrijft. Een VM staat in de stand met haar Server_naam en een cluster met zijn `afleidingssleutel` (AR-9).
+
+**Clusters.** Het veld Cluster van de database bepaalt in welk cluster zij staat. Kiest de gebruiker op het AG-formulier een andere database, dan staat de vorige daarna in geen cluster (Onvolledig). Kiest de gebruiker op het databaseformulier een AG die al een database heeft, dan wordt dat geweigerd. Alleen een vervallen object (`obsolete_keys`) is te verwijderen; anders zou het meteen terugkomen.
+
+**Database_server.** Eén kandidaat wordt vastgelegd met status `voorstel_overgenomen` en wijzigt niet meer vanzelf (FR-023). Een VM waar een database op staat, is niet los te laten (`_blockades` in `services/sharing.py`, FR-042). Alleen "Product verwijderen" kan zo'n VM weghalen; het veld wordt dan leeg bij het andere product.
+
+**Wat vastligt.** `DatabaseState.vast` noemt de velden die na het opslaan niet meer wijzigen (FR-048). De service neemt ze altijd uit de opgeslagen database, nooit uit het formulier. `reeks` houdt dezelfde database in O, T, A en P bij elkaar voor het verwijderen.
 
 ## Configuratie
 

@@ -6,6 +6,8 @@ from isk.domain.codes import Niveau, PortaalType
 from isk.domain.conventions.regelset import Regelset
 from isk.domain.refdata import ReferenceData
 from isk.domain.validation.rules import (
+    OPTIONAL_FIELDS,
+    REQUIRED_FOR_DEFINITIEF,
     check_authenticatiemiddelen,
     check_convention_deviation,
     check_database_suffix,
@@ -260,6 +262,8 @@ def test_vr016_ontbrekende_verplichte_velden_zijn_onvolledig() -> None:
         "Beheer ontbreekt.",
         "OS ontbreekt.",
         "OS_versie ontbreekt.",
+        "Tenant ontbreekt.",
+        "AD_domain ontbreekt.",
     ]
     assert {b.niveau for b in bevindingen} == {Niveau.ONVOLLEDIG}
 
@@ -297,15 +301,15 @@ def test_vr022_geen_met_andere_middelen_geeft_waarschuwing() -> None:
     ("waarde", "verwacht"), [("ADA_PRD", "ADA_PRD"), (None, "ADA_PRD"), ("ADA_X", None)]
 )
 def test_vr023_conforme_of_onvergelijkbare_naam(waarde: str | None, verwacht: str | None) -> None:
-    assert check_convention_deviation("Database_naam", waarde, verwacht, "NC-05") is None
+    assert check_convention_deviation("Database_naam", waarde, verwacht) is None
 
 
 def test_vr023_overschreven_naam_wijkt_af_van_conventie() -> None:
-    bevinding = check_convention_deviation("Database_naam", "ADA_OUD", "ADA_PRD", "NC-05")
+    bevinding = check_convention_deviation("Database_naam", "ADA_OUD", "ADA_PRD")
     assert bevinding is not None
     assert (bevinding.niveau, bevinding.melding, bevinding.veld) == (
         Niveau.WAARSCHUWING,
-        "Database_naam ADA_OUD wijkt af van NC-05 (verwacht ADA_PRD).",
+        "Database_naam ADA_OUD wijkt af van de naamgevingsconventie (verwacht ADA_PRD).",
         "database_naam",
     )
 
@@ -342,3 +346,8 @@ def test_vr024_handmatig_endpoint_fe_bij_api_of_backend_geeft_waarschuwing(
     assert bevinding.melding == (
         f"Endpoint_FE is ingevuld, terwijl {reden} normaal geen frontend heeft."
     )
+
+
+def test_fr063_een_verplicht_veld_is_nooit_optioneel() -> None:
+    verplicht = {veld for velden in REQUIRED_FOR_DEFINITIEF.values() for veld, _ in velden}
+    assert not verplicht & OPTIONAL_FIELDS

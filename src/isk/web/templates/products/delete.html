@@ -16,6 +16,9 @@
   {% endfor %}{% endfor %}
 </ul>
 {% endif %}
+{% if overzicht.verwijzingen %}
+<p class="melding melding-waarschuwing">Deze databases van andere producten staan op een VM die verdwijnt en hebben daarna geen Database_server meer: {{ overzicht.verwijzingen | join(', ') }}.</p>
+{% endif %}
 {% if overzicht.versies %}
 <p>ISK-versies die verdwijnen:
   {% for v in overzicht.versies %}{{ v.versienummer }} ({{ v.status }}){% if not loop.last %}, {% endif %}{% endfor %}</p>

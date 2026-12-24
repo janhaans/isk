@@ -21,24 +21,29 @@ from isk.domain.validation.findings import Bevinding, onvolledig, waarschuwing
 
 
 def derive_database_naam(
-    product_code: str | None, database_suffix: str | None, omgeving: Omgeving, regelset: Regelset
+    product_code: str | None,
+    database_rol: DatabaseRol,
+    database_suffix: str | None,
+    omgeving: Omgeving,
+    regelset: Regelset,
 ) -> str | None:
-    """DR-020: Database_naam volgens NC-05, in hoofdletters (B-9).
+    """DR-020: Database_naam volgens NC-05, in hoofdletters (B-9, besluit 1.24).
 
     Args:
         product_code: Product_code.
+        database_rol: Database_rol; een Rapportage-database heeft een eigen naam.
         database_suffix: Database_suffix, of None.
         omgeving: Effectieve omgeving van de database.
         regelset: Regelset van het product.
 
     Returns:
-        Bijv. `ADA_PRD` of `ADA_REPORT_TST`, of None als Product_code ontbreekt.
+        Bijv. `ADA_PRD` of `ADA_REPORTING_TST`, of None als Product_code ontbreekt.
     """
     if not product_code:
         return None
     values = {"product_code": product_code, "suffix": database_suffix or ""}
     return regelset.convention(RegelCode.NC_05).render(
-        values, omgeving=omgeving, met_suffix=bool(database_suffix)
+        values, omgeving=omgeving, met_suffix=bool(database_suffix), database_rol=database_rol
     )
 
 

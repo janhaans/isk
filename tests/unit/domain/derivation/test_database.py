@@ -21,22 +21,25 @@ OLTP, RAPPORTAGE = DatabaseRol.OLTP, DatabaseRol.RAPPORTAGE
 
 
 @pytest.mark.parametrize(
-    ("suffix", "omgeving", "verwacht"),
+    ("rol", "suffix", "omgeving", "verwacht"),
     [
-        (None, Omgeving.P, "ADA_PRD"),
-        (None, Omgeving.O, "ADA_DEV"),
-        ("REPORT", Omgeving.T, "ADA_REPORT_TST"),
-        ("report", Omgeving.A, "ADA_REPORT_ACC"),
+        (OLTP, None, Omgeving.P, "ADA_PRD"),
+        (OLTP, None, Omgeving.O, "ADA_DEV"),
+        (OLTP, "REPORT", Omgeving.T, "ADA_REPORT_TST"),
+        (OLTP, "report", Omgeving.A, "ADA_REPORT_ACC"),
+        (RAPPORTAGE, None, Omgeving.O, "ADA_REPORTING_DEV"),
+        (RAPPORTAGE, None, Omgeving.P, "ADA_REPORTING_PRD"),
+        (RAPPORTAGE, "log", Omgeving.A, "ADA_REPORTING_LOG_ACC"),
     ],
 )
-def test_dr020_database_naam_met_en_zonder_suffix_in_hoofdletters(
-    suffix: str | None, omgeving: Omgeving, verwacht: str, regelset: Regelset
+def test_dr020_database_naam_per_rol_met_en_zonder_suffix_in_hoofdletters(
+    rol: DatabaseRol, suffix: str | None, omgeving: Omgeving, verwacht: str, regelset: Regelset
 ) -> None:
-    assert derive_database_naam("ada", suffix, omgeving, regelset) == verwacht
+    assert derive_database_naam("ada", rol, suffix, omgeving, regelset) == verwacht
 
 
 def test_dr020_zonder_product_code_geen_naam(regelset: Regelset) -> None:
-    assert derive_database_naam(None, None, Omgeving.P, regelset) is None
+    assert derive_database_naam(None, OLTP, None, Omgeving.P, regelset) is None
 
 
 def test_dr021_omgeving_is_aanmaakomgeving() -> None:

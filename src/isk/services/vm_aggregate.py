@@ -169,7 +169,9 @@ def store_vm(  # noqa: PLR0913 - rij, product en beide standen horen bij elkaar.
     if oud is None:
         audit.record(AuditActie.AANMAKEN, doel, nieuwe_waarde=nieuw.naam)
     handmatig = [v for v in AUDIT_VELDEN if v not in SYSTEEMVELDEN]
-    audit.record_changes(doel, handmatig, oud or VmState(), nieuw, gekozen=gekozen)
+    audit.record_changes(
+        doel, handmatig, oud or VmState(), nieuw, gekozen={*gekozen, "server_naam"}
+    )
     _audit_system_fields(audit, doel, oud or VmState(), nieuw)
 
 

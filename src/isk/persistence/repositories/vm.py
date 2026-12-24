@@ -33,7 +33,7 @@ class RefItem:
     label: str
     actief: bool
     ouder: str | None = None
-    """Code van het OS waar een OS_versie bij hoort."""
+    """Code van het OS bij een OS_versie, of van het RDBMS bij een versie of licentie."""
 
 
 @dataclass(frozen=True)
@@ -115,13 +115,10 @@ def load_vm_refs(session: Session) -> VmRefs:
     os_codes = {o.id: o.code for o in session.scalars(select(orm.Os))}
     return VmRefs(
         {
-            "omgeving": _keuzelijst(session, "omgeving"),
-            "beheer": _keuzelijst(session, "beheer"),
-            "tier_block_storage": _keuzelijst(session, "tier_block_storage"),
-            "tier": tuple(
-                RefItem(t.id, t.code, t.label, t.actief)
-                for t in session.scalars(select(orm.Tier).order_by(orm.Tier.volgorde))
-            ),
+            "omgeving": load_choice_list(session, "omgeving"),
+            "beheer": load_choice_list(session, "beheer"),
+            "tier_block_storage": load_choice_list(session, "tier_block_storage"),
+            "tier": load_tiers(session),
             "tenant": tuple(
                 RefItem(t.id, t.tenant_id, f"{t.tenant_id} {t.naam}", t.actief)
                 for t in session.scalars(select(orm.Tenant).order_by(orm.Tenant.tenant_id))
@@ -146,7 +143,29 @@ def load_vm_refs(session: Session) -> VmRefs:
     )
 
 
-def _keuzelijst(session: Session, lijst: str) -> tuple[RefItem, ...]:
+def load_tiers(session: Session) -> tuple[RefItem, ...]:
+    """Laad de Tiers (RD-11).
+
+    Args:
+        session: Open sessie.
+
+    Returns:
+        De waarden in volgorde, inclusief gedeactiveerde.
+    """
+    tiers = session.scalars(select(orm.Tier).order_by(orm.Tier.volgorde))
+    return tuple(RefItem(t.id, t.code, t.label, t.actief) for t in tiers)
+
+
+def load_choice_list(session: Session, lijst: str) -> tuple[RefItem, ...]:
+    """Laad één eenvoudige keuzelijst (RD-12).
+
+    Args:
+        session: Open sessie.
+        lijst: Naam van de lijst, bijv. `beheer`.
+
+    Returns:
+        De waarden in volgorde, inclusief gedeactiveerde.
+    """
     waarden = session.scalars(
         select(orm.KeuzelijstWaarde).filter_by(lijst=lijst).order_by(orm.KeuzelijstWaarde.volgorde)
     )

@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from isk.domain.codes import Hoofdletters, Omgeving, RegelCode
+from isk.domain.codes import DatabaseRol, Hoofdletters, Omgeving, RegelCode
 from isk.domain.conventions.template import apply_case, fill, placeholders
 
 
@@ -16,22 +16,29 @@ class Variant:
         omgevingen: Omgevingen waarvoor de variant geldt; None = alle (en "zonder omgeving").
         context: Contextcode waarvoor de variant geldt; None = alle contexten.
         suffix: True = alleen met suffix, False = alleen zonder; None = beide.
+        database_rol: Database_rol waarvoor de variant geldt; None = alle rollen (NC-05).
     """
 
     sjabloon: str
     omgevingen: frozenset[Omgeving] | None = None
     context: str | None = None
     suffix: bool | None = None
+    database_rol: DatabaseRol | None = None
 
     def matches(
-        self, omgeving: Omgeving | None, context: str | None, met_suffix: bool | None
+        self,
+        omgeving: Omgeving | None,
+        context: str | None,
+        met_suffix: bool | None,
+        database_rol: DatabaseRol | None = None,
     ) -> bool:
-        """Geef aan of de variant past bij de gevraagde omgeving, context en suffix.
+        """Geef aan of de variant past bij omgeving, context, suffix en Database_rol.
 
         Args:
             omgeving: Omgeving van het object, of None als de naam niet per omgeving is.
             context: Contextcode, of None.
             met_suffix: Of er een suffix is; None als de conventie geen suffix kent.
+            database_rol: De Database_rol, of None.
 
         Returns:
             True als de variant van toepassing is.
@@ -40,12 +47,15 @@ class Variant:
             return False
         if self.context is not None and self.context != context:
             return False
+        if self.database_rol is not None and self.database_rol != database_rol:
+            return False
         return self.suffix is None or self.suffix == met_suffix
 
     @property
     def specificity(self) -> int:
-        """§8.3.1: context gaat voor omgeving, omgeving gaat voor algemeen."""
-        return (2 if self.context is not None else 0) + (1 if self.omgevingen is not None else 0)
+        """§8.3.1: context of Database_rol gaat voor omgeving, omgeving gaat voor algemeen."""
+        eigen = self.context is not None or self.database_rol is not None
+        return (2 if eigen else 0) + (1 if self.omgevingen is not None else 0)
 
 
 @dataclass(frozen=True)
@@ -73,23 +83,27 @@ class Convention:
         omgeving: Omgeving | None = None,
         context: str | None = None,
         met_suffix: bool | None = None,
+        database_rol: DatabaseRol | None = None,
     ) -> Variant | None:
-        """Kies de meest specifieke passende variant (context > omgeving > algemeen).
+        """Kies de meest specifieke passende variant (context of rol > omgeving > algemeen).
 
         Args:
             omgeving: Omgeving van het object, of None.
             context: Contextcode, of None.
             met_suffix: Of er een suffix is, of None.
+            database_rol: De Database_rol, of None.
 
         Returns:
             De variant, of None als geen variant past. Bij gelijke specificiteit wint de eerste.
         """
-        passend = [v for v in self.varianten if v.matches(omgeving, context, met_suffix)]
+        passend = [
+            v for v in self.varianten if v.matches(omgeving, context, met_suffix, database_rol)
+        ]
         if not passend:
             return None
         return max(passend, key=lambda v: v.specificity)
 
-    def render(
+    def render(  # noqa: PLR0913 - elk gegeven stuurt de variantkeuze (§8.3.1).
         self,
         values: Mapping[str, str],
         *,
@@ -97,6 +111,7 @@ class Convention:
         tier: str | None = None,
         context: str | None = None,
         met_suffix: bool | None = None,
+        database_rol: DatabaseRol | None = None,
     ) -> str | None:
         """Vul de passende variant in en pas de hoofdletterinstelling toe.
 
@@ -106,6 +121,7 @@ class Convention:
             tier: Tier-code; levert `{tier}` via de tierwaarden.
             context: Contextcode voor de variantkeuze.
             met_suffix: Of er een suffix is, voor de variantkeuze.
+            database_rol: De Database_rol, voor de variantkeuze.
 
         Returns:
             De naam, of None als geen variant of omgevings-/tierwaarde van toepassing is.
@@ -113,7 +129,7 @@ class Convention:
         Raises:
             ConventionError: als een placeholder van de variant geen waarde heeft.
         """
-        variant = self.select(omgeving, context, met_suffix)
+        variant = self.select(omgeving, context, met_suffix, database_rol)
         if variant is None:
             return None
         alle = dict(values)

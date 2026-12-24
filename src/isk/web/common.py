@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from flask import current_app, request
 from sqlalchemy.orm import Session, sessionmaker
 
-from isk.domain.codes import Niveau
+from isk.domain.codes import Niveau, Omgeving
 from isk.domain.validation.findings import Bevinding
 
 ACTIE_VERVERSEN = "verversen"
@@ -35,6 +35,18 @@ def request_value(naam: str) -> str:
         De waarde, of een lege tekst.
     """
     return request.form.get(naam, request.args.get(naam, ""))
+
+
+def omgeving_tab() -> Omgeving:
+    """Lees het sub-tabblad van de omgeving.
+
+    Returns:
+        De omgeving; Ontwikkel als die ontbreekt of niet bestaat.
+    """
+    try:
+        return Omgeving(request_value("omgeving_tab"))
+    except ValueError:
+        return Omgeving.O
 
 
 def refused_before() -> bool:

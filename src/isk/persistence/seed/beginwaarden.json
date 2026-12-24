@@ -692,6 +692,16 @@
           {
             "suffix": true,
             "sjabloon": "{product_code}_{suffix}_{omgeving}"
+          },
+          {
+            "database_rol": "RAPPORTAGE",
+            "suffix": false,
+            "sjabloon": "{product_code}_REPORTING_{omgeving}"
+          },
+          {
+            "database_rol": "RAPPORTAGE",
+            "suffix": true,
+            "sjabloon": "{product_code}_REPORTING_{suffix}_{omgeving}"
           }
         ],
         "omgevingswaarden": {

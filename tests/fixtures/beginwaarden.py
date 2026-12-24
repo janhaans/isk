@@ -77,6 +77,16 @@ CONVENTIES_V1: dict[RegelCode, dict[str, Any]] = {
         "varianten": [
             {"suffix": False, "sjabloon": "{product_code}_{omgeving}"},
             {"suffix": True, "sjabloon": "{product_code}_{suffix}_{omgeving}"},
+            {
+                "database_rol": "RAPPORTAGE",
+                "suffix": False,
+                "sjabloon": "{product_code}_REPORTING_{omgeving}",
+            },
+            {
+                "database_rol": "RAPPORTAGE",
+                "suffix": True,
+                "sjabloon": "{product_code}_REPORTING_{suffix}_{omgeving}",
+            },
         ],
         "omgevingswaarden": {"O": "DEV", "T": "TST", "A": "ACC", "P": "PRD"},
     },

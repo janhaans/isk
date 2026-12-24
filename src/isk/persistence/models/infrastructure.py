@@ -16,6 +16,7 @@ from sqlalchemy import (
     String,
     Table,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -152,7 +153,8 @@ class Loadbalancer(EntityMixin, Base):
 
     lb_vip_naam: Mapped[str] = mapped_column(String(100))
     lb_vip: Mapped[str | None] = mapped_column(String(45))
-    type_lb_id: Mapped[int] = mapped_column(ForeignKey(KEUZELIJST_FK))
+    # DR-017: leeg als het product geen Tenant_AP heeft.
+    type_lb_id: Mapped[int | None] = mapped_column(ForeignKey(KEUZELIJST_FK))
     tier_id: Mapped[int] = mapped_column(ForeignKey("tier.id"))
     omgeving: Mapped[str] = _omgeving()
     afleidingssleutel: Mapped[str] = mapped_column(String(AFLEIDINGSSLEUTEL_LENGTE))
@@ -181,6 +183,8 @@ class Database(EntityMixin, Base):
     rdbms_licentie_id: Mapped[int] = mapped_column(ForeignKey("rdbms_licentie.id"))
     database_server_id: Mapped[int | None] = mapped_column(ForeignKey("vm.id"))
     innodb_cluster_id: Mapped[int | None] = mapped_column(ForeignKey("innodb_cluster.id"))
+    # FR-048: hetzelfde nummer voor dezelfde database in O, T, A en P; uniek binnen het product.
+    reeks: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     product_id: Mapped[int] = _product_id()
 
 
@@ -196,9 +200,11 @@ class AvailabilityGroup(EntityMixin, Base):
 
     ag_naam: Mapped[str] = mapped_column(String(128))
     omgeving: Mapped[str] = _omgeving()
-    database_id: Mapped[int] = mapped_column(ForeignKey("database.id"), unique=True)
+    # FR-030: een AG met handmatige gegevens blijft staan als haar database verdwijnt.
+    database_id: Mapped[int | None] = mapped_column(ForeignKey("database.id"), unique=True)
     afleidingssleutel: Mapped[str] = mapped_column(String(AFLEIDINGSSLEUTEL_LENGTE))
-    ag_listener_naam: Mapped[str] = mapped_column(String(128))
+    # DR-028: leeg bij een overschreven omgeving O of T.
+    ag_listener_naam: Mapped[str | None] = mapped_column(String(128))
     ag_listener_vip: Mapped[str | None] = mapped_column(String(45))
     ag_listener_poort: Mapped[int] = mapped_column(Integer)
     product_id: Mapped[int] = _product_id()

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "products/_select.html" import select, rood_als, bijwerk_attributen, bijwerk_knop %}
+{% from "products/_select.html" import select, rood_als, veldlabel, bijwerk_attributen, bijwerk_knop %}
 {% block title %}{{ 'Nieuw product' if nieuw else 'Product wijzigen' }}{% endblock %}
 {% macro terugzetten(veld) %}
 {%- if not nieuw and view.state[veld].status.value == 'overschreven' and opties.automatisch[veld] -%}
@@ -14,11 +14,11 @@
   {% if bevindingen %}<input type="hidden" name="geweigerd" value="ja">{% endif %}
   {% if not nieuw %}<input type="hidden" name="versie_teller" value="{{ versie_teller }}">{% endif %}
   <div class="veld">
-    <label for="productnaam">Productnaam</label>
+    {{ veldlabel('productnaam', 'Productnaam') }}
     <input id="productnaam" name="productnaam" maxlength="200" aria-required="true" value="{{ invoer.productnaam }}"{{ rood_als('productnaam' in rood) }}{% if bevindingen %} hx-post="{{ request.path | urlencode }}" hx-trigger="change"{% endif %}>
   </div>
   <div class="veld">
-    <label for="product_code">Product_code</label>
+    {{ veldlabel('product_code', 'Product_code') }}
     <input id="product_code" name="product_code" maxlength="20" aria-required="true" value="{{ invoer.product_code }}"{{ rood_als('product_code' in rood) }}
            aria-describedby="product_code-uitleg" hx-post="{{ request.path | urlencode }}" hx-trigger="change">
     <p class="uitleg" id="product_code-uitleg">Bij voorkeur 2 tot 15 letters en cijfers, beginnend met een

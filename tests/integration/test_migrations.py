@@ -1,5 +1,6 @@
 """Migraties en SQLite-pragma's (ADR-002, NFR-021, NFR-033)."""
 
+import json
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -8,6 +9,8 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import Engine, inspect, select, text
+from tests.integration.conftest import make_actor
+from tests.integration.infra_helpers import database, dbs_vms
 from tests.integration.vm_helpers import (
     ADA,
     DEL,
@@ -20,7 +23,8 @@ from tests.integration.vm_helpers import (
     vm,
 )
 
-from isk.persistence.db import UtcDateTime, create_db_engine
+from isk.domain.codes import Rol
+from isk.persistence.db import UtcDateTime, create_db_engine, transaction
 from isk.persistence.migrate import (
     MigrationStateError,
     _alembic_config,
@@ -30,6 +34,7 @@ from isk.persistence.migrate import (
     upgrade,
 )
 from isk.persistence.models import Base
+from isk.persistence.seed.seeder import load_seed_data, seed
 from isk.services.context import Actor
 
 
@@ -171,7 +176,7 @@ def test_nfr033_lege_database_is_niet_actueel(tmp_path: Path) -> None:
 
 def test_nfr033_database_na_upgrade_is_actueel(engine: Engine) -> None:
     check_up_to_date(engine)
-    assert current_revision(engine) == "0004"
+    assert current_revision(engine) == "0007"
 
 
 def test_utc_tijdstip_wordt_in_utc_bewaard_en_teruggegeven() -> None:
@@ -188,3 +193,105 @@ def test_utc_tijdstip_wordt_in_utc_bewaard_en_teruggegeven() -> None:
 def test_utc_tijdstip_zonder_tijdzone_wordt_geweigerd() -> None:
     with pytest.raises(ValueError, match="tijdzone"):
         UtcDateTime().process_bind_param(datetime(2026, 12, 21, 12, 0), None)  # type: ignore[arg-type]
+
+
+def test_migratie_0005_behoudt_controles_en_heen_en_terug(engine: Engine) -> None:
+    config = _alembic_config()
+    leeg = {"loadbalancer": "type_lb_id", "availability_group": "ag_listener_naam"}
+
+    def nullable() -> dict[str, bool]:
+        kolommen = inspect(engine).get_columns
+        return {t: k["nullable"] for t, v in leeg.items() for k in kolommen(t) if k["name"] == v}
+
+    def controles() -> dict[str, set[str | None]]:
+        return {t: {c["name"] for c in inspect(engine).get_check_constraints(t)} for t in leeg}
+
+    voor = controles()
+    assert all(voor.values())
+    assert set(nullable().values()) == {True}
+    with engine.connect() as connection:
+        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        connection.commit()
+        with connection.begin():
+            config.attributes["connection"] = connection
+            command.downgrade(config, "0004")
+    assert set(nullable().values()) == {False}
+    assert controles() == voor
+    upgrade(engine)
+    assert set(nullable().values()) == {True}
+    assert controles() == voor
+
+
+def _nc05(engine: Engine) -> dict[str, int]:
+    vraag = (
+        "SELECT p.product_code, v.versie FROM product p "
+        "JOIN product_regelversie k ON k.product_id = p.id "
+        "JOIN naamgevingsregel_versie v ON v.id = k.naamgevingsregel_versie_id "
+        "JOIN naamgevingsregel r ON r.id = v.naamgevingsregel_id AND r.code = 'NC-05'"
+    )
+    with engine.connect() as connection:
+        return {rij[0]: rij[1] for rij in connection.exec_driver_sql(vraag)}
+
+
+def test_dr020_migratie_0006_geeft_nc05_een_nieuwe_versie(engine: Engine, factory: Fabriek) -> None:
+    config = _alembic_config()
+    data = load_seed_data()
+    (nc05,) = (r for r in data["naamgevingsregels"] if r["code"] == "NC-05")
+    nieuw = list(nc05["definitie"]["varianten"])
+    nc05["definitie"]["varianten"] = nieuw[:2]
+    with transaction(factory) as session:
+        seed(session, data)
+    actor = make_actor(factory, Rol.INVOERDER)
+    maak(factory, actor, ADA, DEL)
+    for letter in "OTAP":
+        vm(factory, actor, "tstdel", f"MS-DBE{letter}-A91")
+    database(factory, actor, "tstdel", database_rol="RAPPORTAGE")
+    for _ in range(2):  # opnieuw uitvoeren voegt geen tweede versie toe
+        with engine.begin() as connection:
+            config.attributes["connection"] = connection
+            command.downgrade(config, "0005")
+        upgrade(engine)
+        assert _nc05(engine) == {"tstada": 2, "tstdel": 1}
+    with engine.connect() as connection:
+        versies = connection.exec_driver_sql(
+            "SELECT v.definitie_json FROM naamgevingsregel_versie v JOIN naamgevingsregel r "
+            "ON r.id = v.naamgevingsregel_id WHERE r.code = 'NC-05' ORDER BY v.versie"
+        )
+        varianten = [json.loads(tekst)["varianten"] for (tekst,) in versies]
+    assert varianten == [nieuw[:2], nieuw]
+    for letter in "OTAP":
+        vm(factory, actor, "tstada", f"MS-DBE{letter}-A92")
+    namen = database(factory, actor, "tstada", database_rol="RAPPORTAGE")
+    assert namen[-1] == "TSTADA_REPORTING_PRD"
+
+
+def test_fr048_migratie_0007_groepeert_bestaande_databases(
+    engine: Engine, seeded: Fabriek, invoerder: Actor
+) -> None:
+    maak(seeded, invoerder, ADA)
+    dbs_vms(seeded, invoerder, "tstada")
+    database(seeded, invoerder, "tstada")
+    database(seeded, invoerder, "tstada", database_suffix="LOG")
+    for letter in "OTAP":
+        vm(seeded, invoerder, "tstada", f"MS-DBE{letter}-A91")
+    database(seeded, invoerder, "tstada", database_rol="RAPPORTAGE")
+    eigen = {f"database_naam_{o}": f"OUD_{o}" for o in "OTAP"}
+    database(seeded, invoerder, "tstada", database_rol="RAPPORTAGE", **eigen)
+
+    def reeksen() -> list[set[str]]:
+        with engine.connect() as connection:
+            rijen = connection.exec_driver_sql("SELECT reeks, database_naam FROM database").all()
+        per_reeks: dict[int, set[str]] = {}
+        for reeks, naam in rijen:
+            per_reeks.setdefault(reeks, set()).add(naam)
+        return sorted(per_reeks.values(), key=min)
+
+    voor = reeksen()
+    assert [len(r) for r in voor] == [4, 4, 4, 4]
+    config = _alembic_config()
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.downgrade(config, "0006")
+    assert "reeks" not in {k["name"] for k in inspect(engine).get_columns("database")}
+    upgrade(engine)
+    assert reeksen() == voor

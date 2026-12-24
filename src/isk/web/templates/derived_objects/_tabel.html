@@ -1,0 +1,27 @@
+{# Tabel met afgeleide objecten (loadbalancers of clusters). `kolommen`: (veld, kop). #}
+{% from "_product.html" import let_op %}
+{% macro tabel(pagina, rijen, titel, kolommen, met_databases, mag_wijzigen) %}
+<div class="tabel"><table class="compact">
+  <caption class="visueel-verborgen">{{ titel }}</caption>
+  <thead><tr>
+    {% for _, kop in kolommen %}<th scope="col">{{ kop }}</th>{% endfor %}
+    {% if met_databases %}<th scope="col">{{ met_databases }}</th>{% endif %}
+    {% if mag_wijzigen %}<th scope="col">Acties</th>{% endif %}
+  </tr></thead>
+  <tbody>
+    {% for r in rijen %}
+    <tr>
+      {% for naam, _ in kolommen %}
+      {% if loop.first %}<th scope="row">{{ r.labels[naam] }}{{ let_op(r.bevindingen) }}</th>
+      {% else %}<td{% if naam in ('server_pool', 'cluster_members') %} class="ruim"{% endif %}>{{ r.labels[naam] }}</td>{% endif %}
+      {% endfor %}
+      {% if met_databases %}<td class="ruim">{{ r.databases | join(', ') }}</td>{% endif %}
+      {% if mag_wijzigen %}
+      <td class="acties"><a href="{{ url_for('derived_objects.edit', product_code=pagina.product_code, soort=r.obj.soort, object_id=r.id, omgeving_tab=pagina.omgeving) }}">Wijzigen<span class="visueel-verborgen"> {{ r.labels[kolommen[0][0]] }}</span></a>
+        {% if r.vervallen %}<a href="{{ url_for('derived_objects.delete', product_code=pagina.product_code, soort=r.obj.soort, object_id=r.id, omgeving_tab=pagina.omgeving) }}">Verwijderen<span class="visueel-verborgen"> {{ r.labels[kolommen[0][0]] }}</span></a>{% endif %}</td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% endmacro %}

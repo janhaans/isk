@@ -1,8 +1,28 @@
 {# Kop met tabbladen van een product (S-03). #}
 {% macro tabs(code, actief) %}
 <nav aria-label="Tabbladen" class="tabs"><ul>
-  {% for sleutel, naam, eindpunt in [('algemeen', 'Algemeen', 'products.detail'), ('vms', "VM's", 'vms.index'), ('file_shares', 'File Shares', 'file_shares.index')] %}
+  {% for sleutel, naam, eindpunt in [('algemeen', 'Algemeen', 'products.detail'), ('vms', "VM's", 'vms.index'), ('file_shares', 'File Shares', 'file_shares.index'), ('databases', 'Databases & clusters', 'databases.index'), ('loadbalancers', 'Loadbalancers', 'derived_objects.loadbalancers')] %}
   <li><a{% if sleutel == actief %} aria-current="page"{% endif %} href="{{ url_for(eindpunt, product_code=code) }}">{{ naam }}</a></li>
   {% endfor %}
 </ul></nav>
 {% endmacro %}
+
+{# Sub-tabbladen per omgeving, met het aantal regels (S-03). #}
+{% macro omgeving_tabs(pagina, eindpunt) %}
+<nav aria-label="Omgevingen" class="tabs subtabs"><ul>
+  {% for code, aantal in pagina.aantallen.items() %}
+  <li><a{% if code == pagina.omgeving.value %} aria-current="page"{% endif %} href="{{ url_for(eindpunt, product_code=pagina.product_code, omgeving_tab=code) }}">{{ code }} ({{ aantal }})</a></li>
+  {% endfor %}
+</ul></nav>
+{% endmacro %}
+
+{# Bevindingen onder een tabel, in de volgorde van de rijen. #}
+{% macro rij_bevindingen(rijen) %}
+{% for r in rijen if r.bevindingen %}{% if loop.first %}
+<section class="bevindingen" aria-labelledby="bevindingen-kop"><h2 id="bevindingen-kop">Bevindingen (!)</h2>{% endif %}
+  {% with bevindingen=r.bevindingen, zonder_kop=true %}{% include "_bevindingen.html" %}{% endwith %}
+{% if loop.last %}</section>{% endif %}{% endfor %}
+{% endmacro %}
+
+{# Uitroepteken achter een naam, met de meldingen als tooltip (§9.1). #}
+{% macro let_op(bevindingen) %}{% if bevindingen %} <abbr class="label label-w" title="{{ bevindingen | map(attribute='melding') | join(' ') }}">!</abbr>{% endif %}{% endmacro %}

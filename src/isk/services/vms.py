@@ -56,6 +56,7 @@ from isk.services.audit import AuditWriter
 from isk.services.choices import Keuze, item_label, to_choices
 from isk.services.context import Actor, require_role
 from isk.services.errors import NotFoundError, ServiceError, ValidationFailedError
+from isk.services.infra_aggregate import InfraContext, recompute_infrastructure
 from isk.services.sharing import Gevonden, link_doel, linkable_object, linked_object
 from isk.services.vm_aggregate import VmContext, store_vm, vm_findings
 
@@ -328,6 +329,8 @@ def _missing(
         "os": state.os.waarde,
         "beheer": state.beheer,
         "os_versie": state.os_versie,
+        "tenant": state.tenant.waarde,
+        "ad_domain": state.ad_domain.waarde,
     }
     zonder_nummer = not invoer.server_naam and "volgnummer" in opbouw.ontbreekt
     extra = [("volgnummer", NAAMDELEN["volgnummer"])] if zonder_nummer else []
@@ -688,6 +691,7 @@ def add_vm(
         add_link(session, VM, product.id, vm.id, actor.gebruiker_id)
         doel = link_doel(VM, vm.server_naam, vm.id, product)
         audit.record(AuditActie.AANMAKEN, doel, nieuwe_waarde=vm.server_naam)
+        recompute_infrastructure(InfraContext.load(context), audit, [product])
         touch_products(session, [product], actor.gebruiker_id)
         return SavedVm(vm.id, vm.server_naam, vm.omgeving)
 
@@ -706,6 +710,7 @@ def _save_existing(
     gekozen = {v for v in VM_AFGELEID if voor[v] != na[v]}
     store_vm(context, audit, vm, doel_product=product, oud=oud, nieuw=nieuw, gekozen=gekozen)
     producten = linked_products(context.session, VM, [vm.id])[vm.id]
+    recompute_infrastructure(InfraContext.load(context), audit, producten)
     touch_products(context.session, producten, audit.actor.gebruiker_id)
 
 

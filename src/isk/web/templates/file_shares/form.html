@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_koppelen.html" import koppel_voorstel, koppel_formulier %}
-{% from "products/_select.html" import rood_als %}
+{% from "products/_select.html" import rood_als, veldlabel %}
 {% block title %}{{ 'File Share wijzigen' if object_id else 'File Share toevoegen' }}{% endblock %}
 {% block content %}
 <h1>{{ pagina.product_code }} — {{ 'File Share wijzigen' if object_id else 'File Share toevoegen' }}</h1>
@@ -16,7 +16,7 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="versie_teller" value="{{ versie_teller }}">
   <div class="veld">
-    <label for="file_share">File_Share</label>
+    {{ veldlabel('file_share', 'File_Share') }}
     <input id="file_share" name="file_share" maxlength="260" aria-required="true" value="{{ invoer.file_share }}"{{ rood_als('file_share' in rood) }}>
   </div>
   <fieldset class="keuzes{% if 'omgeving' in rood %} fout{% endif %}">

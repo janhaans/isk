@@ -4,6 +4,10 @@
 {% block content %}
 <h1>{{ soort.label }} {{ u.plan.naam }} {{ handeling }}{% if not u.plan.verdwijnt %} van {{ u.product_code }}{% endif %}</h1>
 {% if fout %}<p class="melding melding-fout" role="alert">{{ fout }}</p>{% endif %}
+{% if u.blokkades %}
+{% for melding in u.blokkades %}<p class="melding melding-waarschuwing">{{ melding }}</p>{% endfor %}
+<p><a href="{{ terug }}">Terug</a></p>
+{% else %}
 {% if u.plan.verdwijnt %}
 <p class="melding melding-waarschuwing">Geen ander product gebruikt {{ u.plan.naam }}. De {{ soort.label }} en alle ingevoerde gegevens ervan verdwijnen definitief.</p>
 {% else %}
@@ -21,4 +25,5 @@
     <a href="{{ terug }}">Annuleren</a>
   </div>
 </form>
+{% endif %}
 {% endblock %}

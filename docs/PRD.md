@@ -3,10 +3,78 @@
 | Kenmerk | Waarde |
 |-|-|
 | Document | PRD Infrastamkaart-applicatie |
-| Versie | 1.18 |
-| Datum | 2026-12-23 |
+| Versie | 1.28 |
+| Datum | 2026-12-24 |
 | Status | Concept; alle open vragen beantwoord |
 | Bronnen | `docs/ISK_data_v2.md` (leidend datamodel), `docs/Prompt_PRD_Infrastamkaart.md` (beslissingen B-1 t/m B-11), `Template_Infrastamkaart_v0.51.xlsx` (alleen referentie, niet geraadpleegd) |
+
+**Wijzigingen in versie 1.28** (besluit van de opdrachtgever, 2026-12-24):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Databases en clusters per omgeving | Het tabblad Databases & clusters krijgt dezelfde sub-tabbladen per omgeving O/T/A/P als het tabblad VM's, met het aantal databases erachter. Dit vervangt "Geen sub-tabbladen bij databases" uit versie 1.21. | S-03 (§9.3). Toevoegen en verwijderen blijven voor alle vier de omgevingen gelden (FR-048); de knoppen zeggen dat: "+ Database toevoegen (O, T, A en P)" en "Verwijderen (O, T, A en P)". Na een handeling komt de gebruiker terug in de omgeving waar hij vandaan kwam. |
+
+**Wijzigingen in versie 1.27** (besluit van de opdrachtgever, 2026-12-24):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Suffix bij een tweede OLTP-database | Heeft het product al een OLTP-database met hetzelfde RDBMS zonder Database_suffix, dan is Database_suffix bij de volgende verplicht, ook bij een zelf ingevulde Database_naam. Een suffix die al in gebruik is, wordt om dezelfde reden geweigerd. Zonder deze regel zouden twee AG's en listeners dezelfde naam krijgen (DR-026, DR-027). | VR-009, FR-063, US-03.03, §6.3.7 en A-12 aangepast. Sluit aan op `ISK_data_v2.md` §3.6. |
+
+**Wijzigingen in versie 1.26** (besluit van de opdrachtgever, 2026-12-24):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Wat een database bepaalt, ligt vast | Database_naam, Omgeving, Database_rol, Database_suffix en RDBMS van een opgeslagen database zijn niet te wijzigen. RDBMS_versie, RDBMS_licentie, Beheer en de servers wel, per omgeving. Klopt een vast gegeven niet, dan verwijdert de gebruiker de database en voegt haar opnieuw toe. Alleen een nieuwe Product_code werkt nog door in een automatische naam (FR-008). | FR-024, FR-027, FR-048, AR-10, DR-020 en DR-021 aangepast. Tweede uitzondering op Q-13, na de VM (FR-040). |
+| Afwijkende databasenaam | Een database mag een naam hebben die van de conventie afwijkt. | Die naam is bij het toevoegen per omgeving in te vullen (FR-048, DR-020); waarschuwing VR-023 blijft. |
+| Verwijderen in alle omgevingen | Een database verwijderen haalt haar weg uit O, T, A en P tegelijk, net als toevoegen. | FR-048. Nieuw veld `reeks` (§6.3.7), dat dezelfde database in de vier omgevingen bij elkaar houdt. |
+| VM met een database erop | Een VM waar een database op staat, is niet te verwijderen of te ontkoppelen; het scherm zegt wat eerst moet gebeuren. Van een cluster moet minstens één server overblijven. | FR-042. Dit geldt niet voor "Product verwijderen"; dat overzicht noemt de databases van andere producten die hun server verliezen (FR-101). |
+
+**Wijzigingen in versie 1.25** (besluit van de opdrachtgever, 2026-12-24):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| OLTP en Rapportage gescheiden | Het tabblad Databases & clusters heeft een tabel voor OLTP-databases en een tabel voor Rapportage-databases. | S-03 (§9.3). De kolom Database_rol vervalt; de kolom Cluster staat alleen bij OLTP, of als een Rapportage-database handmatig aan een cluster is gekoppeld. |
+
+**Wijzigingen in versie 1.24** (besluit van de opdrachtgever, 2026-12-24):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Naam van een Rapportage-database | `{product_code}_REPORTING_{suffix}_{omgeving}`; zonder Database_suffix `{product_code}_REPORTING_{omgeving}`. | NC-05, DR-020, US-03.03, §8.3.1 en scenario D1 aangepast. Een variant van een conventie kan ook voor één Database_rol gelden. Een bestaande installatie krijgt NC-05 versie 2. Eenmalige uitzondering op FR-085: producten zonder Rapportage-database gaan mee naar versie 2, want hun namen veranderen daardoor niet; een product met een Rapportage-database houdt versie 1. |
+| Duidelijke melding bij een ontbrekende databaseserver | De melding noemt welke server nodig is: een OLTP- of rapportage-databaseserver, met het OS en `DBS` of `DBE` in de Server_naam. | US-03.03 aangevuld. |
+
+**Wijzigingen in versie 1.23** (besluit van de opdrachtgever, 2026-12-24):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Alleen geschikte databaseservers | Een VM waarop de database niet mag staan, wordt niet getoond. Een OLTP-database staat altijd op een VM met `DBS` in de Server_naam, een Rapportage-database altijd op een VM met `DBE`. | FR-048, FR-056, AR-10, DR-024, DR-029 en VR-011 aangepast. Dit geldt bij het toevoegen en wijzigen van een database en voor de Cluster_members. Ook omgeving en OS moeten passen. Een andere server kiezen wordt geweigerd; een opgeslagen server die later niet meer past, blijft staan met een waarschuwing. Cluster_members volgen uit `DBS` in de naam in plaats van uit Tier DB. |
+
+**Wijzigingen in versie 1.22** (besluit van de opdrachtgever, 2026-12-24):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Rustiger databaseformulier | De tabel met wat er wordt aangemaakt, vervalt bij het toevoegen van een database. | Geen eis gewijzigd; het tabblad toont de databases na het opslaan. |
+| Servers overal hetzelfde kiezen | Bij het toevoegen van een database staan de servers in elke omgeving in een kader met alle keuzes zichtbaar: keuzerondjes waar één server hoort, aankruisvakjes bij een cluster. | FR-048. De lijst toont de VM's van het product in die omgeving. Een server van een ander product of een andere omgeving kiest de gebruiker daarna via "Wijzigen" (VR-011). |
+
+**Wijzigingen in versie 1.21** (besluit van de opdrachtgever, 2026-12-24):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Database altijd in alle omgevingen | Een productdatabase wordt altijd in O, T, A en P geïnstalleerd. De keuze "In alle vier de omgevingen aanmaken" vervalt. | US-03.03, FR-048, DR-021 en A-11 aangepast. |
+| Geen sub-tabbladen bij databases | Het tabblad Databases & clusters toont alle databases en alle clusters van alle omgevingen bij elkaar. | S-03 (§9.3). Een bevinding bij een AG noemt ook de omgeving, want de AG heet in A en P hetzelfde. |
+| Eerst de servers | Een database is pas toe te voegen als de databaseservers in elke omgeving bestaan. Het formulier heeft per omgeving een veld voor de servers waar de database op komt te staan. | US-03.03, FR-048, DR-024 en DR-029 aangepast. Op een Database_server (FR-049) is dat één server; bij een cluster zijn het de Cluster_members, standaard alle passende. Verdwijnt later een VM, dan blijft de database staan met niveau Onvolledig. |
+| Indeling formulier | In het lichtgrijze kader onder elkaar: Database_rol, Database_suffix en Beheer. Daaronder RDBMS, RDBMS_versie en RDBMS_licentie. | §9.1. |
+
+**Wijzigingen in versie 1.20** (besluit van de opdrachtgever, 2026-12-24):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Tenant en AD_domain verplicht | Tenant en AD_domain van een VM zijn niet optioneel. | FR-063 en §6.3.4 aangepast. Beide volgen meestal vanzelf uit het product (DR-004, DR-009). Lukt dat niet, bijv. bij `Tenant_AP` = "geen", dan vult de gebruiker ze in; leeg opslaan wordt geweigerd. Een al opgeslagen VM zonder waarde krijgt niveau Onvolledig. |
+
+**Wijzigingen in versie 1.19** (besluit van de opdrachtgever, 2026-12-24):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Optionele velden herkenbaar | Bij elk invoerveld dat leeg mag blijven, staat "(optioneel)" achter de veldnaam, op alle formulieren. | FR-063 en §9.1 aangevuld. Het gaat om Tenant_OT, Kubernetes_cluster_OTA, Kubernetes_cluster_P, VLAN, Database_suffix, LB_VIP en AG_listener_VIP: de velden met N of — in de kolom "Verpl." van §6.3. |
 
 **Wijzigingen in versie 1.18** (besluit van de opdrachtgever, 2026-12-23):
 
@@ -389,8 +457,10 @@ Epics:
 - *Gegeven* VM `MS-WEBO-A01` hoort bij product `abc`, *wanneer* ik bij product `cef` een VM toevoeg waarvan de naam op `MS-WEBO-A01` uitkomt, *dan* meldt het formulier dat deze VM al bestaat en kan ik haar met één knop aan `cef` koppelen, of een ander volgnummer kiezen.
 
 **US-03.03 Database toevoegen in alle omgevingen.** Als invoerder wil ik een database in één handeling in O, T, A en P aanmaken.
-- *Gegeven* product `ada` zonder databases, *wanneer* ik een MSSQL OLTP-database toevoeg en "In alle vier de omgevingen aanmaken" aangevinkt laat, *dan* ontstaan `ADA_DEV`, `ADA_TST`, `ADA_ACC`, `ADA_PRD` met RDBMS_licentie Standard, en ontstaan in A en P de AG's `ADA_AG` met listeners `ADA_AGLA` resp. `ADA_AGLP` (poort 1433).
-- *Gegeven* `ADA_PRD` bestaat, *wanneer* ik een tweede database in P toevoeg zonder `Database_suffix`, *dan* zou de naam opnieuw `ADA_PRD` worden en krijg ik de fout "Database_naam ADA_PRD bestaat al in Productie" (VR-010); met suffix `REPORT` wordt het `ADA_REPORT_PRD` en kan ik opslaan.
+- *Gegeven* product `ada` zonder databases, maar met databaseservers in elke omgeving, *wanneer* ik een MSSQL OLTP-database toevoeg, *dan* ontstaan `ADA_DEV`, `ADA_TST`, `ADA_ACC`, `ADA_PRD` met RDBMS_licentie Standard, en ontstaan in A en P de AG's `ADA_AG` met listeners `ADA_AGLA` resp. `ADA_AGLP` (poort 1433).
+- *Gegeven* `ADA_PRD` bestaat, *wanneer* ik een tweede database in P toevoeg zonder `Database_suffix`, *dan* krijg ik de fout "Er is al een OLTP-database zonder Database_suffix. Vul een Database_suffix in." (VR-009), ook als ik zelf een andere naam invul; met suffix `REPORT` wordt het `ADA_REPORT_PRD` en kan ik opslaan.
+- *Gegeven* `ADA_PRD` bestaat en er zijn `DBE`-servers in elke omgeving, *wanneer* ik een Rapportage-database zonder suffix toevoeg, *dan* ontstaan `ADA_REPORTING_DEV`, `_TST`, `_ACC` en `_PRD`.
+- *Gegeven* er is nog geen `DBE`-server in Test, *wanneer* ik een Rapportage-database wil toevoegen, *dan* meldt het formulier dat er in Test nog geen rapportage-databaseserver is en welke VM ik eerst moet toevoegen.
 
 **US-03.04 Loadbalancers.** Als invoerder wil ik dat loadbalancer-VIP's vanzelf ontstaan.
 - *Gegeven* product `ada` met VM's `MS-WEBP-A01` en `MS-WEBP-A02`, *wanneer* de tweede VM is opgeslagen, *dan* bestaat loadbalancer `ada-productie-fe` met Server_pool [`MS-WEBP-A01`, `MS-WEBP-A02`], Type_LB F5, Beheer Managed, Server_poort 443.
@@ -513,10 +583,10 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | FR-021 | Automatische velden worden door de applicatie gevuld zodra alle invoer van de betreffende DR bekend is, zonder handeling van de gebruiker, in dezelfde transactie als de wijziging die de invoer completeerde. | M | P, v2 §1.3 |
 | FR-022 | Ontbreekt invoer voor een DR, dan blijft het afgeleide veld leeg en toont het formulier onder het veld welke invoer ontbreekt (bijv. "Product heeft geen Tenant_AP"). Uitzondering: bij Volgnummer, Server_naam, AD_domain en OS_versie van een VM staat geen tekst (besluit 1.16). In tabellen en leesschermen is een leeg veld gewoon leeg. | M | P, v2 §1.6 |
 | FR-023 | Voorstel-velden (`Server_naam`, `Database_server`) worden bij het toevoegen automatisch ingevuld zodra de benodigde invoer bekend is, zonder aparte stap. Het veld toont de waarde vóór het opslaan; de gebruiker kan een andere waarde invoeren. Na het opslaan wijzigt de waarde niet meer vanzelf (veldstatus `voorstel_overgenomen`). | M | P, B-3, v2 §3.3/§3.6, besluit 1.8 |
-| FR-024 | Elk automatisch ingevuld veld (ook lijstvelden zoals `Server_pool` en `Cluster_members`) kan handmatig worden overschreven, zonder uitzondering. Het invoerveld toont de automatische waarde, ook bij een vrij tekstveld (`AD_domain`); leegmaken betekent automatisch. OS, Omgeving en Tier van een VM zijn alleen bij het toevoegen te kiezen (FR-040). | M | P, v2 §1.4, besluit 1.13 |
+| FR-024 | Elk automatisch ingevuld veld (ook lijstvelden zoals `Server_pool` en `Cluster_members`) kan handmatig worden overschreven, zonder uitzondering. Het invoerveld toont de automatische waarde, ook bij een vrij tekstveld (`AD_domain`); leegmaken betekent automatisch. OS, Omgeving en Tier van een VM zijn alleen bij het toevoegen te kiezen (FR-040); bij een database geldt dat voor de naam (FR-048). | M | P, v2 §1.4, besluit 1.13 |
 | FR-025 | Per afgeleid veld wordt de veldstatus bijgehouden: `automatisch`, `overschreven` (handmatig), `voorstel_overgenomen`, met de afgeleide waarde op het moment van overschrijven, tijdstip en gebruiker (entiteit `veldstatus`, §6.4). | M | P |
 | FR-026 | Een overschreven veld wordt nooit automatisch aangepast. Verschilt de actuele afgeleide waarde van de afgeleide waarde op het moment van overschrijven, dan toont de UI (en de volledigheidscontrole als waarschuwing VR-015) "De afgeleide waarde zou nu {x} zijn". | M | P, v2 §1.4 |
-| FR-027 | Een overschrijving kan per veld worden teruggedraaid ("Terugzetten naar afgeleide waarde"); het veld krijgt dan de actuele afgeleide waarde en status `automatisch`. Niet voor velden van een VM die vastliggen (FR-040). | M | P, v2 §1.4, besluit 1.13 |
+| FR-027 | Een overschrijving kan per veld worden teruggedraaid ("Terugzetten naar afgeleide waarde"); het veld krijgt dan de actuele afgeleide waarde en status `automatisch`. Niet voor velden van een VM of database die vastliggen (FR-040, FR-048). | M | P, v2 §1.4, besluit 1.13 |
 | FR-028 | Herberekening van afgeleide waarden gebeurt volgens §7.1: bij elke wijziging van invoer binnen het product, met de regelset van het product. | M | P, A-13 |
 | FR-029 | Er is een actie "Afgeleide waarden herberekenen" per product die eerst het verschil toont en na bevestiging alleen niet-overschreven velden bijwerkt. | S | A-13 |
 | FR-030 | Afgeleide objecten (Loadbalancer, AG, InnoDB Cluster, Kubernetes-record, endpointregels per omgeving) worden automatisch aangemaakt als hun aanmaakvoorwaarde waar wordt, en automatisch verwijderd als die onwaar wordt, tenzij het object handmatige gegevens bevat (een Live-veld, een overschrijving of een handmatig veld); dan blijft het staan met waarschuwing VR-018. Een afgeleid object wordt herkend aan zijn interne afleidingssleutel (AR-9), niet aan zijn (overschrijfbare) velden. | M | v2 §3.5, A-08, A-09, Q-13 |
@@ -527,13 +597,13 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 |-|-|-|-|
 | FR-040 | VM: velden volgens v2 §3.3 en §6.3.2. Een VM wordt eenmalig vastgelegd (`Server_naam` globaal uniek) en kan aan 1..n producten gekoppeld zijn. Na het opslaan liggen Server_naam, OS, rol, Tier en Omgeving vast; Tenant, AD_domain, Tier_block_storage, OS_versie, Beheer en VLAN blijven te wijzigen. Een vast veld dat nog leeg is, mag nog worden ingevuld. Het toevoegformulier meldt dit vóór het opslaan. | M | v2 §3.3, P, besluit 1.13 |
 | FR-041 | Bij het toevoegen van een VM kiest de gebruiker OS, Tier en omgeving (standaard die van het tabblad), elk één keer op het formulier; de rol (alias) volgt uit de Tier en is geen invoerveld (DR-006) en het platform (`MS` of `LX`) volgt uit het OS (RD-10). De gebruiker vult het volgnummer zelf in; de applicatie stelt daarmee `Server_naam` samen en weigert een volgnummer dat niet vrij is (DR-005). Is de naam van een VM van een ander product, dan biedt het formulier aan die VM te koppelen (FR-042). De gebruiker kan ook een vrije naam invoeren; die wordt gevalideerd (VR-004 t/m VR-007) en vult OS, Tier, Omgeving en Volgnummer in voor zover ze eruit volgen. | M | B-3, v2 NC-01 |
-| FR-042 | "Bestaande VM koppelen": zoeken op `Server_naam` en een bestaande VM aan het product koppelen. Hetzelfde kan vanuit "VM toevoegen" zodra de ingevoerde naam van een bestaande VM van een ander product is. Een gekoppelde VM houdt haar eigen omgeving; na het koppelen opent het tabblad van die omgeving. Ontkoppelen verwijdert de VM alleen als geen enkel product hem meer gebruikt en de gebruiker dat bevestigt. De knop heet "Verwijderen" als geen ander product de VM gebruikt en anders "Ontkoppelen"; het bevestigingsscherm noemt het gevolg en bij ontkoppelen de producten waarvoor de VM blijft bestaan. | M | P (veel-op-veel), besluit 1.9, 1.11 |
+| FR-042 | "Bestaande VM koppelen": zoeken op `Server_naam` en een bestaande VM aan het product koppelen. Hetzelfde kan vanuit "VM toevoegen" zodra de ingevoerde naam van een bestaande VM van een ander product is. Een gekoppelde VM houdt haar eigen omgeving; na het koppelen opent het tabblad van die omgeving. Ontkoppelen verwijdert de VM alleen als geen enkel product hem meer gebruikt en de gebruiker dat bevestigt. De knop heet "Verwijderen" als geen ander product de VM gebruikt en anders "Ontkoppelen"; het bevestigingsscherm noemt het gevolg en bij ontkoppelen de producten waarvoor de VM blijft bestaan. Staat er een database op de VM, of is zij de enige server van een cluster met een database, dan kan het niet en zegt het scherm welke database eerst een andere server nodig heeft. | M | P (veel-op-veel), besluit 1.9, 1.11, 1.26 |
 | FR-043 | Een VM hoort bij precies één omgeving (kolom `vm.omgeving`, O/T/A/P). Servers met omgevingsdeel `OTA` of `B` geven een waarschuwing (VR-020); de omgeving is dan de omgeving die de gebruiker kiest. | M | v2 §3.3, Q-01 |
 | FR-044 | `DFW_tag` bestaat in het datamodel, wordt in invoerschermen niet getoond en in de ISK-weergave/PDF niet opgenomen; in het datamodeloverzicht (docs) gemarkeerd als "toekomstig". | M | B-11 |
 | FR-045 | `IP` bestaat in het datamodel (State Live, Bron Zabbix), is in v1 alleen-lezen en leeg, en wordt in de tabel met VM's getoond als "—"; het formulier toont het niet. | M | P, v2 §3.3 |
 | FR-046 | File Share: velden `File_Share` (globaal uniek) en `Omgeving` (meervoudig, O/T/A/P). Kan aan 1..n producten gekoppeld zijn; koppelen/ontkoppelen zoals FR-042. | M | v2 §3.4, A-07 |
 | FR-047 | Loadbalancer: alleen in A en P; ontstaat automatisch per combinatie (omgeving ∈ {A,P}) × (tier ∈ {FE,BE}) waarvoor het product ≥ 1 VM met die tier in die omgeving heeft (DR-015). | M | v2 §3.5, B-8 |
-| FR-048 | Database: per product per omgeving 0..n records, velden volgens v2 §3.6. Bij toevoegen is de optie "In alle vier de omgevingen aanmaken" standaard aangevinkt; uitvinken maakt alleen de gekozen omgeving aan. | M | v2 §3.6, B-9 |
+| FR-048 | Database: per product per omgeving 0..n records, velden volgens v2 §3.6. Toevoegen maakt de database altijd in alle vier de omgevingen aan. Het formulier heeft per omgeving een veld voor de server(s): één Database_server (keuzerondjes), of bij een cluster de Cluster_members (aankruisvakjes) (DR-024, DR-029). Het toont alleen servers waar de database op mag staan (VR-011). Zonder server in elke omgeving wordt opslaan geweigerd. Een naam die van de conventie afwijkt, is per omgeving in te vullen. Na het opslaan liggen Database_naam, Omgeving, Database_rol, Database_suffix en RDBMS vast; RDBMS_versie, RDBMS_licentie, Beheer en de servers blijven per omgeving te wijzigen. Het toevoegformulier meldt dit vóór het opslaan. Verwijderen geldt voor alle vier de omgevingen. | M | v2 §3.6, B-9, besluit 1.21, 1.26 |
 | FR-049 | In O en T, en voor `Database_rol` = Rapportage in alle omgevingen, verwijst een database naar precies één `Database_server` (VR-011). In A en P verwijst een OLTP-database naar precies één cluster (DR-025) en heeft geen `Database_server`. | M | B-9, v2 §3.6 |
 | FR-050 | Per MSSQL OLTP-database in A of P bestaat precies één AG (DR-025); per product per omgeving ∈ {A,P} met ≥ 1 MySQL OLTP-database bestaat precies één InnoDB Cluster. De applicatie maakt nooit AG's of InnoDB Clusters aan in O/T of voor Rapportage-databases. Ontstaat zo'n situatie door een handmatige overschrijving (bijv. Omgeving van een AG overschreven naar T), dan is dat toegestaan en volgt waarschuwing VR-012 (AR-10). | M | B-9, v2 §3.7/§3.8, Q-13 |
 | FR-051 | Kubernetes: per product per omgeving 0..1 Kubernetes-record, automatisch aanwezig voor elke omgeving waarvoor via `Kubernetes_cluster_OTA` (O, T, A) of `Kubernetes_cluster_P` (P) een cluster is gekozen (DR-031). | M | v2 §3.9, B-7 |
@@ -541,7 +611,7 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | FR-053 | Bij `Type` ∈ {RestAPI, SoapService} en bij een backend-context wordt `Endpoint_FE` niet afgeleid (leeg). De invoerder mag het veld wel handmatig vullen; dat geeft waarschuwing VR-024. | M | B-5, v2 NC-02, besluit 1.4 |
 | FR-054 | Bij een backend-context (RD-05, "Alleen backend" = Ja) hoort `Type` RestAPI of SoapService te zijn; een ander Type mag, maar geeft waarschuwing VR-008; `Endpoint_extern_koppelvlak` is één waarde op portaal/API-niveau (DR-014). Bij overige contexten is `Endpoint_extern_koppelvlak` per omgeving (DR-013). | M | B-5, B-6, v2 RD-05 |
 | FR-055 | `Authenticatiemiddel` is een meervoudige selectie uit RD-09; `JWT_authenticatie` een enkele selectie Ja/Nee. | M | v2 §3.10 |
-| FR-056 | Afhankelijke keuzelijsten passen zich in de UI direct aan zonder volledige paginaherlaad: Tier na een getypte Server_naam, `OS_versie` na `OS`, `RDBMS_versie` en `RDBMS_licentie` na `RDBMS`, `Tenant_AP` na `Kavel`. `OS_versie` toont alleen versies van het OS (het overschreven OS, anders het OS uit Server_naam); een gekozen versie die niet meer past, vervalt in het formulier. Alleen een al opgeslagen versie van een ander OS blijft zichtbaar, met waarschuwing VR-025. Zolang het OS onbekend is, staan alle versies in de lijst, met hun OS erbij. `RDBMS_versie` en `RDBMS_licentie` tonen op dezelfde manier alleen waarden van het gekozen RDBMS. Een knop om het formulier bij te werken is er alleen als vangnet en is alleen zichtbaar als JavaScript uitstaat (§9.1). | M | P, besluiten 1.6 en 1.9 |
+| FR-056 | Afhankelijke keuzelijsten passen zich in de UI direct aan zonder volledige paginaherlaad: Tier na een getypte Server_naam, `OS_versie` na `OS`, `RDBMS_versie` en `RDBMS_licentie` na `RDBMS`, `Tenant_AP` na `Kavel`. `OS_versie` toont alleen versies van het OS (het overschreven OS, anders het OS uit Server_naam); een gekozen versie die niet meer past, vervalt in het formulier. Alleen een al opgeslagen versie van een ander OS blijft zichtbaar, met waarschuwing VR-025. Zolang het OS onbekend is, staan alle versies in de lijst, met hun OS erbij. `RDBMS_versie` en `RDBMS_licentie` tonen op dezelfde manier alleen waarden van het gekozen RDBMS, en `Database_server` en `Cluster_members` alleen servers waar de database op mag staan (VR-011, besluit 1.23). Een knop om het formulier bij te werken is er alleen als vangnet en is alleen zichtbaar als JavaScript uitstaat (§9.1). | M | P, besluiten 1.6 en 1.9 |
 | FR-057 | Bij hosting op Kubernetes gelden dezelfde `Endpoint_FE`/`Endpoint_BE` als bij VM's; de applicatie maakt geen onderscheid in endpointafleiding. | M | B-5 |
 
 ### 5.4 Validatie en volledigheid (E4)
@@ -551,7 +621,7 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | FR-060 | Bevindingen hebben één van drie niveaus: **Fout** (opslaan geweigerd; alleen voor een leeg verplicht veld, een Tier die niet bij de rol past en invoer die technisch niet op te slaan is, AR-10), **Onvolledig** (een opgeslagen object mist een gegeven; definitief publiceren geblokkeerd), **Waarschuwing** (niets geblokkeerd; bij definitief publiceren expliciet bevestigen). | M | P, A-16 |
 | FR-061 | Alle validatieregels VR-001 t/m VR-025 (§7.3) worden geïmplementeerd met het daar genoemde niveau en de daar genoemde meldingstekst. | M | B-3, B-5, B-9, v2 |
 | FR-062 | Het tabblad "Volledigheid" toont alle bevindingen van het product gegroepeerd per niveau en per onderdeel, elk met een link naar het betreffende veld. | M | P |
-| FR-063 | De verplichte velden zijn: Productnaam, Product_code, Kavel, Tenant_AP; per VM: Server_naam, Tier, Omgeving, Beheer, OS, OS_versie; per database: Database_naam, Database_rol, RDBMS, RDBMS_versie, plus Database_server of Cluster volgens FR-049; per portaal/API: Naam, Context, Type. Stelt de gebruiker de Server_naam samen, dan ook Volgnummer. Opslaan lukt pas als elk verplicht veld een waarde heeft: ingevuld, gekozen of automatisch. Het formulier geeft na een geweigerde opslag elk leeg verplicht veld een rode rand en noemt het in de melding; de rand verdwijnt zodra het veld een waarde heeft. Een al opgeslagen object zonder verplichte waarde houdt niveau Onvolledig. `Tenant_AP` = "geen" is een bewuste keuze en telt als ingevuld. | M | v2 (Verplicht), A-16, besluiten 1.10 en 1.15 |
+| FR-063 | De verplichte velden zijn: Productnaam, Product_code, Kavel, Tenant_AP; per VM: Server_naam, Tier, Omgeving, Beheer, OS, OS_versie, Tenant, AD_domain; per database: Database_naam, Database_rol, RDBMS, RDBMS_versie, plus Database_server of Cluster volgens FR-049; per portaal/API: Naam, Context, Type. Stelt de gebruiker de Server_naam samen, dan ook Volgnummer. Opslaan lukt pas als elk verplicht veld een waarde heeft: ingevuld, gekozen of automatisch. Het formulier geeft na een geweigerde opslag elk leeg verplicht veld een rode rand en noemt het in de melding; de rand verdwijnt zodra het veld een waarde heeft. Een al opgeslagen object zonder verplichte waarde houdt niveau Onvolledig. `Tenant_AP` = "geen" is een bewuste keuze en telt als ingevuld. Een invoerveld dat leeg mag blijven (N of — in §6.3), heeft "(optioneel)" achter de veldnaam; bij Database_suffix vervalt dat zodra het verplicht is (VR-009). | M | v2 (Verplicht), A-16, besluiten 1.10, 1.15, 1.19, 1.20 en 1.27 |
 | FR-064 | Een lege State of Bron blokkeert niets en wordt niet als ontbrekend gemeld. | M | B-1 |
 | FR-065 | Placeholders (bijv. `URL_API_Server` met `is_placeholder`) geven waarschuwing VR-014, nooit een blokkade. | M | B-7, A-30 |
 
@@ -594,7 +664,7 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | ID | Requirement | Prio | Herkomst |
 |-|-|-|-|
 | FR-100 | Een beheerder kan elk product verwijderen ("Product verwijderen" op de productpagina). Verwijderd worden, in één transactie: het product, de ISK, alle ISK-versies met snapshots en PDF's, de regelsetvastlegging, alle veldstatussen, databases, AG's (met leden), InnoDB Clusters (met leden), loadbalancers (met Server_pool), Kubernetes-records, portalen/API's (met endpoints en authenticatiemiddelen) en de koppelingen met VM's en File Shares. | M | Besluit 1.2, A-19 |
-| FR-101 | Vóór het verwijderen toont de applicatie een overzicht met aantallen per soort gegeven, de ISK-versies die verdwijnen, de VM's en File Shares die worden verwijderd, en de VM's en File Shares die blijven bestaan omdat een ander product ze gebruikt (met dat product erbij). Verwijderen gebeurt pas na het typen van de Product_code. | M | Besluit 1.2 |
+| FR-101 | Vóór het verwijderen toont de applicatie een overzicht met aantallen per soort gegeven, de ISK-versies die verdwijnen, de VM's en File Shares die worden verwijderd, en de VM's en File Shares die blijven bestaan omdat een ander product ze gebruikt (met dat product erbij). Het noemt ook de databases van andere producten die hun Database_server verliezen. Verwijderen gebeurt pas na het typen van de Product_code. | M | Besluit 1.2, 1.26 |
 | FR-102 | Een VM of File Share wordt na het ontkoppelen alleen verwijderd als geen enkel ander product hem nog gebruikt. Wordt hij nog door een ander product gebruikt, dan verdwijnt alleen de koppeling. | M | Besluit 1.2 |
 | FR-103 | Blijft een VM na ontkoppelen of verwijderen van een product bestaan, dan draait de herberekening (AR-1) voor die VM, zodat Tenant en AD_domain passen bij de producten die er nog op draaien. | M | A-06, besluit 1.12 |
 | FR-104 | Verwijderen raakt nooit referentiedata, conventies, gebruikers, de audit trail of gegevens van andere producten (behalve de herberekening uit FR-103). Een integratietest vergelijkt de tellingen en inhoud van die tabellen vóór en na het verwijderen. | M | Besluit 1.2, A-21 |
@@ -756,13 +826,13 @@ Versies zijn onveranderlijk: geen UPDATE of DELETE (afgedwongen in de repository
 | Server_naam | tekst(30), globaal uniek, hoofdletters | J | D | PSA | Voorstel | VR-004, VR-007, VR-020 | DR-005 (voorstel) |
 | Tier | FK `tier` | D | D | — | Automatisch | VR-005 | DR-006 |
 | Omgeving | code O/T/A/P (precies één) | J | D | — | Automatisch | VR-004 | DR-007 |
-| Tenant | FK `tenant` | — | D | — | Automatisch | — | DR-004 |
+| Tenant | FK `tenant` | D | D | — | Automatisch | — | DR-004 |
 | Beheer | FK keuzelijst `beheer` | D | D | PSA | Selectie (enkel), geen standaardwaarde | — | — (Q-10) |
 | VLAN | tekst(100) | N | D | PSA | Handmatig | — | — |
 | IP | tekst(45) | N | L | Zabbix | Automatisch (on hold; in v1 alleen-lezen en leeg) | IPv4/IPv6 indien gevuld | — (FR-045) |
 | OS | FK `os` | D | D | PSA | Automatisch | VR-006 | DR-008 |
 | OS_versie | FK `os_versie` | D | D | PSA | Selectie (enkel), alleen versies van het OS (FR-056) | VR-025 | — |
-| AD_domain | tekst(255) | — | D | — | Automatisch | — | DR-009 |
+| AD_domain | tekst(255) | D | D | — | Automatisch | — | DR-009 |
 | Tier_block_storage | FK keuzelijst `tier_block_storage` | J | D | — | Automatisch | — | DR-010 |
 | DFW_tag | tekst(100) | N | D | — | — (toekomstig, verborgen) | — | geen (B-11) |
 | platform | FK `platform`, null | — | — | — | Systeem (uit Server_naam) | — | DR-007 |
@@ -802,10 +872,11 @@ Uniek op (`product_id`, `omgeving`, `database_naam`).
 
 | Veld | Type | Verpl. | State | Bron | Invoer | Validatie | Afleiding |
 |-|-|-|-|-|-|-|-|
-| Database_suffix | tekst(20), hoofdletters | N | D | DBA | Handmatig, optioneel | VR-009 | — |
+| Database_suffix | tekst(20), hoofdletters | N | D | DBA | Handmatig, optioneel; verplicht bij een tweede OLTP-database (VR-009) | VR-009 | — |
 | Database_naam | tekst(128), hoofdletters | D | D | DBA | Automatisch | VR-010, VR-023 | DR-020 |
 | Database_rol | FK keuzelijst `database_rol` | J | D | PSA | Selectie (enkel) | — | — |
 | Omgeving | code O/T/A/P | J | D | — | Automatisch | VR-021 | DR-021 |
+| reeks | geheel getal | J | — | — | Systeem | niet zichtbaar; gelijk voor dezelfde database in O, T, A en P, uniek binnen het product | FR-048 |
 | Beheer | FK keuzelijst `beheer` | J | D | PSA | Automatisch | — | DR-022 |
 | RDBMS | FK `rdbms` | J | D | PSA | Selectie (enkel) | — | — |
 | RDBMS_versie | FK `rdbms_versie` | D | D | PSA | Selectie (enkel), alleen versies van het RDBMS (FR-056) | versie hoort bij RDBMS | — |
@@ -954,8 +1025,8 @@ Gedeelde VM's: wijzigt product X, of wordt het gekoppeld of ontkoppeld, dan word
 
 **AR-9 Afleidingssleutel (Q-13).** Elk afgeleid object (loadbalancer, AG, InnoDB Cluster, Kubernetes-record) krijgt bij aanmaken een interne, niet-zichtbare `afleidingssleutel` die de aanmaakvoorwaarde vastlegt: `LB:{omgeving}:{tier}`, `AG:db={database-id}`, `INNODB:{omgeving}`, `K8S:{omgeving}`. De herberekening (AR-1, FR-030) koppelt objecten op deze sleutel, niet op hun velden. Daardoor kan elk zichtbaar veld, ook Omgeving, Tier en Database, worden overschreven zonder dat de applicatie het object kwijtraakt of dubbel aanmaakt. De sleutel zelf is geen ISK-gegeven en verschijnt niet in UI of PDF.
 
-**AR-10 Handmatige invoer gaat voor regels (Q-13, besluiten 1.4 en 1.5).** Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer. Elk automatisch afgeleid veld en elk voorstel is overschrijfbaar, zonder uitzondering. Wijkt handmatige invoer (een overschrijving of een handmatig veld) af van een conventie of regel, dan is dat een bewuste keuze van de invoerder. Een handmatige waarde moet alleen technisch op te slaan zijn. Twee uitzonderingen (besluit 1.15): een verplicht veld moet een waarde hebben (FR-063) en de Tier moet bij de rol horen (VR-005). Schendt de handmatige waarde een naamgevings-, afleidings- of structuurregel (bijv. een AG in Test, een Database_server in een andere omgeving), dan wordt opslaan niet geweigerd: er volgt een waarschuwing. Afhankelijke afleidingen gebruiken de effectieve (dus ook de overschreven) waarde als invoer; zo volgt bij een overschreven Omgeving van een database ook `Database_naam` (als die niet zelf is overschreven). Keuzelijsten tonen eerst de waarden die volgens de regels passen en daarna de overige, met een toelichting. Uitzondering: `OS_versie` toont alleen versies van het OS; wie een andere wil, overschrijft eerst het OS. Hetzelfde geldt voor `RDBMS_versie` en `RDBMS_licentie` bij het RDBMS (FR-056, besluit 1.6). Fouten (niveau F) gelden verder alleen voor invoer die technisch niet op te slaan is:
-- uniekheid (`Product_code`, `Server_naam`, `File_Share`, `Database_naam` binnen product en omgeving (VR-010), één database per AG);
+**AR-10 Handmatige invoer gaat voor regels (Q-13, besluiten 1.4 en 1.5).** Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer. Elk automatisch afgeleid veld en elk voorstel is overschrijfbaar, zonder uitzondering. Wijkt handmatige invoer (een overschrijving of een handmatig veld) af van een conventie of regel, dan is dat een bewuste keuze van de invoerder. Een handmatige waarde moet alleen technisch op te slaan zijn. Twee uitzonderingen (besluit 1.15): een verplicht veld moet een waarde hebben (FR-063) en de Tier moet bij de rol horen (VR-005). Schendt de handmatige waarde een naamgevings-, afleidings- of structuurregel (bijv. een AG in Test), dan wordt opslaan niet geweigerd: er volgt een waarschuwing. Afhankelijke afleidingen gebruiken de effectieve (dus ook de overschreven) waarde als invoer. Keuzelijsten tonen eerst de waarden die volgens de regels passen en daarna de overige, met een toelichting. Uitzondering: `OS_versie` toont alleen versies van het OS; wie een andere wil, overschrijft eerst het OS. Hetzelfde geldt voor `RDBMS_versie` en `RDBMS_licentie` bij het RDBMS (FR-056, besluit 1.6), en voor `Database_server` en `Cluster_members`: een server waar de database niet op mag staan, wordt niet getoond en geweigerd (VR-011, besluit 1.23). Wat een VM of database bepaalt, ligt na het opslaan vast en is dan niet meer te overschrijven (FR-040, FR-048, besluiten 1.13 en 1.26). Fouten (niveau F) gelden verder alleen voor invoer die technisch niet op te slaan is:
+- uniekheid (`Product_code`, `Server_naam`, `File_Share`, `Database_naam` binnen product en omgeving (VR-010), Database_suffix per OLTP-database met hetzelfde RDBMS (VR-009), één database per AG);
 - een verwijzing naar iets dat niet bestaat of is gedeactiveerd: een waarde in een keuzelijst moet in de referentiedata staan (een beheerder kan haar toevoegen), en een database verwijst naar een cluster van hetzelfde product;
 - lege sleutelvelden: Productnaam, Product_code, Kavel, Server_naam, File_Share en minstens één omgeving bij een File Share;
 - tekst die langer is dan het veld (§6);
@@ -1119,19 +1190,19 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 - **Herkomst:** v2 §3.5.
 
 #### DR-020 Database_naam
-- **Invoer:** Product_code, Database_suffix, omgeving van het record; NC-05.
-- **Uitvoer:** zonder suffix `{PRODUCT_CODE}_{OMG}`, met suffix `{PRODUCT_CODE}_{SUFFIX}_{OMG}`, met OMG: O → `DEV`, T → `TST`, A → `ACC`, P → `PRD`; hoofdletters.
-- **Voorbeelden:** ada, P → `ADA_PRD`; ada, suffix REPORT, T → `ADA_REPORT_TST`.
+- **Invoer:** Product_code, Database_rol, Database_suffix, omgeving van het record; NC-05.
+- **Uitvoer:** OLTP: zonder suffix `{PRODUCT_CODE}_{OMG}`, met suffix `{PRODUCT_CODE}_{SUFFIX}_{OMG}`. Rapportage: zonder suffix `{PRODUCT_CODE}_REPORTING_{OMG}`, met suffix `{PRODUCT_CODE}_REPORTING_{SUFFIX}_{OMG}` (besluit 1.24). Met OMG: O → `DEV`, T → `TST`, A → `ACC`, P → `PRD`; hoofdletters.
+- **Voorbeelden:** ada, P → `ADA_PRD`; ada, OLTP met suffix REPORT, T → `ADA_REPORT_TST`; ada, Rapportage, P → `ADA_REPORTING_PRD`; ada, Rapportage met suffix LOG, A → `ADA_REPORTING_LOG_ACC`.
 - **Ontbrekende invoer:** Product_code ontbreekt → leeg.
-- **Overschrijving:** toegestaan; afwijking van NC-05 → waarschuwing VR-023; uniekheid (VR-010, Fout) blijft gelden.
+- **Overschrijving:** toegestaan bij het toevoegen, per omgeving; daarna ligt de naam vast (FR-048). Afwijking van NC-05 → waarschuwing VR-023; uniekheid (VR-010, Fout) blijft gelden.
 - **Herkomst:** B-9, v2 NC-05.
 
 #### DR-021 Omgeving van een database
 - **Invoer:** de omgeving waarin het record is aangemaakt; het laatste deel van `Database_naam`.
-- **Uitvoer:** bij aanmaken de gekozen omgeving (A-11). Wordt `Database_naam` overschreven en eindigt die op `_DEV`, `_TST`, `_ACC` of `_PRD`, dan volgt Omgeving uit dat deel (`DEV` → O, `TST` → T, `ACC` → A, `PRD` → P), mits dat dezelfde omgeving is; anders waarschuwing VR-021.
+- **Uitvoer:** bij aanmaken krijgt elke omgeving een eigen record (A-11). Wordt `Database_naam` overschreven en eindigt die op `_DEV`, `_TST`, `_ACC` of `_PRD`, dan volgt Omgeving uit dat deel (`DEV` → O, `TST` → T, `ACC` → A, `PRD` → P), mits dat dezelfde omgeving is; anders waarschuwing VR-021.
 - **Voorbeeld:** overschreven naam `ADA_LEGACY_ACC` in A → A (geen bevinding). `ADA_OUD` → omgeving blijft A + VR-021.
 - **Ontbrekende invoer:** zie voorbeeld.
-- **Overschrijving:** toegestaan (Q-13). Afhankelijke afleidingen gebruiken de overschreven omgeving (AR-10): een niet-overschreven `Database_naam` krijgt het nieuwe omgevingsdeel, het cluster of de Database_server-keuze wordt opnieuw bepaald (DR-024, DR-025). Ontstaat daardoor een dubbele `Database_naam` in die omgeving, dan geldt fout VR-010.
+- **Overschrijving:** niet mogelijk; de omgeving ligt vast (FR-048, besluit 1.26).
 - **Herkomst:** v2 §3.6, B-9, A-11.
 
 #### DR-022 Beheer van een database
@@ -1150,9 +1221,9 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 
 #### DR-024 Database_server-voorstel
 - **Invoer:** omgeving en Database_rol van de database, RDBMS, VM's gekoppeld aan het product.
-- **Uitvoer:** van toepassing als omgeving ∈ {O, T} of Database_rol = Rapportage. Kandidaten: VM's van het product in dezelfde omgeving, met OS passend bij het RDBMS (MSSQL → Windows, MySQL → Ubuntu) en alias `DBS` (OLTP) of `DBE` (Rapportage). Precies één kandidaat → die VM wordt automatisch ingevuld (FR-023). Meerdere → keuzelijst met de kandidaten, zonder voorselectie. Geen → geen voorstel + bevinding Onvolledig.
-- **Voorbeelden:** `ADA_TST` (MSSQL, OLTP) met VM `MS-DBST-A01` → voorstel `MS-DBST-A01`. `ADA_REPORT_PRD` (MSSQL, Rapportage) met VM `MS-DBEP-A01` → voorstel `MS-DBEP-A01`.
-- **Overschrijving:** de gebruiker kiest elke VM; past die niet (ander product, andere omgeving, OS of alias), dan waarschuwing VR-011.
+- **Uitvoer:** van toepassing als omgeving ∈ {O, T} of Database_rol = Rapportage. Kandidaten: VM's van het product in dezelfde omgeving, met OS passend bij het RDBMS (MSSQL → Windows, MySQL → Ubuntu) en alias `DBS` (OLTP) of `DBE` (Rapportage). Precies één kandidaat → die VM wordt automatisch ingevuld (FR-023). Meerdere → keuzelijst met de kandidaten, zonder voorselectie. Geen → geen voorstel; een nieuwe database is dan niet op te slaan zolang er geen server is gekozen (besluit 1.21), een opgeslagen database krijgt een bevinding Onvolledig.
+- **Voorbeelden:** `ADA_TST` (MSSQL, OLTP) met VM `MS-DBST-A01` → voorstel `MS-DBST-A01`. `ADA_REPORTING_PRD` (MSSQL, Rapportage) met VM `MS-DBEP-A01` → voorstel `MS-DBEP-A01`.
+- **Overschrijving:** de gebruiker kiest een andere VM die past op omgeving, OS en alias. Bij het wijzigen mag dat ook een VM van een ander product zijn (waarschuwing VR-011). Een VM die niet past, wordt niet getoond (besluit 1.23).
 - **Herkomst:** B-9, v2 §3.6.
 
 #### DR-025 Cluster van een database (en aanmaak van AG en InnoDB Cluster)
@@ -1162,7 +1233,7 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
   - MySQL + OLTP + omgeving ∈ {A, P} → het InnoDB Cluster van het product in die omgeving (aangemaakt als het nog niet bestaat); `Cluster` = dat cluster.
   - Anders → geen cluster (Database_server geldt, DR-024).
   - Een AG zonder database of een InnoDB Cluster zonder databases wordt verwijderd volgens FR-030.
-- **Voorbeelden:** `ADA_PRD` (MSSQL, OLTP) → AG `ADA_AG` in P. `KVL_ACC` en `KVL_LOG_ACC` (MySQL, OLTP) → één InnoDB Cluster in A met beide databases. `ADA_REPORT_PRD` (Rapportage) → geen cluster.
+- **Voorbeelden:** `ADA_PRD` (MSSQL, OLTP) → AG `ADA_AG` in P. `KVL_ACC` en `KVL_LOG_ACC` (MySQL, OLTP) → één InnoDB Cluster in A met beide databases. `ADA_REPORTING_PRD` (Rapportage) → geen cluster.
 - **Overschrijving:** toegestaan (Q-13): de gebruiker kiest elk cluster (AG of InnoDB Cluster) van hetzelfde product. Een cluster in een andere omgeving, van het verkeerde type of voor een Rapportage-database geeft waarschuwing VR-012. `Cluster` leegmaken kan ook en geeft de bevinding Onvolledig "OLTP-database in A/P zonder cluster". Een cluster van een ander product kiezen kan niet (formeel ongeldig: clusters horen bij één product).
 - **Herkomst:** B-9, v2 §3.6 t/m §3.8.
 
@@ -1186,14 +1257,14 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 - **Overschrijving:** alle drie toegestaan (Q-13). De AG blijft via haar afleidingssleutel (AR-9) gekoppeld aan de database waarvoor ze is aangemaakt; verdwijnt die database of de aanmaakvoorwaarde, dan geldt FR-030. Een overschreven Omgeving (O/T) of een Database die niet MSSQL/OLTP is of in een andere omgeving staat, geeft waarschuwing VR-012. Een niet-overschreven `AG_listener_naam` volgt de effectieve Omgeving (geen NC-07-variant voor O/T → leeg + bevinding Onvolledig).
 - **Herkomst:** v2 §3.7.
 
-> **Alles overschrijfbaar (Q-13, A-37).** Ook de velden die bepalen om welk object het gaat (Omgeving en Tier van een loadbalancer, Omgeving en Database van een AG, Omgeving en Databases van een InnoDB Cluster, Omgeving van een Kubernetes-record en Omgeving van een database) zijn overschrijfbaar. De identiteit van een afgeleid object ligt vast in de interne afleidingssleutel (AR-9); regelschendingen door overschrijven geven een waarschuwing (AR-10).
+> **Alles overschrijfbaar (Q-13, A-37).** Ook de velden die bepalen om welk object het gaat (Omgeving en Tier van een loadbalancer, Omgeving en Database van een AG, Omgeving en Databases van een InnoDB Cluster en Omgeving van een Kubernetes-record) zijn overschrijfbaar. De Omgeving van een database ligt vast (DR-021, FR-048). De identiteit van een afgeleid object ligt vast in de interne afleidingssleutel (AR-9); regelschendingen door overschrijven geven een waarschuwing (AR-10).
 
 #### DR-029 Cluster_members (AG en InnoDB Cluster)
 - **Invoer:** omgeving van het cluster; VM's gekoppeld aan het product, met Tier, OS en Omgeving.
-- **Uitvoer:** AG: alle VM's van het product met Tier = DB, OS = Windows en dezelfde omgeving. InnoDB Cluster: idem met OS = Ubuntu. Gesorteerd op Server_naam. Alle AG's van een product in één omgeving krijgen dezelfde leden.
+- **Uitvoer:** AG: alle VM's van het product met `DBS` in de Server_naam, OS = Windows en dezelfde omgeving. InnoDB Cluster: idem met OS = Ubuntu. Gesorteerd op Server_naam. Alle AG's van een product in één omgeving krijgen dezelfde leden.
 - **Voorbeelden:** `ADA_AG` (P) met `MS-DBSP-A01` en `MS-DBSP-A02` → beide. InnoDB Cluster (A) van `kvl` met `LX-DBSA-K01` t/m `LX-DBSA-K03` → alle drie.
 - **Ontbrekende invoer:** geen passende VM's → lege lijst + VR-013.
-- **Overschrijving:** de gebruiker stelt de lijst zelf samen (uit DB-VM's van het product in die omgeving); status `overschreven`.
+- **Overschrijving:** de gebruiker stelt de lijst zelf samen (uit diezelfde passende VM's), ook al bij het toevoegen van een database; status `overschreven`. Een InnoDB Cluster wordt gedeeld: de keuze geldt dan voor alle databases erin.
 - **Herkomst:** B-9, v2 §3.7, §3.8.
 
 #### DR-030 Omgeving en Databases van een InnoDB Cluster
@@ -1241,9 +1312,9 @@ Niveaus: **F** = Fout (technisch niet op te slaan), **O** = Onvolledig (blokkeer
 | VR-006 | OS past bij het platform (`MS` ↔ Windows, `LX` ↔ Ubuntu). | W | "Platform {p} past niet bij OS {os}." | B-3 |
 | VR-007 | De kavel-letter in Server_naam is gelijk aan de kavel-letter van de kavel van minstens één product op de VM (KT-01). | W | "Kavel-letter {x} past niet bij kavel {k} (verwacht {y})." | B-3, RD-01 |
 | VR-008 | Bij een backend-context is Type RestAPI of SoapService. | W | "Context {c} wordt normaal alleen door een backend geïmplementeerd (RestAPI of SoapService)." | B-5, besluit 1.4 |
-| VR-009 | Database_suffix voldoet aan `^[A-Z0-9]{1,20}$` (invoer wordt naar hoofdletters genormaliseerd). Een verplichte suffix vanaf de tweede database bestaat niet meer: zonder suffix ontstaat een dubbele Database_naam, die VR-010 afvangt. | W | "Database_suffix bevat bij voorkeur alleen letters en cijfers (maximaal 20)." | B-9, A-12, besluit 1.4 |
+| VR-009 | Database_suffix voldoet aan `^[A-Z0-9]{1,20}$` (invoer wordt naar hoofdletters genormaliseerd). Bij het toevoegen heeft elke OLTP-database met hetzelfde RDBMS binnen het product een eigen suffix; één ervan mag zonder (besluit 1.27). | W; F als het suffix, of het ontbreken ervan, al in gebruik is | "Database_suffix bevat bij voorkeur alleen letters en cijfers (maximaal 20)." / "Er is al een OLTP-database zonder Database_suffix. Vul een Database_suffix in." | B-9, A-12, besluit 1.4, 1.27 |
 | VR-010 | Database_naam is uniek binnen product en omgeving. | F | "Database_naam {n} bestaat al in {omgeving}." | B-9, besluit 1.4 |
-| VR-011 | Database_server is een VM van het product, in dezelfde omgeving, met een OS passend bij het RDBMS en alias DBS (OLTP) of DBE (Rapportage). | W | "Server {s} hoort niet bij dit product." / "Server {s} staat in {omgeving x}, de database in {omgeving y}." / "Server {s} past niet bij {RDBMS}/{rol} (verwacht alias {a} en OS {os})." | B-9, AR-10 |
+| VR-011 | Database_server is een VM van het product, in dezelfde omgeving, met een OS passend bij het RDBMS en alias DBS (OLTP) of DBE (Rapportage). | F bij het kiezen van een server met een andere omgeving, OS of alias; W bij een ander product of een opgeslagen server | "Server {s} hoort niet bij dit product." / "Server {s} staat in {omgeving x}, de database in {omgeving y}." / "Server {s} past niet bij {RDBMS}/{rol} (verwacht alias {a} en OS {os})." | B-9, AR-10 |
 | VR-012 | Clusters en loadbalancers staan alleen in A en P; clusters alleen voor OLTP; MSSQL alleen in een AG, MySQL alleen in een InnoDB Cluster; een database hoort bij een cluster in dezelfde omgeving; loadbalancers alleen voor Tier FE/BE. De applicatie schendt dit zelf nooit; een schending kan alleen ontstaan door overschrijven. | W | "{object}: {regel} (handmatig overschreven)." bijv. "AG ADA_AG staat in Test; clusters horen alleen in Acceptatie en Productie (handmatig overschreven)." | B-9, B-8, AR-10 |
 | VR-013 | Een cluster heeft ten minste 2 Cluster_members. | W bij 1 lid, O bij 0 leden | "Cluster {c} heeft {n} databaseserver(s); hoge beschikbaarheid vraagt er minstens 2." | A-10 |
 | VR-014 | De waarde is een placeholder (RD-03 `is_placeholder`). | W | "URL_API_Server is nog niet bekend (placeholder)." | B-7 |
@@ -1458,7 +1529,7 @@ Bij een nieuwe context in RD-05 zonder rij in de KT-04-versie van een product to
 
 - Een sjabloon is tekst met placeholders tussen accolades: `{product_code}`. Placeholdernamen zijn hoofdletterongevoelig (`{PRODUCT_CODE}` = `{product_code}`).
 - Na invullen past de engine de hoofdletterinstelling van de conventie toe op het hele resultaat: `lower`, `upper` of `ongewijzigd`.
-- Een conventie heeft één of meer **varianten**. Een variant kan gelden voor een deelverzameling omgevingen, voor "met/zonder suffix" of voor een specifieke context. De engine kiest de meest specifieke passende variant (context > omgeving > algemeen).
+- Een conventie heeft één of meer **varianten**. Een variant kan gelden voor een deelverzameling omgevingen, voor "met/zonder suffix", voor een specifieke context of (alleen NC-05) voor één Database_rol. De engine kiest de meest specifieke passende variant (context of Database_rol > omgeving > algemeen).
 - Een conventie kan een **omgevingswaarden**-tabel hebben die bepaalt wat `{omgeving}` oplevert (bijv. NC-05: O → `DEV`; NC-04: A → `acceptatie`).
 - De engine kan uit een sjabloon een reguliere expressie met benoemde groepen maken; die wordt gebruikt voor ontleden (DR-007, DR-016, DR-021) en voor conformiteitscontrole (VR-023).
 
@@ -1485,7 +1556,7 @@ Bij een nieuwe context in RD-05 zonder rij in de KT-04-versie van een product to
 | NC-02 | Endpoint_FE | O, T: `{product_code}-web-{context}-dev.{domein}`; A, P: `{product_code}-web-{context}.{domein}` | — | lower |
 | NC-03 | Endpoint_BE | `{product_code}-app-{context}.{domein}` | — | lower |
 | NC-04 | LB_VIP_naam | `{product_code}-{omgeving}-{tier}` | A→acceptatie, P→productie; tier FE→fe, BE→be | lower |
-| NC-05 | Database_naam | zonder suffix `{product_code}_{omgeving}`; met suffix `{product_code}_{suffix}_{omgeving}` | O→DEV, T→TST, A→ACC, P→PRD | upper |
+| NC-05 | Database_naam | zonder suffix `{product_code}_{omgeving}`; met suffix `{product_code}_{suffix}_{omgeving}`; Rapportage zonder suffix `{product_code}_REPORTING_{omgeving}`; Rapportage met suffix `{product_code}_REPORTING_{suffix}_{omgeving}` | O→DEV, T→TST, A→ACC, P→PRD | upper |
 | NC-06 | AG_naam | zonder suffix `{product_code}_AG`; met suffix `{product_code}_{suffix}_AG` | — | upper |
 | NC-07 | AG_listener_naam | zonder suffix `{product_code}_AGL{omgeving}`; met suffix `{product_code}_{suffix}_AGL{omgeving}` | A→A, P→P | upper |
 | NC-08 | Endpoint_extern_koppelvlak | Per omgeving (standaard): O `ontwikkel.{context}.{product_code}.cibg.nl`; T `test.{context}.{product_code}.cibg.nl`; A `acceptatie.{context}.{product_code}.cibg.nl`; P `{context}.{product_code}.cibg.nl`. Contextvarianten (één endpoint, niet per omgeving): Systeem Zoek `api.{product_code}.nl/zoeken`; Levering `api.{product_code}.nl/data`; Verwerking `api.{product_code}.nl/leveren` | — | lower |
@@ -1526,7 +1597,7 @@ Voorbeeld van een opgeslagen definitie (NC-02, versie 1):
 
 Markeringen gebruiken tekst of symbool naast kleur (NFR-040).
 
-**Vormgeving (besluiten 1.14 en 1.16).** Invoervelden zijn even groot en staan op één lijn, ook binnen een kader; een kader is heel lichtgrijs. Minimaal en licht: witte achtergrond, dunne lijnen, afgeronde hoeken en één oranje accentkleur. Tekst, links en knoppen gebruiken donkeroranje wegens het contrast; het felle oranje is alleen versiering. Per scherm is er één gevulde hoofdknop; andere acties zijn wit met een rand. Definitief verwijderen is een rode knop; een knop die alleen naar het verwijderscherm leidt, is rood omrand. Tabellen hebben een lijn tussen de rijen en tussen de kolommen; brede tabellen schuiven binnen hun eigen kader. Een veld toont alleen zijn waarde en is leeg als die ontbreekt. Een leeg verplicht veld of een geweigerde waarde krijgt een rode rand, met de reden als tekst bovenaan het formulier. Alle opmaak staat in `static/css/isk.css`.
+**Vormgeving (besluiten 1.14 en 1.16).** Invoervelden zijn even groot en staan op één lijn, ook binnen een kader; een kader is heel lichtgrijs. Minimaal en licht: witte achtergrond, dunne lijnen, afgeronde hoeken en één oranje accentkleur. Tekst, links en knoppen gebruiken donkeroranje wegens het contrast; het felle oranje is alleen versiering. Per scherm is er één gevulde hoofdknop; andere acties zijn wit met een rand. Definitief verwijderen is een rode knop; een knop die alleen naar het verwijderscherm leidt, is rood omrand. Tabellen hebben een lijn tussen de rijen en tussen de kolommen; brede tabellen schuiven binnen hun eigen kader. Een veld toont alleen zijn waarde en is leeg als die ontbreekt. Achter de naam van een invoerveld dat leeg mag blijven, staat "(optioneel)" (besluit 1.19). Een leeg verplicht veld of een geweigerde waarde krijgt een rode rand, met de reden als tekst bovenaan het formulier. Alle opmaak staat in `static/css/isk.css`.
 
 ### 9.2 Navigatie
 
@@ -1554,7 +1625,7 @@ flowchart LR
 |-|-|-|-|
 | S-01 | Productoverzicht | Lezer / — | Tabel: Product_code, Productnaam, Kavel, laatste versie + status, aantal bevindingen per niveau. Zoekveld, filters kavel/tenant/omgeving (FR-120). Knop "Nieuw product" (Invoerder). Paginering per 50. |
 | S-02 | Product aanmaken | — / Invoerder | Productnaam, Product_code (live genormaliseerd getoond), Kavel, Tenant_AP (afhankelijk), Kubernetes-clusters. |
-| S-03 | Product bewerken (werkversie) | Lezer (alleen-lezen) / Invoerder | Kop: naam, code, laatste versie, knoppen "ISK-weergave", "Voorbeeld-PDF", "Publiceren", "Exporteren", "Herberekenen" en (alleen Beheerder) "Product verwijderen". Tabbladen: Algemeen · VM's · File Shares · Databases & clusters · Loadbalancers · Kubernetes · Portalen/API's · Volledigheid · Versies · Audit. Binnen VM's, Databases en Kubernetes: sub-tabbladen per omgeving O/T/A/P. |
+| S-03 | Product bewerken (werkversie) | Lezer (alleen-lezen) / Invoerder | Kop: naam, code, laatste versie, knoppen "ISK-weergave", "Voorbeeld-PDF", "Publiceren", "Exporteren", "Herberekenen" en (alleen Beheerder) "Product verwijderen". Tabbladen: Algemeen · VM's · File Shares · Databases & clusters · Loadbalancers · Kubernetes · Portalen/API's · Volledigheid · Versies · Audit. Binnen VM's, Databases & clusters en Kubernetes: sub-tabbladen per omgeving O/T/A/P (besluit 1.28). Databases & clusters heeft aparte tabellen voor OLTP- en Rapportage-databases (besluit 1.25). |
 | S-04 | ISK-weergave | Lezer | Leesweergave in PDF-indeling (§10.1) met markeringen en legenda; ook voor gepubliceerde snapshots. |
 | S-05 | Versie publiceren (dialoog) | Invoerder | Keuze Concept/Definitief, volgend versienummer (getoond), omschrijving, overzicht bevindingen, bevestigingsvinkje waarschuwingen (FR-074). |
 | S-06 | Versiegeschiedenis en vergelijken | Lezer | Lijst versies (FR-075), twee selecteren → diff (§10.5). |
@@ -2295,7 +2366,7 @@ De onderstaande vier producten zijn fixtures voor de geautomatiseerde tests. Ze 
 **D1 — `tstada` "Test ADA (Landingzone)"**
 - Kavel Algemeen, `Tenant_AP` 10000083 VGA → `Tenant_OT` 10000067 O/T. Geen Kubernetes.
 - VM's (MS, Windows 2022, Managed): O: `MS-WEBO-A91`, `MS-APPO-A91`, `MS-DBSO-A91`, `MS-DBEO-A91`; T: idem met T; A: `MS-WEBA-A91`, `MS-WEBA-A92`, `MS-APPA-A91`, `MS-APPA-A92`, `MS-DBSA-A91`, `MS-DBSA-A92`, `MS-DBEA-A91`; P: idem met P.
-- Databases (MSSQL 2022): OLTP `TSTADA_DEV/_TST/_ACC/_PRD`; Rapportage met suffix `REPORT`: `TSTADA_REPORT_DEV` … `_PRD` op de DBE-servers.
+- Databases (MSSQL 2022): OLTP `TSTADA_DEV/_TST/_ACC/_PRD`; Rapportage zonder suffix: `TSTADA_REPORTING_DEV` … `_PRD` op de DBE-servers.
 - AG's: A `TSTADA_AG` / `TSTADA_AGLA`, P `TSTADA_AG` / `TSTADA_AGLP`, leden de twee DBS-servers; `AG_listener_VIP` P = 192.0.2.20 (Live).
 - Loadbalancers: `tstada-acceptatie-fe`, `tstada-acceptatie-be`, `tstada-productie-fe`, `tstada-productie-be`, Type_LB F5; `LB_VIP` van `tstada-productie-fe` = 192.0.2.10 (Live).
 - Portalen/API's: "Klantportaal" (Klant, Portaal; Endpoint_FE O `tstada-web-klant-dev.mso.mhsrijk.nl`); "Zoekdienst" (Systeem Zoek, RestAPI; Endpoint_BE P `tstada-app-systeemzoek.msp.mhscibg.nl`; extern `api.tstada.nl/zoeken`).
@@ -2415,7 +2486,7 @@ Elke stap is een afgeronde, testbare eenheid die Claude Code één voor één ui
 | 1.2 | Persistentie: SQLAlchemy-modellen voor alle tabellen uit §6 en §8, eerste migratie, seed (§8) + `isk db upgrade` / `isk seed`, repositories, SQLite-pragma's. | FR-002, FR-093, NFR-021, NFR-033 |
 | 1.3 | Web-basis: app factory, layout, auth (dev- en header-modus), rollen, CSRF, foutpagina's, audit-schrijven; productoverzicht (basis), product aanmaken/wijzigen met Tenant-afleiding en impactoverzicht; **product verwijderen (basis: product, ISK, regelset; overzicht, bevestiging met Product_code, alleen Beheerder, auditregel)**; CLI `create-user`. | FR-001–011, FR-100, FR-101, FR-104, FR-105, FR-130–134 |
 | 1.4 | VM's en File Shares: toevoegen met voorstel, valideren, koppelen/ontkoppelen (delen), herberekening (AR-1), veldstatus, overschrijven/terugzetten/meldingen in UI; afhankelijke keuzelijsten (HTMX). Product verwijderen uitgebreid met VM's en File Shares, inclusief behoud van gedeelde VM's/File Shares. | FR-020–028, FR-040–046, FR-056, FR-102, FR-103 |
-| 1.5 | Databases, AG's, InnoDB Clusters, loadbalancers: "in alle vier de omgevingen", Database_server-voorstel, clusters en leden, LB-aanmaak, Server_pool, FR-030. Product verwijderen uitgebreid met deze objecten. | FR-030, FR-047–050 |
+| 1.5 | Databases, AG's, InnoDB Clusters, loadbalancers: databases in alle vier de omgevingen, servers per omgeving, clusters en leden, LB-aanmaak, Server_pool, FR-030. Product verwijderen uitgebreid met deze objecten. | FR-030, FR-047–050 |
 | 1.6 | Kubernetes en Portaal/API: records per omgeving, endpoints, extern koppelvlak, authenticatie. Product verwijderen uitgebreid met deze objecten; testscenario-fixtures compleet (§15.5). | FR-051–055, FR-057 |
 | 1.7 | Volledigheidscontrole (tabblad) en ISK-weergave (S-04) met markeringen en legenda. | FR-060–065, FR-070 |
 | 1.8 | Publiceren: versienummering, snapshot, PDF (ReportLab, §10.2), versiegeschiedenis, download; product verwijderen uitgebreid met versies en PDF's. Handmatig acceptatiedraaiboek (§15.4). | FR-071–075, FR-078, FR-100 |
@@ -2463,8 +2534,8 @@ Elke stap is een afgeronde, testbare eenheid die Claude Code één voor één ui
 | A-08 | Loadbalancers worden automatisch aangemaakt en, als ze geen handmatige gegevens bevatten, automatisch verwijderd (FR-030). | DR-015 |
 | A-09 | Kubernetes-records worden automatisch aangemaakt per omgeving met een gekozen cluster. `Kubernetes_manifests` is per omgeving één URL naar de versioned source code repository, inclusief het pad waar de Kubernetes-YAML-bestanden, Helm-charts of Kustomize-bestanden staan (Q-04). Het soort bestanden (Plain YAML/Kustomize/Helm, v2 §3.9) wordt niet als apart veld vastgelegd. | DR-031, Q-04 |
 | A-10 | Een cluster met minder dan 2 leden levert een waarschuwing op (bij 0 leden: Onvolledig). | VR-013 |
-| A-11 | De omgeving van een database wordt bij het aanmaken vastgelegd (het tabblad of de "alle vier"-optie); afleiding uit de naam dient alleen voor overschreven namen. | DR-021 |
-| A-12 | Database_suffix: bij voorkeur 1–20 hoofdletters/cijfers, invoer naar hoofdletters genormaliseerd; afwijken geeft een waarschuwing. Een suffix is niet verplicht; een dubbele Database_naam wordt door VR-010 tegengehouden. | VR-009, VR-010 |
+| A-11 | De omgeving van een database wordt bij het aanmaken vastgelegd: één record per omgeving, altijd alle vier; afleiding uit de naam dient alleen voor overschreven namen. | DR-021 |
+| A-12 | Database_suffix: bij voorkeur 1–20 hoofdletters/cijfers, invoer naar hoofdletters genormaliseerd; afwijken geeft een waarschuwing. Een suffix is alleen verplicht bij een tweede OLTP-database met hetzelfde RDBMS (VR-009); andere dubbele namen houdt VR-010 tegen. | VR-009, VR-010 |
 | A-13 | Afgeleide waarden worden opgeslagen (gematerialiseerd) en herberekend bij wijziging van invoer binnen het product. Wijzigingen in niet-naamgevende referentiedata werken niet vanzelf door in bestaande waarden; daarvoor is er de actie "Herberekenen". | §7.1, FR-029 |
 | A-14 | Uitzondering op A-13: `URL_API_Server` volgt direct de actuele URL in RD-03, omdat de placeholders bedoeld zijn om later te worden vervangen. | DR-032, Q-11 |
 | A-15 | Versieschema `hoofd.sub`: concepten verhogen de subversie, definitief verhoogt de hoofdversie (0.1, 0.2, 1.0, 1.1, 2.0). Alleen bewust publiceren maakt een versie. | §10.3 |
@@ -2489,7 +2560,7 @@ Elke stap is een afgeronde, testbare eenheid die Claude Code één voor één ui
 | A-34 | De applicatie is alleen Nederlandstalig. | NFR-041 |
 | A-35 | De kavel van een product mag worden gewijzigd, met impactoverzicht. | FR-008, FR-009 |
 | A-36 | Product_code mag worden gewijzigd, met impactoverzicht; alle niet-overschreven namen worden herberekend. | FR-008 |
-| A-37 | Uitwerking van het antwoord op Q-13 ("alles overschrijfbaar"): afgeleide objecten krijgen een interne afleidingssleutel (AR-9); regelschendingen door handmatige invoer geven een waarschuwing; alleen invoer die technisch niet op te slaan is, blijft een fout (AR-10, besluit 1.5). | AR-9, AR-10, DR-016, 021, 028, 030, 031 |
+| A-37 | Uitwerking van het antwoord op Q-13 ("alles overschrijfbaar"): afgeleide objecten krijgen een interne afleidingssleutel (AR-9); regelschendingen door handmatige invoer geven een waarschuwing; alleen invoer die technisch niet op te slaan is, blijft een fout (AR-10, besluit 1.5). | AR-9, AR-10, DR-016, 028, 030, 031 |
 | A-38 | Een beheerder kan de regelset van één bestaand product expliciet bijwerken naar nieuwere conventieversies (uitzondering, met voorbeeld en audit). Zonder die handeling blijft de regelset ongewijzigd. | FR-094 |
 | A-39 | Een InnoDB Cluster heeft geen naamveld in v2; de UI/PDF toont een weergavenaam "InnoDB Cluster {PRODUCT_CODE} {omgeving}" die niet wordt opgeslagen. | §6.3.9, Q-06 |
 | A-40 | Authenticatiemiddel "Geen" hoort niet samen met andere middelen gekozen te worden; gebeurt dat toch, dan volgt een waarschuwing. | VR-022 |
@@ -2512,7 +2583,7 @@ Elke stap is een afgeronde, testbare eenheid die Claude Code één voor één ui
 | Q-10 | ~~Moet de applicatie het veld `Beheer` (Managed/Unmanaged) van een nieuwe VM vooraf invullen, of kiest de invoerder altijd zelf?~~ **Beantwoord 2026-12-21: niet vooraf invullen; de invoerder kiest zelf.** (Beheerservers komen in een ISK niet voor; omgevingsletter `B` geeft een waarschuwing, VR-020, besluit 1.5.) | Geen standaardwaarde; de invoerder kiest; verplicht voor definitief (FR-063). | v2 §3.3, RD-02 |
 | Q-11 | ~~Mag een wijziging van de API-URL in RD-03 doorwerken in bestaande ISK's (werkversies), of moet ook dit pas bij "Herberekenen"?~~ **Beantwoord 2026-12-21: direct doorwerken; gepubliceerde versies blijven ongewijzigd.** | Zoals A-14 en DR-032. | B-7 vs. P (referentiedata) |
 | Q-12 | ~~Moet er een veld bij of af in de lijst velden die gevuld moeten zijn voor een definitieve versie (FR-063)?~~ **Beantwoord 2026-12-21: nee, de lijst blijft zoals hij is.** | Zoals FR-063 (A-16). | P |
-| Q-13 | ~~Mogen structurele sleutelvelden (bijv. Omgeving van een AG) niet-overschrijfbaar zijn?~~ **Beantwoord 2026-12-21: alles moet handmatig overschrijfbaar zijn.** | Alles overschrijfbaar; identiteit via afleidingssleutel (AR-9); regelschendingen door overschrijven geven een waarschuwing (AR-10, A-37). | P |
+| Q-13 | ~~Mogen structurele sleutelvelden (bijv. Omgeving van een AG) niet-overschrijfbaar zijn?~~ **Beantwoord 2026-12-21: alles moet handmatig overschrijfbaar zijn.** | Alles overschrijfbaar; identiteit via afleidingssleutel (AR-9); regelschendingen door overschrijven geven een waarschuwing (AR-10, A-37). Later vastgelegde uitzonderingen: wat een VM (besluit 1.13) of database (besluit 1.26) bepaalt, ligt na het opslaan vast. | P |
 | Q-14 | ~~Horen DEVO-machines (alias `DEV`) in een productISK? Zo ja: met welke Tier?~~ **Beantwoord 2026-12-21: DEVO-machines horen niet in een ISK.** | DEVO-namen geven een waarschuwing (VR-020, NC-01, A-41, besluit 1.5). | B-3 |
 | Q-15 | ~~De template kent kavel-letter `Q` (Kubernetes) en platforms `NS`/`PD`; NC-09 (`NS-ADA-P`) volgt de servernaamconventie niet. Moeten namespaces of pods ooit als VM/server-achtig object met NC-01-naam worden vastgelegd?~~ **Beantwoord 2026-12-21: nee; Namespace volgt alleen NC-09.** | Namespace volgt alleen NC-09 (DR-033). | B-3, NC-09 |
 

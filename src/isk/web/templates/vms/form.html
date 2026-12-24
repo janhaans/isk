@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "products/_select.html" import select, rood_als, terugzetten_link, bijwerk_attributen, bijwerk_knop %}
+{% from "products/_select.html" import select, rood_als, terugzetten_link, veldlabel, bijwerk_attributen, bijwerk_knop %}
 {% from "_koppelen.html" import koppel_voorstel, koppel_formulier %}
 {% block title %}{{ 'VM wijzigen' if f.vm_id else 'VM toevoegen' }}{% endblock %}
 {% macro terugzetten(veld) %}
@@ -37,12 +37,12 @@
     {{ afleidbaar('omgeving', 'Omgeving') }}
     {% if not f.vm_id %}
     <div class="veld">
-      <label for="volgnummer">Volgnummer</label>
+      {{ veldlabel('volgnummer', 'Volgnummer') }}
       <input id="volgnummer" name="volgnummer" inputmode="numeric" autocomplete="off" value="{{ f.invoer.volgnummer or '' }}"{% if f.invoer.server_naam %} readonly{% endif %}{{ rood_als('volgnummer' in rood) }}
              hx-post="{{ request.path | urlencode }}" hx-trigger="change">
     </div>
     <div class="veld">
-      <label for="server_naam">Server_naam</label>
+      {{ veldlabel('server_naam', 'Server_naam') }}
       <input id="server_naam" name="server_naam" maxlength="30" value="{{ f.invoer.server_naam }}"{{ rood_als('server_naam' in rood) }}
              placeholder="{{ f.opbouw.server_naam or '' }}"
              hx-post="{{ request.path | urlencode }}" hx-trigger="change">
@@ -58,16 +58,17 @@
   {{ bijwerk_knop('Formulier bijwerken') }}
   {{ afleidbaar('tenant', 'Tenant') }}
   <div class="veld">
-    <label for="ad_domain">AD_domain</label>
+    {{ veldlabel('ad_domain', 'AD_domain') }}
     <input id="ad_domain" name="ad_domain" maxlength="255" value="{{ f.invoer.keuze('ad_domain') or '' }}"
-           placeholder="{{ f.automatisch.ad_domain.label if f.automatisch.ad_domain }}"{{ rood_als('ad_domain' in rood) }}>
+           placeholder="{{ f.automatisch.ad_domain.label if f.automatisch.ad_domain }}"{{ rood_als('ad_domain' in rood) }}{% if fouten %}
+           hx-post="{{ request.path | urlencode }}" hx-trigger="change"{% endif %}>
     {% if 'ad_domain' in f.terug_te_zetten %}{{ terugzetten_link(terugzetten('ad_domain'), 'AD_domain') }}{% endif %}
   </div>
   {{ afleidbaar('tier_block_storage', 'Tier_block_storage') }}
   {{ select('os_versie', 'OS_versie', f.keuzelijsten.os_versie, f.invoer.os_versie, bijwerken=fouten, fout='os_versie' in rood) }}
   {{ select('beheer', 'Beheer', f.keuzelijsten.beheer, f.invoer.beheer, bijwerken=fouten, fout='beheer' in rood) }}
   <div class="veld">
-    <label for="vlan">VLAN</label>
+    {{ veldlabel('vlan', 'VLAN') }}
     <input id="vlan" name="vlan" maxlength="100" value="{{ f.invoer.vlan or '' }}"{{ rood_als('vlan' in rood) }}>
   </div>
   <div class="knoppen">

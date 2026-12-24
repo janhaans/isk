@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_product.html" import tabs, omgeving_tabs, let_op, rij_bevindingen %}
+{% from "derived_objects/_tabel.html" import tabel %}
+{% block title %}{{ pagina.product_code }} – Databases en clusters{% endblock %}
+{% set mag_wijzigen = g.actor.has_role(rollen.INVOERDER) %}
+{% block content %}
+<h1>{{ pagina.product_code }} — {{ pagina.productnaam }}</h1>
+{% macro databasetabel(rijen, bijschrift, met_cluster) %}
+{% set kolommen = [('omgeving', 'Omgeving'), ('rdbms', 'RDBMS'), ('rdbms_versie', 'RDBMS_versie'), ('rdbms_licentie', 'RDBMS_licentie'), ('beheer', 'Beheer'), ('database_server', 'Database_server')] + ([('cluster', 'Cluster')] if met_cluster else []) %}
+<h2>{{ bijschrift }}</h2>
+<div class="tabel"><table class="compact">
+  <caption class="visueel-verborgen">{{ bijschrift }}</caption>
+  <thead><tr>
+    <th scope="col">Database_naam</th>
+    {% for _, kop in kolommen %}<th scope="col">{{ kop }}</th>{% endfor %}
+    {% if mag_wijzigen %}<th scope="col">Acties</th>{% endif %}
+  </tr></thead>
+  <tbody>
+    {% for r in rijen %}
+    <tr>
+      <th scope="row">{{ r.labels.database_naam }}{{ let_op(r.bevindingen) }}</th>
+      {% for veld, _ in kolommen %}<td>{{ r.labels[veld] }}</td>{% endfor %}
+      {% if mag_wijzigen %}
+      <td class="acties"><a href="{{ url_for('databases.edit', product_code=pagina.product_code, object_id=r.id, omgeving_tab=pagina.omgeving.value) }}">Wijzigen<span class="visueel-verborgen"> {{ r.labels.database_naam }}</span></a>
+        <a href="{{ url_for('databases.delete', product_code=pagina.product_code, object_id=r.id, omgeving_tab=pagina.omgeving.value) }}">Verwijderen (O, T, A en P)<span class="visueel-verborgen"> {{ r.labels.database_naam }}</span></a></td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% endmacro %}
+{{ tabs(pagina.product_code, 'databases') }}
+{{ omgeving_tabs(pagina, 'databases.index') }}
+{% if mag_wijzigen %}
+<div class="knoppen">
+  <a class="knop" href="{{ url_for('databases.new', product_code=pagina.product_code, omgeving_tab=pagina.omgeving.value) }}">+ Database toevoegen (O, T, A en P)</a>
+</div>
+{% endif %}
+{% if pagina.oltp %}{{ databasetabel(pagina.oltp, 'OLTP-databases', true) }}{% endif %}
+{% if pagina.rapportage %}
+{# Een Rapportage-database staat niet in een cluster (FR-049); een handmatige koppeling blijft zichtbaar. #}
+{{ databasetabel(pagina.rapportage, 'Rapportage-databases', pagina.rapportage | selectattr('obj.cluster.waarde') | list | length > 0) }}
+{% endif %}
+{% if not pagina.databases %}<p>Er zijn nog geen databases in deze omgeving.</p>{% endif %}
+{% if pagina.availability_groups %}
+<h2>Availability Groups</h2>
+{{ tabel(pagina, pagina.availability_groups, 'Availability Groups',
+         [('ag_naam', 'AG_naam'), ('omgeving', 'Omgeving'), ('ag_listener_naam', 'AG_listener_naam'), ('ag_listener_vip', 'AG_listener_VIP'), ('ag_listener_poort', 'AG_listener_poort'), ('cluster_members', 'Cluster_members')],
+         'Database', mag_wijzigen) }}
+{% endif %}
+{% if pagina.innodb_clusters %}
+<h2>MySQL InnoDB Clusters</h2>
+{{ tabel(pagina, pagina.innodb_clusters, 'InnoDB Clusters',
+         [('omgeving', 'Omgeving'), ('cluster_members', 'Cluster_members')], 'Databases', mag_wijzigen) }}
+{% endif %}
+{{ rij_bevindingen(pagina.rijen) }}
+{% endblock %}

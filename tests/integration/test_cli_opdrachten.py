@@ -31,7 +31,7 @@ def test_nfr033_seed_zonder_migraties_wordt_geweigerd(runner: CliRunner) -> None
 def test_db_upgrade_en_seed_vullen_een_nieuwe_database(runner: CliRunner) -> None:
     upgrade = runner.invoke(main, ["db", "upgrade"])
     assert upgrade.exit_code == 0, upgrade.output
-    assert "staat op migratie 0004" in upgrade.output
+    assert "staat op migratie 0007" in upgrade.output
     seed = runner.invoke(main, ["seed"])
     assert seed.exit_code == 0, seed.output
     assert "Seed: 121 waarden toegevoegd." in seed.output
