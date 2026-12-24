@@ -192,14 +192,14 @@ def test_vr011_server_blijft_tot_de_vm_verdwijnt(basis: ProductBasis) -> None:
 
 
 def test_vr015_vr023_overschreven_naam_die_afwijkt(basis: ProductBasis) -> None:
-    state = _af(basis)
-    lb = apply_choices(state.loadbalancers[0], {"lb_vip_naam": "eigen-naam"})
-    state = derive_infrastructure(state.with_object(lb), basis)
+    state = _af(basis, _db(1, "P"))
+    ag = apply_choices(state.availability_groups[0], {"ag_naam": "EIGEN_AG"})
+    state = derive_infrastructure(state.with_object(ag), basis)
     assert ("VR-023", Niveau.WAARSCHUWING) in _regels(state, basis)
     assert ("VR-015", Niveau.WAARSCHUWING) not in _regels(state, basis)
     ander = replace(basis, product_code="cef")
     state = derive_infrastructure(state, ander)
-    assert state.loadbalancers[0].naam == "eigen-naam"
+    assert state.availability_groups[0].naam == "EIGEN_AG"
     assert ("VR-015", Niveau.WAARSCHUWING) in _regels(state, ander)
 
 

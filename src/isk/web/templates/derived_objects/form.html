@@ -7,6 +7,13 @@
   {% with bevindingen=fouten, kop='Opslaan is niet gelukt' %}{% include "_bevindingen.html" %}{% endwith %}
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="versie_teller" value="{{ versie_teller or f.versie_teller }}">
+  {% if f.vast %}
+  <fieldset class="gestapeld">
+    <legend>Vaste gegevens</legend>
+    <p class="uitleg">Deze gegevens volgen uit het product en zijn VM's en zijn niet te wijzigen.</p>
+    {% for label, waarde in f.vast %}<p class="veld"><strong>{{ label }}</strong>: {{ waarde }}</p>{% endfor %}
+  </fieldset>
+  {% endif %}
   {% for v in f.velden %}
   {% set terug = url_for('derived_objects.revert', product_code=f.product_code, soort=f.soort, object_id=f.id, veld=v.naam, omgeving_tab=omgeving_tab) if v.terugzetten %}
   {{ veld(v, rood, terug, '') }}

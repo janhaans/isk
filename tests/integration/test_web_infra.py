@@ -273,7 +273,9 @@ def test_us0304_loadbalancer_aanvullen_en_opruimen(
     pad = f"{BASIS}/loadbalancer/{lb_id}/wijzigen"
     formulier = _haal(client, pad)
     assert re.search(r'name="server_pool" value="MS-WEBP-A01" checked', formulier)
-    geweigerd = _tekst(_post(client, ada, pad, type_lb="ONBEKEND", server_pool="MS-WEBP-A01"))
+    assert "Deze gegevens volgen uit het product" in formulier
+    assert 'name="tier"' not in formulier
+    geweigerd = _tekst(_post(client, ada, pad, server_poort="ONBEKEND", server_pool="MS-WEBP-A01"))
     assert "bestaat niet of is gedeactiveerd" in geweigerd
     antwoord = _post(client, ada, f"{pad}?omgeving_tab=P", lb_vip="192.0.2.10")
     assert antwoord.headers["Location"] == lbs
@@ -424,10 +426,5 @@ def test_s03_loadbalancers_per_omgeving_en_tier(
     links = re.findall(r'href="([^"]+/wijzigen[^"]*)"', productie)
     assert len(links) == 2
     assert all(link.endswith("?omgeving_tab=P") for link in links)
-    # AR-10: een naar Test overschreven loadbalancer blijft te vinden.
-    lb_id = lb(ada, "tstada", "tstada-acceptatie-fe").id
-    pad = f"{BASIS}/loadbalancer/{lb_id}/wijzigen?omgeving_tab=A"
-    assert _post(client, ada, pad, omgeving="T", server_pool="MS-WEBA-A01").status_code == 302
-    test = _haal(client, f"{basis}?omgeving_tab=T")
-    assert tabbladen(test) == [(True, "T (1)"), (False, "A (0)"), (False, "P (2)")]
-    assert "tstada-acceptatie-fe" in test
+    # O en T hebben geen loadbalancers; een oude link opent Acceptatie.
+    assert tabbladen(_haal(client, f"{basis}?omgeving_tab=T"))[0] == (True, "A (1)")

@@ -3,23 +3,29 @@
 | Kenmerk | Waarde |
 |-|-|
 | Document | PRD Infrastamkaart-applicatie |
-| Versie | 1.31 |
+| Versie | 1.32 |
 | Datum | 2026-12-24 |
 | Status | Concept; alle open vragen beantwoord |
 | Bronnen | `docs/ISK_data_v2.md` (leidend datamodel), `docs/Prompt_PRD_Infrastamkaart.md` (beslissingen B-1 t/m B-11), `Template_Infrastamkaart_v0.51.xlsx` (alleen referentie, niet geraadpleegd) |
+
+**Wijzigingen in versie 1.32** (besluit van de opdrachtgever, 2026-12-24):
+
+| Onderwerp | Besluit | Gevolg in dit PRD |
+|-|-|-|
+| Wat een loadbalancer bepaalt, ligt vast | LB_VIP_naam, Type_LB, Tier, Omgeving en Beheer van een loadbalancer zijn niet te wijzigen. LB_VIP, Server_poort en Server_pool wel. | FR-024, FR-027, FR-047, §6.3, AR-9, AR-10, DR-015 t/m DR-019, VR-012 en VR-023 aangepast. Derde uitzondering op Q-13, na de VM (FR-040) en de database (FR-048). De vaste velden blijven automatisch: een nieuwe Product_code of Tenant_AP werkt erin door (FR-008). Een loadbalancer kan niet meer in O of T staan, dus het tabblad Loadbalancers heeft altijd alleen A en P (besluit 1.30). |
 
 **Wijzigingen in versie 1.31** (besluit van de opdrachtgever, 2026-12-24):
 
 | Onderwerp | Besluit | Gevolg in dit PRD |
 |-|-|-|
-| Alleen passende VM's bij een loadbalancer | De lijst Server_pool toont alleen VM's van het product met dezelfde Tier en Omgeving als de loadbalancer. | FR-056, AR-10, §6.3 (Server_pool) en DR-019 aangepast, net als bij Cluster_members (besluit 1.23). Een andere VM kiezen wordt geweigerd. Een al gekozen VM die later niet meer past, bijvoorbeeld na een andere Tier, blijft zichtbaar met "(past niet)", zodat de gebruiker haar kan uitvinken. |
+| Alleen passende VM's bij een loadbalancer | De lijst Server_pool toont alleen VM's van het product met dezelfde Tier en Omgeving als de loadbalancer. | FR-056, AR-10, §6.3 (Server_pool) en DR-019 aangepast, net als bij Cluster_members (besluit 1.23). Een andere VM kiezen wordt geweigerd. |
 
 **Wijzigingen in versie 1.30** (besluit van de opdrachtgever, 2026-12-24):
 
 | Onderwerp | Besluit | Gevolg in dit PRD |
 |-|-|-|
 | VM's per Tier | Het tabblad VM's heeft binnen elke omgeving een tabel per Tier (FE, BE, DB, Reporting, Batch). Een Tier zonder VM's heeft geen tabel; de kolom Tier vervalt. | S-03 (§9.3) en 9.4.2 aangepast. |
-| Loadbalancers per omgeving en Tier | Het tabblad Loadbalancers heeft sub-tabbladen voor Acceptatie en Productie, met daarin een tabel per Tier. O en T hebben geen sub-tabblad, want daar zijn geen loadbalancers. | S-03 (§9.3). Is de Omgeving van een loadbalancer overschreven naar O of T (AR-10), dan verschijnt dat sub-tabblad wel; anders is zij onvindbaar. |
+| Loadbalancers per omgeving en Tier | Het tabblad Loadbalancers heeft sub-tabbladen voor Acceptatie en Productie, met daarin een tabel per Tier. O en T hebben geen sub-tabblad, want daar zijn geen loadbalancers. | S-03 (§9.3). De uitzondering voor een naar O of T overschreven loadbalancer is vervallen (besluit 1.32). |
 
 **Wijzigingen in versie 1.29** (besluit van de opdrachtgever, 2026-12-24):
 
@@ -603,10 +609,10 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | FR-021 | Automatische velden worden door de applicatie gevuld zodra alle invoer van de betreffende DR bekend is, zonder handeling van de gebruiker, in dezelfde transactie als de wijziging die de invoer completeerde. | M | P, v2 §1.3 |
 | FR-022 | Ontbreekt invoer voor een DR, dan blijft het afgeleide veld leeg en toont het formulier onder het veld welke invoer ontbreekt (bijv. "Product heeft geen Tenant_AP"). Uitzondering: bij Volgnummer, Server_naam, AD_domain en OS_versie van een VM staat geen tekst (besluit 1.16). In tabellen en leesschermen is een leeg veld gewoon leeg. | M | P, v2 §1.6 |
 | FR-023 | Voorstel-velden (`Server_naam`, `Database_server`) worden bij het toevoegen automatisch ingevuld zodra de benodigde invoer bekend is, zonder aparte stap. Het veld toont de waarde vóór het opslaan; de gebruiker kan een andere waarde invoeren. Na het opslaan wijzigt de waarde niet meer vanzelf (veldstatus `voorstel_overgenomen`). | M | P, B-3, v2 §3.3/§3.6, besluit 1.8 |
-| FR-024 | Elk automatisch ingevuld veld (ook lijstvelden zoals `Server_pool` en `Cluster_members`) kan handmatig worden overschreven, zonder uitzondering. Het invoerveld toont de automatische waarde, ook bij een vrij tekstveld (`AD_domain`); leegmaken betekent automatisch. OS, Omgeving en Tier van een VM zijn alleen bij het toevoegen te kiezen (FR-040); bij een database geldt dat voor de naam (FR-048). | M | P, v2 §1.4, besluit 1.13 |
+| FR-024 | Elk automatisch ingevuld veld (ook lijstvelden zoals `Server_pool` en `Cluster_members`) kan handmatig worden overschreven, zonder uitzondering. Het invoerveld toont de automatische waarde, ook bij een vrij tekstveld (`AD_domain`); leegmaken betekent automatisch. OS, Omgeving en Tier van een VM zijn alleen bij het toevoegen te kiezen (FR-040); bij een database geldt dat voor de naam (FR-048). LB_VIP_naam, Type_LB, Tier, Omgeving en Beheer van een loadbalancer zijn niet te overschrijven (FR-047). | M | P, v2 §1.4, besluiten 1.13 en 1.32 |
 | FR-025 | Per afgeleid veld wordt de veldstatus bijgehouden: `automatisch`, `overschreven` (handmatig), `voorstel_overgenomen`, met de afgeleide waarde op het moment van overschrijven, tijdstip en gebruiker (entiteit `veldstatus`, §6.4). | M | P |
 | FR-026 | Een overschreven veld wordt nooit automatisch aangepast. Verschilt de actuele afgeleide waarde van de afgeleide waarde op het moment van overschrijven, dan toont de UI (en de volledigheidscontrole als waarschuwing VR-015) "De afgeleide waarde zou nu {x} zijn". | M | P, v2 §1.4 |
-| FR-027 | Een overschrijving kan per veld worden teruggedraaid ("Terugzetten naar afgeleide waarde"); het veld krijgt dan de actuele afgeleide waarde en status `automatisch`. Niet voor velden van een VM of database die vastliggen (FR-040, FR-048). | M | P, v2 §1.4, besluit 1.13 |
+| FR-027 | Een overschrijving kan per veld worden teruggedraaid ("Terugzetten naar afgeleide waarde"); het veld krijgt dan de actuele afgeleide waarde en status `automatisch`. Niet voor velden van een VM, database of loadbalancer die vastliggen (FR-040, FR-047, FR-048). | M | P, v2 §1.4, besluit 1.13 |
 | FR-028 | Herberekening van afgeleide waarden gebeurt volgens §7.1: bij elke wijziging van invoer binnen het product, met de regelset van het product. | M | P, A-13 |
 | FR-029 | Er is een actie "Afgeleide waarden herberekenen" per product die eerst het verschil toont en na bevestiging alleen niet-overschreven velden bijwerkt. | S | A-13 |
 | FR-030 | Afgeleide objecten (Loadbalancer, AG, InnoDB Cluster, Kubernetes-record, endpointregels per omgeving) worden automatisch aangemaakt als hun aanmaakvoorwaarde waar wordt, en automatisch verwijderd als die onwaar wordt, tenzij het object handmatige gegevens bevat (een Live-veld, een overschrijving of een handmatig veld); dan blijft het staan met waarschuwing VR-018. Een afgeleid object wordt herkend aan zijn interne afleidingssleutel (AR-9), niet aan zijn (overschrijfbare) velden. | M | v2 §3.5, A-08, A-09, Q-13 |
@@ -622,7 +628,7 @@ Prioriteit volgens MoSCoW: **M** = Must, **S** = Should, **C** = Could, **W** = 
 | FR-044 | `DFW_tag` bestaat in het datamodel, wordt in invoerschermen niet getoond en in de ISK-weergave/PDF niet opgenomen; in het datamodeloverzicht (docs) gemarkeerd als "toekomstig". | M | B-11 |
 | FR-045 | `IP` bestaat in het datamodel (State Live, Bron Zabbix), is in v1 alleen-lezen en leeg, en wordt in de tabel met VM's getoond als "—"; het formulier toont het niet. | M | P, v2 §3.3 |
 | FR-046 | File Share: velden `File_Share` (globaal uniek) en `Omgeving` (meervoudig, O/T/A/P). Kan aan 1..n producten gekoppeld zijn; koppelen/ontkoppelen zoals FR-042. | M | v2 §3.4, A-07 |
-| FR-047 | Loadbalancer: alleen in A en P; ontstaat automatisch per combinatie (omgeving ∈ {A,P}) × (tier ∈ {FE,BE}) waarvoor het product ≥ 1 VM met die tier in die omgeving heeft (DR-015). | M | v2 §3.5, B-8 |
+| FR-047 | Loadbalancer: alleen in A en P; ontstaat automatisch per combinatie (omgeving ∈ {A,P}) × (tier ∈ {FE,BE}) waarvoor het product ≥ 1 VM met die tier in die omgeving heeft (DR-015). LB_VIP_naam, Type_LB, Tier, Omgeving en Beheer liggen vast: het wijzigformulier toont ze als tekst. LB_VIP, Server_poort en Server_pool zijn te wijzigen. | M | v2 §3.5, B-8, besluit 1.32 |
 | FR-048 | Database: per product per omgeving 0..n records, velden volgens v2 §3.6. Toevoegen maakt de database altijd in alle vier de omgevingen aan. Het formulier heeft per omgeving een veld voor de server(s): één Database_server (keuzerondjes), of bij een cluster de Cluster_members (aankruisvakjes) (DR-024, DR-029). Het toont alleen servers waar de database op mag staan (VR-011). Zonder server in elke omgeving wordt opslaan geweigerd. Een naam die van de conventie afwijkt, is per omgeving in te vullen. Na het opslaan liggen Database_naam, Omgeving, Database_rol, Database_suffix en RDBMS vast; RDBMS_versie, RDBMS_licentie, Beheer en de servers blijven per omgeving te wijzigen. Het toevoegformulier meldt dit vóór het opslaan. Verwijderen geldt voor alle vier de omgevingen. | M | v2 §3.6, B-9, besluit 1.21, 1.26 |
 | FR-049 | In O en T, en voor `Database_rol` = Rapportage in alle omgevingen, verwijst een database naar precies één `Database_server` (VR-011). In A en P verwijst een OLTP-database naar precies één cluster (DR-025) en heeft geen `Database_server`. | M | B-9, v2 §3.6 |
 | FR-050 | Per MSSQL OLTP-database in A of P bestaat precies één AG (DR-025); per product per omgeving ∈ {A,P} met ≥ 1 MySQL OLTP-database bestaat precies één InnoDB Cluster. De applicatie maakt nooit AG's of InnoDB Clusters aan in O/T of voor Rapportage-databases. Ontstaat zo'n situatie door een handmatige overschrijving (bijv. Omgeving van een AG overschreven naar T), dan is dat toegestaan en volgt waarschuwing VR-012 (AR-10). | M | B-9, v2 §3.7/§3.8, Q-13 |
@@ -778,7 +784,7 @@ Ondersteunende tabellen zonder relatie in het diagram: `veldstatus` (§6.4), `au
 
 ### 6.3 Veldtabellen per entiteit
 
-Kolommen: **Veld** (v2-naam; technische naam = kleine letters), **Type**, **Verpl.** (J = altijd verplicht, D = verplicht bij het opslaan door de gebruiker (FR-063); in de database mag het veld leeg zijn, N = optioneel, — = niet van toepassing omdat het veld wordt afgeleid), **State** (D/L/leeg), **Bron** (v2), **Invoer** (Automatisch / Voorstel / Selectie / Handmatig / Systeem), **Validatie**, **Afleiding**. Alle Automatisch- en Voorstel-velden zijn overschrijfbaar (FR-024), zonder uitzondering (Q-13). Afgeleide objecten hebben daarnaast een interne `afleidingssleutel` (AR-9), die niet zichtbaar en niet overschrijfbaar is.
+Kolommen: **Veld** (v2-naam; technische naam = kleine letters), **Type**, **Verpl.** (J = altijd verplicht, D = verplicht bij het opslaan door de gebruiker (FR-063); in de database mag het veld leeg zijn, N = optioneel, — = niet van toepassing omdat het veld wordt afgeleid), **State** (D/L/leeg), **Bron** (v2), **Invoer** (Automatisch / Voorstel / Selectie / Handmatig / Systeem), **Validatie**, **Afleiding**. Alle Automatisch- en Voorstel-velden zijn overschrijfbaar (FR-024, Q-13), behalve de velden die vastliggen (FR-040, FR-047, FR-048). Afgeleide objecten hebben daarnaast een interne `afleidingssleutel` (AR-9), die niet zichtbaar en niet overschrijfbaar is.
 
 #### 6.3.1 Product (v2 §3.2) — tabel `product`
 
@@ -875,13 +881,13 @@ Uniek op (`product_id`, `afleidingssleutel`), bijv. `LB:P:FE` (AR-9).
 
 | Veld | Type | Verpl. | State | Bron | Invoer | Validatie | Afleiding |
 |-|-|-|-|-|-|-|-|
-| LB_VIP_naam | tekst(100), kleine letters | J | D | — | Automatisch | VR-023 | DR-015 |
+| LB_VIP_naam | tekst(100), kleine letters | J | D | — | Automatisch, ligt vast (FR-047) | — | DR-015 |
 | LB_VIP | tekst(45) | N | L | KPN | Handmatig | IPv4/IPv6 | — |
-| Type_LB | FK keuzelijst `type_lb` | J | D | — | Automatisch | — | DR-017 |
-| Tier | FK `tier` | J | D | — | Automatisch | andere waarde dan FE/BE → W (VR-012) | DR-016 |
-| Omgeving | code O/T/A/P | J | D | — | Automatisch | O/T → W (VR-012) | DR-016 |
+| Type_LB | FK keuzelijst `type_lb` | J | D | — | Automatisch, ligt vast (FR-047) | — | DR-017 |
+| Tier | FK `tier` | J | D | — | Automatisch, ligt vast (FR-047) | FE of BE | DR-016 |
+| Omgeving | code O/T/A/P | J | D | — | Automatisch, ligt vast (FR-047) | A of P | DR-016 |
 | afleidingssleutel | tekst(50) | J | — | — | Systeem | niet zichtbaar, niet overschrijfbaar | DR-015 |
-| Beheer | FK keuzelijst `beheer` | J | D | — | Automatisch | — | DR-018 |
+| Beheer | FK keuzelijst `beheer` | J | D | — | Automatisch, ligt vast (FR-047) | — | DR-018 |
 | Server_pool | via `loadbalancer_server` (lijst VM) | D | D | — | Automatisch; keuze alleen uit passende VM's (FR-056) | VR-017 | DR-019 |
 | Server_poort | FK keuzelijst `server_poort` | J | D | — | Automatisch | ∈ {80, 443} | DR-018 |
 | product_id | FK | J | — | — | Systeem | | |
@@ -1043,9 +1049,9 @@ Gedeelde VM's: wijzigt product X, of wordt het gekoppeld of ontkoppeld, dan word
 
 **AR-8 Domeinmodule.** Elke DR is een zuivere functie in `isk.domain` zonder afhankelijkheid van Flask of SQLAlchemy, met het DR-ID in de docstring (§13).
 
-**AR-9 Afleidingssleutel (Q-13).** Elk afgeleid object (loadbalancer, AG, InnoDB Cluster, Kubernetes-record) krijgt bij aanmaken een interne, niet-zichtbare `afleidingssleutel` die de aanmaakvoorwaarde vastlegt: `LB:{omgeving}:{tier}`, `AG:db={database-id}`, `INNODB:{omgeving}`, `K8S:{omgeving}`. De herberekening (AR-1, FR-030) koppelt objecten op deze sleutel, niet op hun velden. Daardoor kan elk zichtbaar veld, ook Omgeving, Tier en Database, worden overschreven zonder dat de applicatie het object kwijtraakt of dubbel aanmaakt. De sleutel zelf is geen ISK-gegeven en verschijnt niet in UI of PDF.
+**AR-9 Afleidingssleutel (Q-13).** Elk afgeleid object (loadbalancer, AG, InnoDB Cluster, Kubernetes-record) krijgt bij aanmaken een interne, niet-zichtbare `afleidingssleutel` die de aanmaakvoorwaarde vastlegt: `LB:{omgeving}:{tier}`, `AG:db={database-id}`, `INNODB:{omgeving}`, `K8S:{omgeving}`. De herberekening (AR-1, FR-030) koppelt objecten op deze sleutel, niet op hun velden. Daardoor kan ook de Omgeving of Database van een cluster worden overschreven zonder dat de applicatie het object kwijtraakt of dubbel aanmaakt. De sleutel zelf is geen ISK-gegeven en verschijnt niet in UI of PDF.
 
-**AR-10 Handmatige invoer gaat voor regels (Q-13, besluiten 1.4 en 1.5).** Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer. Elk automatisch afgeleid veld en elk voorstel is overschrijfbaar, zonder uitzondering. Wijkt handmatige invoer (een overschrijving of een handmatig veld) af van een conventie of regel, dan is dat een bewuste keuze van de invoerder. Een handmatige waarde moet alleen technisch op te slaan zijn. Twee uitzonderingen (besluit 1.15): een verplicht veld moet een waarde hebben (FR-063) en de Tier moet bij de rol horen (VR-005). Schendt de handmatige waarde een naamgevings-, afleidings- of structuurregel (bijv. een AG in Test), dan wordt opslaan niet geweigerd: er volgt een waarschuwing. Afhankelijke afleidingen gebruiken de effectieve (dus ook de overschreven) waarde als invoer. Keuzelijsten tonen eerst de waarden die volgens de regels passen en daarna de overige, met een toelichting. Uitzondering: `OS_versie` toont alleen versies van het OS; wie een andere wil, overschrijft eerst het OS. Hetzelfde geldt voor `RDBMS_versie` en `RDBMS_licentie` bij het RDBMS (FR-056, besluit 1.6), en voor `Database_server` en `Cluster_members`: een server waar de database niet op mag staan, wordt niet getoond en geweigerd (VR-011, besluit 1.23). Ook `Server_pool` toont en accepteert alleen VM's die passen bij de Tier en Omgeving van de loadbalancer (DR-019, besluit 1.31). Wat een VM of database bepaalt, ligt na het opslaan vast en is dan niet meer te overschrijven (FR-040, FR-048, besluiten 1.13 en 1.26). Fouten (niveau F) gelden verder alleen voor invoer die technisch niet op te slaan is:
+**AR-10 Handmatige invoer gaat voor regels (Q-13, besluiten 1.4 en 1.5).** Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer. Elk automatisch afgeleid veld en elk voorstel is overschrijfbaar, zonder uitzondering. Wijkt handmatige invoer (een overschrijving of een handmatig veld) af van een conventie of regel, dan is dat een bewuste keuze van de invoerder. Een handmatige waarde moet alleen technisch op te slaan zijn. Twee uitzonderingen (besluit 1.15): een verplicht veld moet een waarde hebben (FR-063) en de Tier moet bij de rol horen (VR-005). Schendt de handmatige waarde een naamgevings-, afleidings- of structuurregel (bijv. een AG in Test), dan wordt opslaan niet geweigerd: er volgt een waarschuwing. Afhankelijke afleidingen gebruiken de effectieve (dus ook de overschreven) waarde als invoer. Keuzelijsten tonen eerst de waarden die volgens de regels passen en daarna de overige, met een toelichting. Uitzondering: `OS_versie` toont alleen versies van het OS; wie een andere wil, overschrijft eerst het OS. Hetzelfde geldt voor `RDBMS_versie` en `RDBMS_licentie` bij het RDBMS (FR-056, besluit 1.6), en voor `Database_server` en `Cluster_members`: een server waar de database niet op mag staan, wordt niet getoond en geweigerd (VR-011, besluit 1.23). Ook `Server_pool` toont en accepteert alleen VM's die passen bij de Tier en Omgeving van de loadbalancer (DR-019, besluit 1.31). Wat een VM of database bepaalt, ligt na het opslaan vast en is dan niet meer te overschrijven (FR-040, FR-048, besluiten 1.13 en 1.26). Van een loadbalancer zijn alleen LB_VIP, Server_poort en Server_pool te wijzigen (FR-047, besluit 1.32). Fouten (niveau F) gelden verder alleen voor invoer die technisch niet op te slaan is:
 - uniekheid (`Product_code`, `Server_naam`, `File_Share`, `Database_naam` binnen product en omgeving (VR-010), Database_suffix per OLTP-database met hetzelfde RDBMS (VR-009), één database per AG);
 - een verwijzing naar iets dat niet bestaat of is gedeactiveerd: een waarde in een keuzelijst moet in de referentiedata staan (een beheerder kan haar toevoegen), en een database verwijst naar een cluster van hetzelfde product;
 - lege sleutelvelden: Productnaam, Product_code, Kavel, Server_naam, File_Share en minstens één omgeving bij een File Share;
@@ -1175,15 +1181,15 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 - **Uitvoer:** voor elke combinatie omgeving ∈ {A, P} en tier ∈ {FE, BE} waarvoor ≥ 1 gekoppelde VM bestaat, één loadbalancer met `LB_VIP_naam` = `{product_code}-{acceptatie|productie}-{fe|be}` (kleine letters). Geen loadbalancer in O en T, en geen voor Tier DB, Reporting of Batch. Verdwijnt de laatste VM, dan geldt FR-030.
 - **Voorbeeld:** ada met `MS-WEBP-A01`, `MS-WEBP-A02` en `MS-APPP-A01` → `ada-productie-fe` en `ada-productie-be`. `MS-WEBT-A01` levert niets op.
 - **Ontbrekende invoer:** geen VM's → geen loadbalancers.
-- **Overschrijving:** `LB_VIP_naam` mag worden overschreven; afwijking van NC-04 → waarschuwing VR-023.
+- **Overschrijving:** niet mogelijk; de naam ligt vast (FR-047, besluit 1.32). Een nieuwe Product_code werkt wel door.
 - **Herkomst:** v2 §3.5, B-8, NC-04. Hosting op Kubernetes leidt niet tot loadbalancers: het Kubernetes-cluster heeft daarvoor een Ingress- of Gateway-resource, die niet in de ISK wordt vastgelegd (Q-05).
 
 #### DR-016 Tier en Omgeving van een loadbalancer
 - **Invoer:** `LB_VIP_naam`.
 - **Uitvoer:** laatste deel `fe` → FE, `be` → BE; deel `acceptatie` → A, `productie` → P. De ontleding gebruikt het omgekeerde NC-04-sjabloon uit de regelset.
 - **Voorbeeld:** `ada-acceptatie-be` → Tier BE, Omgeving A.
-- **Ontbrekende invoer:** naam niet ontleedbaar (overschreven naam) → Tier en Omgeving houden de waarden waarmee de loadbalancer is aangemaakt (DR-015) + waarschuwing VR-023.
-- **Overschrijving:** toegestaan (Q-13). De loadbalancer blijft via zijn afleidingssleutel (AR-9) dezelfde; Server_pool (DR-019) volgt de effectieve Tier en Omgeving. Een Tier anders dan FE/BE of een Omgeving O/T geeft waarschuwing VR-012.
+- **Ontbrekende invoer:** naam niet ontleedbaar → Tier en Omgeving houden de waarden waarmee de loadbalancer is aangemaakt (DR-015).
+- **Overschrijving:** niet mogelijk; Tier en Omgeving liggen vast (FR-047, besluit 1.32).
 - **Herkomst:** v2 §3.5, B-2.
 
 #### DR-017 Type_LB
@@ -1191,14 +1197,14 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 - **Uitvoer:** `Tenant_AP` = 10000111 → "Edge tenant DEZI(10000111)"; `Tenant_AP` = 10000141 → "Edge tenant OLAV(10000141)"; anders "F5". Technisch: Greenfield-tenant → de `type_lb`-waarde die aan die tenant is gekoppeld; overige tenants → de waarde met code `F5`.
 - **Voorbeelden:** VGA → F5; RAAC DAF 2022/DEZI → Edge tenant DEZI(10000111); OLAV → Edge tenant OLAV(10000141).
 - **Ontbrekende invoer:** `Tenant_AP` leeg → leeg. Greenfield-tenant zonder gekoppelde Edge-waarde → leeg + bevinding Onvolledig.
-- **Overschrijving:** toegestaan.
+- **Overschrijving:** niet mogelijk; Type_LB ligt vast (FR-047, besluit 1.32) en volgt Tenant_AP.
 - **Herkomst:** B-8, v2 §3.5.
 
 #### DR-018 Beheer en Server_poort van een loadbalancer
 - **Invoer:** standaardwaarden.
 - **Uitvoer:** Beheer = Managed; Server_poort = 443.
 - **Voorbeeld:** nieuwe loadbalancer → Managed, 443.
-- **Overschrijving:** Server_poort 80 kiezen. Beheer overschrijven kan (algemene regel), maar geeft de waarschuwing "Loadbalancers zijn volgens ISK_data_v2 altijd Managed" (VR-023).
+- **Overschrijving:** Server_poort 80 kiezen. Beheer ligt vast (FR-047, besluit 1.32).
 - **Herkomst:** v2 §3.5.
 
 #### DR-019 Server_pool
@@ -1206,7 +1212,7 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 - **Uitvoer:** alle gekoppelde VM's met dezelfde Tier en Omgeving, gesorteerd op Server_naam.
 - **Voorbeeld:** `ada-productie-fe` → [`MS-WEBP-A01`, `MS-WEBP-A02`].
 - **Ontbrekende invoer:** geen passende VM's → lege lijst + VR-017 (meestal verdwijnt de loadbalancer dan, FR-030).
-- **Overschrijving:** de gebruiker stelt de lijst zelf samen uit VM's van het product met dezelfde Tier en Omgeving. Een VM die niet past, wordt niet getoond en geweigerd; een al gekozen VM mag blijven staan (besluit 1.31); status `overschreven`; nieuwe VM's worden dan niet meer automatisch toegevoegd (melding VR-015).
+- **Overschrijving:** de gebruiker stelt de lijst zelf samen uit VM's van het product met dezelfde Tier en Omgeving. Een VM die niet past, wordt niet getoond en geweigerd (besluit 1.31); status `overschreven`; nieuwe VM's worden dan niet meer automatisch toegevoegd (melding VR-015).
 - **Herkomst:** v2 §3.5.
 
 #### DR-020 Database_naam
@@ -1277,7 +1283,7 @@ Voorbeelden gaan uit van product `ada`, kavel Algemeen, `Tenant_AP` 10000083 VGA
 - **Overschrijving:** alle drie toegestaan (Q-13). De AG blijft via haar afleidingssleutel (AR-9) gekoppeld aan de database waarvoor ze is aangemaakt; verdwijnt die database of de aanmaakvoorwaarde, dan geldt FR-030. Een overschreven Omgeving (O/T) of een Database die niet MSSQL/OLTP is of in een andere omgeving staat, geeft waarschuwing VR-012. Een niet-overschreven `AG_listener_naam` volgt de effectieve Omgeving (geen NC-07-variant voor O/T → leeg + bevinding Onvolledig).
 - **Herkomst:** v2 §3.7.
 
-> **Alles overschrijfbaar (Q-13, A-37).** Ook de velden die bepalen om welk object het gaat (Omgeving en Tier van een loadbalancer, Omgeving en Database van een AG, Omgeving en Databases van een InnoDB Cluster en Omgeving van een Kubernetes-record) zijn overschrijfbaar. De Omgeving van een database ligt vast (DR-021, FR-048). De identiteit van een afgeleid object ligt vast in de interne afleidingssleutel (AR-9); regelschendingen door overschrijven geven een waarschuwing (AR-10).
+> **Alles overschrijfbaar (Q-13, A-37).** Ook de velden die bepalen om welk object het gaat (Omgeving en Database van een AG, Omgeving en Databases van een InnoDB Cluster en Omgeving van een Kubernetes-record) zijn overschrijfbaar. De Omgeving van een database ligt vast (DR-021, FR-048), net als Omgeving en Tier van een loadbalancer (DR-016, FR-047). De identiteit van een afgeleid object ligt vast in de interne afleidingssleutel (AR-9); regelschendingen door overschrijven geven een waarschuwing (AR-10).
 
 #### DR-029 Cluster_members (AG en InnoDB Cluster)
 - **Invoer:** omgeving van het cluster; VM's gekoppeld aan het product, met Tier, OS en Omgeving.
@@ -1335,7 +1341,7 @@ Niveaus: **F** = Fout (technisch niet op te slaan), **O** = Onvolledig (blokkeer
 | VR-009 | Database_suffix voldoet aan `^[A-Z0-9]{1,20}$` (invoer wordt naar hoofdletters genormaliseerd). Bij het toevoegen heeft elke OLTP-database met hetzelfde RDBMS binnen het product een eigen suffix; één ervan mag zonder (besluit 1.27). | W; F als het suffix, of het ontbreken ervan, al in gebruik is | "Database_suffix bevat bij voorkeur alleen letters en cijfers (maximaal 20)." / "Er is al een OLTP-database zonder Database_suffix. Vul een Database_suffix in." | B-9, A-12, besluit 1.4, 1.27 |
 | VR-010 | Database_naam is uniek binnen product en omgeving. | F | "Database_naam {n} bestaat al in {omgeving}." | B-9, besluit 1.4 |
 | VR-011 | Database_server is een VM van het product, in dezelfde omgeving, met een OS passend bij het RDBMS en alias DBS (OLTP) of DBE (Rapportage). | F bij het kiezen van een server met een andere omgeving, OS of alias; W bij een ander product of een opgeslagen server | "Server {s} hoort niet bij dit product." / "Server {s} staat in {omgeving x}, de database in {omgeving y}." / "Server {s} past niet bij {RDBMS}/{rol} (verwacht alias {a} en OS {os})." | B-9, AR-10 |
-| VR-012 | Clusters en loadbalancers staan alleen in A en P; clusters alleen voor OLTP; MSSQL alleen in een AG, MySQL alleen in een InnoDB Cluster; een database hoort bij een cluster in dezelfde omgeving; loadbalancers alleen voor Tier FE/BE. De applicatie schendt dit zelf nooit; een schending kan alleen ontstaan door overschrijven. | W | "{object}: {regel} (handmatig overschreven)." bijv. "AG ADA_AG staat in Test; clusters horen alleen in Acceptatie en Productie (handmatig overschreven)." | B-9, B-8, AR-10 |
+| VR-012 | Clusters staan alleen in A en P; clusters alleen voor OLTP; MSSQL alleen in een AG, MySQL alleen in een InnoDB Cluster; een database hoort bij een cluster in dezelfde omgeving. Voor loadbalancers is geen controle nodig: hun Tier en Omgeving liggen vast (FR-047). De applicatie schendt dit zelf nooit; een schending kan alleen ontstaan door overschrijven. | W | "{object}: {regel} (handmatig overschreven)." bijv. "AG ADA_AG staat in Test; clusters horen alleen in Acceptatie en Productie (handmatig overschreven)." | B-9, B-8, AR-10 |
 | VR-013 | Een cluster heeft ten minste 2 Cluster_members. | W bij 1 lid, O bij 0 leden | "Cluster {c} heeft {n} databaseserver(s); hoge beschikbaarheid vraagt er minstens 2." | A-10 |
 | VR-014 | De waarde is een placeholder (RD-03 `is_placeholder`). | W | "URL_API_Server is nog niet bekend (placeholder)." | B-7 |
 | VR-015 | Een overschreven waarde, terwijl de afgeleide waarde sinds de overschrijving is veranderd. | W | "De afgeleide waarde zou nu {x} zijn (overschreven waarde: {y})." | P |
@@ -1346,7 +1352,7 @@ Niveaus: **F** = Fout (technisch niet op te slaan), **O** = Onvolledig (blokkeer
 | VR-020 | Het omgevingsdeel van Server_naam staat in de lijst omgevingen buiten de ISK van de NC-01-validatieregel (beginwaarden `B` en `OTA`), of de naam valt onder een naampatroon buiten de ISK (beginwaarde DEVO: `^MS-DEVO-(\d{3}\|U\d{2})$`). De VM wordt opgeslagen (besluit 1.5). | W | `B`: "Servers in het beheerdomein (omgevingsletter B) vallen buiten de ISK." `OTA`: "Servers met omgevingsdeel OTA horen normaal niet bij een product." DEVO: "DEVO-machines (ontwikkelwerkplekken) horen niet in een ISK." | B-3, v2 §3.3, Q-01, Q-10, Q-14 |
 | VR-021 | Een overschreven Database_naam eindigt niet op `_DEV`, `_TST`, `_ACC` of `_PRD`, of het einde past niet bij de omgeving van de database. | W | "Database_naam {n}: de omgeving is niet uit de naam af te leiden of past niet bij {omgeving}." | v2 §3.6 |
 | VR-022 | Authenticatiemiddel "Geen" wordt niet gecombineerd met andere authenticatiemiddelen. | W | "'Geen' is gekozen samen met andere authenticatiemiddelen." | A-40, besluit 1.4 |
-| VR-023 | Een overschreven gegenereerde naam (Database_naam, AG_naam, AG_listener_naam, LB_VIP_naam, Namespace) of een overschreven vaste waarde (Beheer van een loadbalancer) wijkt af van de conventie of regel in de regelset. | W | "{veld} {n} wijkt af van {NC-xx} (verwacht {v})." | P, besluit 1.4 (voorheen VR-010b) |
+| VR-023 | Een overschreven gegenereerde naam (Database_naam, AG_naam, AG_listener_naam, Namespace) wijkt af van de conventie in de regelset. | W | "{veld} {n} wijkt af van {NC-xx} (verwacht {v})." | P, besluit 1.4 (voorheen VR-010b) |
 | VR-024 | Endpoint_FE is handmatig gevuld bij Type RestAPI/SoapService of bij een backend-context. | W | "Endpoint_FE is ingevuld, terwijl {Type/context} normaal geen frontend heeft." | B-5, besluit 1.4 |
 | VR-025 | OS_versie hoort bij het OS van de VM (RD-07). | W | "OS_versie {v} hoort niet bij OS {os}." | v2 §3.3, besluit 1.5 |
 
@@ -2606,7 +2612,7 @@ Elke stap is een afgeronde, testbare eenheid die Claude Code één voor één ui
 | Q-10 | ~~Moet de applicatie het veld `Beheer` (Managed/Unmanaged) van een nieuwe VM vooraf invullen, of kiest de invoerder altijd zelf?~~ **Beantwoord 2026-12-21: niet vooraf invullen; de invoerder kiest zelf.** (Beheerservers komen in een ISK niet voor; omgevingsletter `B` geeft een waarschuwing, VR-020, besluit 1.5.) | Geen standaardwaarde; de invoerder kiest; verplicht voor definitief (FR-063). | v2 §3.3, RD-02 |
 | Q-11 | ~~Mag een wijziging van de API-URL in RD-03 doorwerken in bestaande ISK's (werkversies), of moet ook dit pas bij "Herberekenen"?~~ **Beantwoord 2026-12-21: direct doorwerken; gepubliceerde versies blijven ongewijzigd.** | Zoals A-14 en DR-032. | B-7 vs. P (referentiedata) |
 | Q-12 | ~~Moet er een veld bij of af in de lijst velden die gevuld moeten zijn voor een definitieve versie (FR-063)?~~ **Beantwoord 2026-12-21: nee, de lijst blijft zoals hij is.** | Zoals FR-063 (A-16). | P |
-| Q-13 | ~~Mogen structurele sleutelvelden (bijv. Omgeving van een AG) niet-overschrijfbaar zijn?~~ **Beantwoord 2026-12-21: alles moet handmatig overschrijfbaar zijn.** | Alles overschrijfbaar; identiteit via afleidingssleutel (AR-9); regelschendingen door overschrijven geven een waarschuwing (AR-10, A-37). Later vastgelegde uitzonderingen: wat een VM (besluit 1.13) of database (besluit 1.26) bepaalt, ligt na het opslaan vast. | P |
+| Q-13 | ~~Mogen structurele sleutelvelden (bijv. Omgeving van een AG) niet-overschrijfbaar zijn?~~ **Beantwoord 2026-12-21: alles moet handmatig overschrijfbaar zijn.** | Alles overschrijfbaar; identiteit via afleidingssleutel (AR-9); regelschendingen door overschrijven geven een waarschuwing (AR-10, A-37). Later vastgelegde uitzonderingen: wat een VM (besluit 1.13) of database (besluit 1.26) bepaalt, ligt na het opslaan vast; wat een loadbalancer bepaalt, ligt altijd vast (besluit 1.32). | P |
 | Q-14 | ~~Horen DEVO-machines (alias `DEV`) in een productISK? Zo ja: met welke Tier?~~ **Beantwoord 2026-12-21: DEVO-machines horen niet in een ISK.** | DEVO-namen geven een waarschuwing (VR-020, NC-01, A-41, besluit 1.5). | B-3 |
 | Q-15 | ~~De template kent kavel-letter `Q` (Kubernetes) en platforms `NS`/`PD`; NC-09 (`NS-ADA-P`) volgt de servernaamconventie niet. Moeten namespaces of pods ooit als VM/server-achtig object met NC-01-naam worden vastgelegd?~~ **Beantwoord 2026-12-21: nee; Namespace volgt alleen NC-09.** | Namespace volgt alleen NC-09 (DR-033). | B-3, NC-09 |
 
@@ -2639,7 +2645,7 @@ Elke kolom uit `ISK_data_v2.md` §3 → entiteit/veld in dit PRD → requirement
 | VM | DFW_tag | vm.dfw_tag | FR-044 | — (toekomstig) |
 | NAS (§3.4) | File_Share | file_share.file_share | FR-046 | — |
 | NAS | Omgeving | file_share_omgeving.omgeving | FR-046 | — |
-| Loadbalancer (§3.5) | LB_VIP_naam | loadbalancer.lb_vip_naam | FR-047 | DR-015, VR-023 |
+| Loadbalancer (§3.5) | LB_VIP_naam | loadbalancer.lb_vip_naam | FR-047 | DR-015 |
 | Loadbalancer | LB_VIP | loadbalancer.lb_vip | FR-047, FR-145 | — |
 | Loadbalancer | Type_LB | loadbalancer.type_lb_id | FR-047 | DR-017 |
 | Loadbalancer | Tier | loadbalancer.tier_id | FR-047 | DR-016 |

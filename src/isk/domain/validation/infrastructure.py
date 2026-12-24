@@ -3,9 +3,7 @@
 from collections.abc import Collection, Iterable
 
 from isk.domain.codes import (
-    LOADBALANCER_TIERS,
     OMGEVINGEN_AP,
-    Beheer,
     ClusterType,
     DatabaseRol,
     Omgeving,
@@ -97,42 +95,6 @@ def check_database_server(
                 f"Server {server.server_naam} past niet bij {rdbms.label}/{rol} "
                 f"(verwacht alias {alias} en OS {os_label}).",
                 "database_server",
-            )
-        )
-    return tuple(bevindingen)
-
-
-def check_loadbalancer_placement(
-    lb_vip_naam: str, tier: str | None, omgeving: Omgeving | None, refdata: ReferenceData
-) -> tuple[Bevinding, ...]:
-    """VR-012: loadbalancers alleen in A en P en alleen voor Tier FE/BE (B-8, AR-10).
-
-    Args:
-        lb_vip_naam: LB_VIP_naam (voor de melding).
-        tier: Effectieve Tier van de loadbalancer.
-        omgeving: Effectieve Omgeving van de loadbalancer.
-        refdata: Actuele referentiedata (labels).
-
-    Returns:
-        Nul of meer waarschuwingen.
-    """
-    bevindingen: list[Bevinding] = []
-    if omgeving is not None and omgeving not in OMGEVINGEN_AP:
-        bevindingen.append(
-            waarschuwing(
-                "VR-012",
-                f"Loadbalancer {lb_vip_naam} staat in {refdata.omgeving_label(omgeving)}; "
-                f"loadbalancers horen alleen in Acceptatie en Productie {_OVERSCHREVEN}.",
-                "omgeving",
-            )
-        )
-    if tier is not None and tier not in LOADBALANCER_TIERS:
-        bevindingen.append(
-            waarschuwing(
-                "VR-012",
-                f"Loadbalancer {lb_vip_naam} heeft Tier {tier}; loadbalancers zijn er alleen "
-                f"voor FE en BE {_OVERSCHREVEN}.",
-                "tier",
             )
         )
     return tuple(bevindingen)
@@ -293,17 +255,3 @@ def check_database_naam_omgeving(
         f"of past niet bij {refdata.omgeving_label(database.omgeving)}.",
         "database_naam",
     )
-
-
-def check_lb_beheer(beheer: str | None) -> Bevinding | None:
-    """VR-023: Beheer van een loadbalancer is overschreven naar iets anders dan Managed (DR-018).
-
-    Args:
-        beheer: Effectieve Beheer-code van de loadbalancer.
-
-    Returns:
-        Een waarschuwing, of None.
-    """
-    if beheer is None or beheer == Beheer.MANAGED:
-        return None
-    return waarschuwing("VR-023", "Loadbalancers zijn volgens ISK_data_v2 altijd Managed", "beheer")

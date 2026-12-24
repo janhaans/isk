@@ -181,10 +181,29 @@ def test_dr019_server_pool_toont_en_accepteert_alleen_passende_vms(
         wijzig_object(ada, invoerder, "tstada", r, server_pool=("MS-WEBP-A01", "MS-APPP-A01"))
     wijzig_object(ada, invoerder, "tstada", r, server_pool=("MS-WEBP-A01",))
     assert keuzes() == ["MS-WEBP-A01", "MS-WEBP-A02"]
-    # Na een andere Tier blijft een al gekozen VM zichtbaar, zodat zij uit te vinken is.
+
+
+def test_fr047_vaste_gegevens_van_een_loadbalancer(ada: Fabriek, invoerder: Actor) -> None:
+    vm(ada, invoerder, "tstada", "MS-WEBP-A01")
     r = lb(ada, "tstada", "tstada-productie-fe")
-    wijzig_object(ada, invoerder, "tstada", r, tier="BE")
-    assert keuzes() == ["MS-APPP-A01", "MS-WEBP-A01 (past niet)"]
+    doel = (r.obj.soort, r.id)
+    f = object_form(ada, invoerder, "tstada", doel)
+    assert dict(f.vast) == {
+        "LB_VIP_naam": "tstada-productie-fe",
+        "Type_LB": "F5",
+        "Tier": "FE",
+        "Omgeving": "Productie",
+        "Beheer": "Managed",
+    }
+    assert [v.naam for v in f.velden] == ["lb_vip", "server_poort", "server_pool"]
+    anders = {"lb_vip_naam": "x", "type_lb": "EDGE_DEZI", "tier": "BE", "omgeving": "A"}
+    anders |= {"beheer": "UNMANAGED", "server_poort": "80"}
+    wijzig_object(ada, invoerder, "tstada", r, **anders)
+    na = object_form(ada, invoerder, "tstada", doel)
+    assert na.vast == f.vast
+    assert lb(ada, "tstada", "tstada-productie-fe").labels["server_poort"].startswith("80")
+    with pytest.raises(ServiceError, match="Tier ligt vast"):
+        field_revert_preview(ada, invoerder, "tstada", doel, "tier")
 
 
 def test_vr018_loadbalancer_met_vip_blijft_en_is_op_te_ruimen(
@@ -352,7 +371,7 @@ def test_fr048_wat_een_database_bepaalt_ligt_vast(ada: Fabriek, invoerder: Actor
             versie_teller=teller(ada, "tstada"),
         ),
     ):
-        with pytest.raises(ServiceError, match="Database_naam van een opgeslagen database ligt"):
+        with pytest.raises(ServiceError, match="Database_naam ligt vast"):
             doe()
     with pytest.raises(NotFoundError):
         field_revert_preview(ada, invoerder, "tstada", ("database", r.id), "rdbms")

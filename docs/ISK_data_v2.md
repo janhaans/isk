@@ -11,7 +11,7 @@ Dit document beschrijft welke gegevens de ISK bevat, waar ze vandaan komen en ho
 1. **Eén ISK per product.** Elk product heeft precies één infrastamkaart. Wijzigingen in de tijd worden vastgelegd als versies van die ISK.
 2. **Desired en Live.** De ISK beschrijft vooral de gewenste toestand (*Desired*). Een klein deel beschrijft de operationele toestand (*Live*). De kolom **State** geeft aan welke van de twee het is.
 3. **Automatisch waar het kan.** Elk veld dat met een naamgevingsconventie of afleidingsregel kan worden bepaald, wordt automatisch ingevuld. Kan een veld maar gedeeltelijk worden bepaald, dan krijgt de gebruiker een voorstel.
-4. **Handmatig gaat altijd voor.** Elke automatisch ingevulde waarde kan handmatig worden gewijzigd. Een handmatig gewijzigde waarde wordt daarna **nooit meer automatisch overschreven**. Alleen de gebruiker kan haar terugzetten naar de automatische waarde. Uitzondering: wat een VM (§3.3) of database (§3.6) bepaalt, ligt na het opslaan vast. **Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer.** Wijkt invoer af van een conventie of regel in dit document, dan geeft de applicatie een waarschuwing en slaat zij de waarde op. Geweigerd wordt alleen een leeg verplicht veld, een Tier die niet bij de rol past en wat technisch niet op te slaan is (een dubbele naam, een waarde die niet in de referentiedata staat of te lang is).
+4. **Handmatig gaat altijd voor.** Elke automatisch ingevulde waarde kan handmatig worden gewijzigd. Een handmatig gewijzigde waarde wordt daarna **nooit meer automatisch overschreven**. Alleen de gebruiker kan haar terugzetten naar de automatische waarde. Uitzondering: wat een VM (§3.3) of database (§3.6) bepaalt, ligt na het opslaan vast, en wat een loadbalancer (§3.5) bepaalt, ligt altijd vast. **Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer.** Wijkt invoer af van een conventie of regel in dit document, dan geeft de applicatie een waarschuwing en slaat zij de waarde op. Geweigerd wordt alleen een leeg verplicht veld, een Tier die niet bij de rol past en wat technisch niet op te slaan is (een dubbele naam, een waarde die niet in de referentiedata staat of te lang is).
 5. **OTAP-spiegeling.** De infrastructuur van Ontwikkel, Test en Acceptatie is een afspiegeling van Productie. Uitzondering: **Ontwikkel en Test zijn altijd enkelvoudig uitgevoerd**, dus zonder loadbalancer en zonder databasecluster. In Acceptatie en Productie staan alleen OLTP-databases in een cluster.
 6. **Onbekend is leeg.** Is een gegeven (nog) onbekend, dan blijft het veld leeg.
 7. **Bronnen.** Veel gegevens komen uit het PSA (Project Start Architecture) en indirect uit Sparx EA. Voorlopig worden ze handmatig ingevoerd. Later kunnen ze worden ingelezen uit een export in CSV of JSON.
@@ -23,7 +23,7 @@ Dit document beschrijft welke gegevens de ISK bevat, waar ze vandaan komen en ho
 ### Invoer
 | Waarde | Betekenis |
 |-|-|
-| **Automatisch** | De applicatie vult het veld zelf in met een regel (zie kolom *Regel*). Handmatig wijzigen kan altijd, behalve bij gegevens van een VM of database die na het opslaan vastliggen (§3.3, §3.6). |
+| **Automatisch** | De applicatie vult het veld zelf in met een regel (zie kolom *Regel*). Handmatig wijzigen kan altijd, behalve bij gegevens van een VM, loadbalancer of database die vastliggen (§3.3, §3.5, §3.6). |
 | **Voorstel** | De applicatie vult een waarde in zodra de benodigde invoer bekend is. De gebruiker kan hem aanpassen. Na het opslaan wijzigt de waarde niet meer vanzelf. |
 | **Selectie** | Keuze uit een lijst (referentiedata, zie §4). *Enkel* = één keuze, *Meervoudig* = nul of meer keuzes. |
 | **Handmatig** | Vrije invoer, eventueel gecontroleerd tegen een conventie. |
@@ -113,6 +113,8 @@ Een product kan per omgeving 0 of meer File Shares mounten. Producten kunnen Fil
 ### 3.5 Loadbalancer
 
 **OTAP:** alleen A en P. Een loadbalancer-VIP is er alleen als het product in die omgeving FE- en/of BE-VM's heeft.
+
+LB_VIP_naam, Type_LB, Tier, Omgeving en Beheer liggen vast; zij volgen uit het product en zijn VM's. LB_VIP, Server_poort en Server_pool zijn te wijzigen.
 
 | Kolom | State | Bron | Invoer | Regel / validatie | Waarden |
 |-|-|-|-|-|-|

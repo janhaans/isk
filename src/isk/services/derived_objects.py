@@ -63,6 +63,7 @@ from isk.services.infra_forms import (
     InfraInvoer,
     changed_choices,
     choice_errors,
+    fixed_values,
     list_choice,
     list_choices,
     manual_choice,
@@ -170,6 +171,7 @@ class ObjectForm:
     soort: str
     id: int
     titel: str
+    vast: tuple[tuple[str, str], ...]
     velden: tuple[FormVeld, ...]
     bevindingen: tuple[Bevinding, ...]
     vervallen: bool
@@ -277,14 +279,13 @@ def loadbalancer_page(
 ) -> LoadbalancerPage:
     """S-03, tabblad Loadbalancers: de loadbalancers van één omgeving (FR-047, besluit 1.30).
 
-    Er zijn sub-tabbladen voor Acceptatie en Productie. Heeft de gebruiker de Omgeving van een
-    loadbalancer overschreven naar O of T (AR-10), dan komt die omgeving erbij; anders zou de
-    loadbalancer onvindbaar zijn.
+    Er zijn alleen sub-tabbladen voor Acceptatie en Productie: de Omgeving van een loadbalancer
+    ligt vast (besluit 1.32).
 
     Args:
         factory: Sessiefabriek.
         product_code: Het product.
-        omgeving: Het gevraagde sub-tabblad; bestaat dat niet, dan geldt het eerste.
+        omgeving: Het gevraagde sub-tabblad; O en T tonen Acceptatie.
 
     Returns:
         De pagina.
@@ -293,16 +294,15 @@ def loadbalancer_page(
         NotFoundError: als het product niet bestaat.
     """
     alles = infra_page(factory, product_code)
-    per_omgeving: dict[Omgeving, list[InfraRow]] = {o: [] for o in Omgeving}
+    per_omgeving: dict[Omgeving, list[InfraRow]] = {o: [] for o in sorted(OMGEVINGEN_AP)}
     for rij in alles.loadbalancers:
         per_omgeving[omgeving_code(rij.obj.omgeving)].append(rij)
-    getoond = [o for o in Omgeving if o in OMGEVINGEN_AP or per_omgeving[o]]
-    gekozen = omgeving if omgeving in getoond else getoond[0]
+    gekozen = omgeving if omgeving in per_omgeving else Omgeving.A
     return LoadbalancerPage(
         product_code=alles.product_code,
         productnaam=alles.productnaam,
         omgeving=gekozen,
-        aantallen={o.value: len(per_omgeving[o]) for o in getoond},
+        aantallen={o.value: len(rijen) for o, rijen in per_omgeving.items()},
         rijen=tuple(per_omgeving[gekozen]),
     )
 
@@ -421,7 +421,9 @@ def object_form(
         check = infra_check(context, infra.state, infra.basis)
         huidig = invoer or _current_input(obj, infra)
         namen = (*list(obj.velden)[:1], *obj.invoervelden, *list(obj.velden)[1:])
-        velden = [_form_field(context, infra, obj, naam, huidig) for naam in namen]
+        velden = [
+            _form_field(context, infra, obj, naam, huidig) for naam in namen if naam not in obj.vast
+        ]
         if not isinstance(obj, LoadbalancerState):
             velden.append(_database_field(obj, infra, huidig))
         # Lijsten staan onderaan, over de volle breedte.
@@ -432,6 +434,7 @@ def object_form(
             soort=obj.soort,
             id=infra.row_id(obj),
             titel=object_title(obj, infra.basis),
+            vast=fixed_values(obj, check),
             velden=tuple(velden),
             bevindingen=check.findings()[(obj.soort, obj.sleutel)],
             vervallen=obj.sleutel in obsolete_keys(infra.state, infra.basis),
@@ -444,7 +447,7 @@ def object_form(
 def _object_errors(
     context: InfraContext, infra: ProductInfra, obj: AfgeleidObject, invoer: InfraInvoer
 ) -> list[Bevinding]:
-    labels = {**obj.invoervelden, **obj.velden}
+    labels = {v: n for v, n in {**obj.invoervelden, **obj.velden}.items() if v not in obj.vast}
     fouten = [*choice_errors(context.refs, labels, invoer, obj), *text_errors(labels, invoer)]
     eigen = {vm.server_naam for vm in infra.basis.vms}
     for veld in LIJSTVELDEN:
@@ -500,6 +503,7 @@ def _apply(infra: ProductInfra, obj: AfgeleidObject, invoer: InfraInvoer) -> Inf
         if veld in LIJSTVELDEN
         else invoer.get(veld)
         for veld in obj.velden
+        if veld not in obj.vast
     }
     nieuw = with_fields(
         apply_choices(obj, keuzes), {veld: invoer.get(veld) for veld in obj.invoervelden}
@@ -636,8 +640,8 @@ def _remove(state: InfraState, obj: AfgeleidObject) -> InfraState:
 def _reverted(infra: ProductInfra, obj: Onderdeel, veld: str) -> InfraState:
     if veld not in obj.velden:
         raise NotFoundError("Dit veld heeft geen afgeleide waarde.")
-    if isinstance(obj, DatabaseState) and veld in obj.vast:
-        raise ServiceError(f"{obj.velden[veld]} van een opgeslagen database ligt vast.")
+    if veld in obj.vast:
+        raise ServiceError(f"{obj.velden[veld]} ligt vast.")
     if getattr(obj, veld).status is not VeldStatusCode.OVERSCHREVEN:
         raise ServiceError(f"{obj.velden[veld]} is al automatisch.")
     nieuw = derive_infrastructure(revert_field(infra.state, obj, veld), infra.basis)

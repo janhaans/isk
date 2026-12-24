@@ -178,6 +178,8 @@ class LoadbalancerState:
         "server_pool": "Server_pool",
     }
     invoervelden: ClassVar[Mapping[str, str]] = {"lb_vip": "LB_VIP"}
+    vast: ClassVar[tuple[str, ...]] = ("lb_vip_naam", "type_lb", "tier", "omgeving", "beheer")
+    """FR-047, besluit 1.32: deze velden volgen altijd uit het product en zijn VM's."""
 
     sleutel: str
     lb_vip: str | None = None
@@ -208,6 +210,7 @@ class AvailabilityGroupState:
         "cluster_members": "Cluster_members",
     }
     invoervelden: ClassVar[Mapping[str, str]] = {"ag_listener_vip": "AG_listener_VIP"}
+    vast: ClassVar[tuple[str, ...]] = ()
     cluster_type: ClassVar[ClusterType] = ClusterType.AG
 
     sleutel: str
@@ -234,6 +237,7 @@ class InnodbClusterState:
         "cluster_members": "Cluster_members",
     }
     invoervelden: ClassVar[Mapping[str, str]] = {}
+    vast: ClassVar[tuple[str, ...]] = ()
     cluster_type: ClassVar[ClusterType] = ClusterType.INNODB
 
     sleutel: str

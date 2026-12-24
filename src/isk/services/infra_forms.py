@@ -11,13 +11,13 @@ from isk.domain.codes import Omgeving, VeldStatusCode
 from isk.domain.infra_state import Lijst, Onderdeel
 from isk.domain.overrides import Veld
 from isk.domain.validation.findings import Bevinding, fout
+from isk.domain.validation.infra_findings import InfraCheck
 from isk.persistence.repositories.vm import VmRefs
 from isk.services.choices import Keuze, item_label
 
 MAX_LENGTE = {
     "database_suffix": 20,
     **{f"database_naam_{omgeving}": 128 for omgeving in Omgeving},
-    "lb_vip_naam": 100,
     "lb_vip": 45,
     "ag_naam": 128,
     "ag_listener_naam": 128,
@@ -25,7 +25,7 @@ MAX_LENGTE = {
     "ag_listener_poort": 5,
 }
 """Vrije tekstvelden met hun kolomlengte (§6.3.6 t/m §6.3.8)."""
-KLEINE_LETTERS = frozenset({"lb_vip_naam", "lb_vip"})
+KLEINE_LETTERS = frozenset({"lb_vip"})
 MAX_POORT = 65535
 BIJ_RDBMS = frozenset({"rdbms_versie", "rdbms_licentie"})
 """FR-056: lijsten die alleen waarden van het gekozen RDBMS tonen."""
@@ -169,6 +169,20 @@ def fit_to_rdbms(refs: VmRefs, invoer: InfraInvoer) -> InfraInvoer:
 def _stored_code(oud: Onderdeel | None, veld: str) -> object:
     waarde = getattr(oud, veld, None)
     return waarde.waarde if isinstance(waarde, Veld) else waarde
+
+
+def fixed_values(obj: Onderdeel, check: InfraCheck) -> tuple[tuple[str, str], ...]:
+    """FR-047, FR-048: de gegevens die vastliggen, als tekst.
+
+    Args:
+        obj: Het opgeslagen object.
+        check: De controle van het product, voor de leesbare waarden.
+
+    Returns:
+        Per vast veld de v2-naam en de waarde.
+    """
+    labels = {**obj.invoervelden, **obj.velden}
+    return tuple((labels[veld], check.text(veld, _stored_code(obj, veld))) for veld in obj.vast)
 
 
 def choice_errors(

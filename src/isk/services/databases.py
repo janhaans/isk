@@ -70,6 +70,7 @@ from isk.services.infra_forms import (
     changed_choices,
     choice_errors,
     fit_to_rdbms,
+    fixed_values,
     list_choice,
     list_choices,
     manual_choice,
@@ -561,16 +562,6 @@ def _name_fields(draft: _Draft, invoer: InfraInvoer) -> tuple[FormVeld, ...]:
     return tuple(velden)
 
 
-def _fixed_values(oud: DatabaseState, check: InfraCheck) -> tuple[tuple[str, str], ...]:
-    """FR-048: de gegevens die na het opslaan vastliggen, als tekst."""
-
-    def tekst(veld: str) -> str:
-        waarde = getattr(oud, veld)
-        return check.text(veld, waarde.waarde if isinstance(waarde, Veld) else waarde)
-
-    return tuple((LABELS[veld], tekst(veld)) for veld in oud.vast)
-
-
 def _with_reverts(velden: Iterable[FormVeld], oud: DatabaseState | None) -> tuple[FormVeld, ...]:
     """FR-027: een opgeslagen handmatige waarde is terug te zetten."""
     if oud is None:
@@ -641,7 +632,7 @@ def database_form(
             product_code=infra.product.product_code,
             versie_teller=infra.product.versie_teller,
             database_id=database_id,
-            vast=_fixed_values(oud, infra_check(context, infra.state, infra.basis)) if oud else (),
+            vast=fixed_values(oud, infra_check(context, infra.state, infra.basis)) if oud else (),
             kader=() if oud else _frame(context.refs, invoer, draft),
             velden=_with_reverts(velden, oud),
             namen=_name_fields(draft, invoer) if draft and oud is None else (),

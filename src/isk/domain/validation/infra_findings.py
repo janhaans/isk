@@ -36,8 +36,6 @@ from isk.domain.validation.infrastructure import (
     check_database_naam_omgeving,
     check_database_naam_unique,
     check_database_server,
-    check_lb_beheer,
-    check_loadbalancer_placement,
     check_server_pool,
 )
 from isk.domain.validation.rules import (
@@ -47,8 +45,8 @@ from isk.domain.validation.rules import (
     check_required,
 )
 
-GEGENEREERDE_NAMEN = frozenset({"database_naam", "lb_vip_naam", "ag_naam", "ag_listener_naam"})
-"""VR-023: namen volgens NC-04 t/m NC-07."""
+GEGENEREERDE_NAMEN = frozenset({"database_naam", "ag_naam", "ag_listener_naam"})
+"""VR-023: namen volgens NC-05 t/m NC-07 die kunnen afwijken."""
 
 type Sleutel = tuple[str, str]
 """Soort en sleutel van een object."""
@@ -194,13 +192,9 @@ class InfraCheck:
             yield onvolledig("VR-016", "Database_server ontbreekt.", "database_server")
 
     def _loadbalancer(self, lb: LoadbalancerState) -> Iterable[Bevinding | None]:
-        refdata = self.basis.refdata
-        omgeving = omgeving_code(lb.omgeving)
-        yield from check_loadbalancer_placement(lb.naam, lb.tier.waarde, omgeving, refdata)
         yield check_server_pool(lb.naam, list(self._vms(lb.server_pool.waarde)))
-        yield check_lb_beheer(lb.beheer.waarde)
         if lb.type_lb.waarde is None:
-            yield check_type_lb(self.basis.tenant_ap, refdata)
+            yield check_type_lb(self.basis.tenant_ap, self.basis.refdata)
         yield check_ip("LB_VIP", lb.lb_vip)
 
     def _vms(self, namen: tuple[str, ...] | None) -> Iterable[Vm]:

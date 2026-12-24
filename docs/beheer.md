@@ -72,6 +72,7 @@ uv run isk seed         # beginwaarden uit PRD §8 toevoegen
 - **Naam van een Rapportage-database:** `ADA_REPORTING_PRD`, met suffix `ADA_REPORTING_LOG_PRD`. Een product dat vóór migratie `0006` al een Rapportage-database had, houdt de oude naamgeving.
 - **Vanzelf:** AG's, InnoDB Clusters en loadbalancers zijn niet zelf toe te voegen. Ze ontstaan in Acceptatie en Productie door een OLTP-database of een VM met Tier FE of BE, en verdwijnen als die er niet meer is. Bestaande producten krijgen hun loadbalancers bij de eerstvolgende wijziging van een VM of van Product_code, Kavel of Tenant_AP.
 - **Blijft staan:** heeft zo'n onderdeel handmatige gegevens (bijv. een VIP), dan blijft het staan met een waarschuwing en een link "Verwijderen".
+- **Loadbalancer wijzigen:** alleen LB_VIP, Server_poort en Server_pool. LB_VIP_naam, Type_LB, Tier, Omgeving en Beheer liggen vast en volgen uit Product_code, Tenant_AP en de VM's.
 - **Database_server:** is er precies één passende server, dan is die ingevuld. Zijn er meer, dan moet de gebruiker kiezen. Is er geen, dan is de database niet toe te voegen: voeg eerst de VM toe.
 - **Tweede OLTP-database:** Database_suffix is dan verplicht, omdat de namen van de Availability Group en listener daaruit volgen.
 - **Wijzigen en verwijderen:** naam, omgeving, rol, suffix en RDBMS van een database liggen vast; versie, licentie, Beheer en server zijn per omgeving te wijzigen. Verwijderen geldt voor alle vier de omgevingen.

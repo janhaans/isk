@@ -1,4 +1,4 @@
-"""VR-010 t/m VR-014, VR-017, VR-021 en VR-023 (Beheer LB) (PRD §7.3)."""
+"""VR-010 t/m VR-014, VR-017 en VR-021 (PRD §7.3)."""
 
 import pytest
 
@@ -13,8 +13,6 @@ from isk.domain.validation.infrastructure import (
     check_database_naam_omgeving,
     check_database_naam_unique,
     check_database_server,
-    check_lb_beheer,
-    check_loadbalancer_placement,
     check_placeholder,
     check_server_pool,
 )
@@ -68,20 +66,6 @@ def test_vr011_server_in_andere_omgeving_en_verkeerd_type_geeft_waarschuwingen(
         "Server LX-DBEA-A01 past niet bij MSSQL/OLTP (verwacht alias DBS en OS Windows).",
     ]
     assert {b.niveau for b in bevindingen} == {Niveau.WAARSCHUWING}
-
-
-def test_vr012_loadbalancer_in_ap_met_fe_be_is_goed(refdata: ReferenceData) -> None:
-    assert check_loadbalancer_placement("ada-productie-fe", "FE", Omgeving.P, refdata) == ()
-
-
-def test_vr012_overschreven_loadbalancer_in_test_met_tier_db(refdata: ReferenceData) -> None:
-    bevindingen = check_loadbalancer_placement("ada-x", "DB", Omgeving.T, refdata)
-    assert [b.melding for b in bevindingen] == [
-        "Loadbalancer ada-x staat in Test; loadbalancers horen alleen in Acceptatie en "
-        "Productie (handmatig overschreven).",
-        "Loadbalancer ada-x heeft Tier DB; loadbalancers zijn er alleen voor FE en BE "
-        "(handmatig overschreven).",
-    ]
 
 
 def test_vr012_cluster_volgens_de_regels_geeft_geen_bevinding(refdata: ReferenceData) -> None:
@@ -186,11 +170,3 @@ def test_vr021_overschreven_naam_past_niet_bij_omgeving(
         f"Database_naam {naam}: de omgeving is niet uit de naam af te leiden of past niet bij "
         "Acceptatie."
     )
-
-
-def test_vr023_beheer_loadbalancer_anders_dan_managed() -> None:
-    assert check_lb_beheer("MANAGED") is None
-    assert check_lb_beheer(None) is None
-    bevinding = check_lb_beheer("UNMANAGED")
-    assert bevinding is not None
-    assert bevinding.melding == "Loadbalancers zijn volgens ISK_data_v2 altijd Managed"
