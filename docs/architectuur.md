@@ -120,6 +120,7 @@ Rollen worden twee keer gecontroleerd: de route weigert met HTTP 403 (`requires_
 | `services/infra_aggregate.py` | `load_product_infra`, `save_infrastructure` (verschil wegschrijven met audit), `recompute_infrastructure` en `release_vm`; aangeroepen vanuit VM's, delen, product wijzigen en product verwijderen |
 | `services/databases.py` | Databases toevoegen (altijd in vier omgevingen, met de servers per omgeving), wijzigen en verwijderen (FR-048 t/m FR-050) |
 | `services/derived_objects.py` | De tabbladen, en loadbalancers en clusters wijzigen, terugzetten en opruimen; terugzetten geldt ook voor databases |
+| `services/tables.py` | Verdeelt de rijen van VM's en Loadbalancers over een tabel per Tier (S-03) |
 | `services/infra_forms.py` | `FormVeld`: één opbouw en één sjabloon (`_velden.html`) voor alle formulieren; controle van invoer (AR-10) |
 | `web/blueprints/databases.py`, `derived_objects.py` | De tabbladen Databases & clusters en Loadbalancers |
 

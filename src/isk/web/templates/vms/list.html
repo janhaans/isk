@@ -12,20 +12,21 @@
   <a class="knop secundair" href="{{ url_for('vms.link', product_code=pagina.product_code, omgeving_tab=pagina.omgeving.value) }}">Bestaande VM koppelen</a>
 </div>
 {% endif %}
-{% if pagina.rijen %}
+{% for t in pagina.tabellen %}
+<h2>{{ t.titel }}</h2>
 <div class="tabel"><table class="compact">
-  <caption class="visueel-verborgen">VM's in omgeving {{ pagina.omgeving.value }}</caption>
+  <caption class="visueel-verborgen">{{ t.titel }}: VM's in omgeving {{ pagina.omgeving.value }}</caption>
   <thead><tr>
-    <th scope="col">Server_naam</th><th scope="col">Omgeving</th><th scope="col">Tier</th><th scope="col">Beheer</th><th scope="col">OS</th>
+    <th scope="col">Server_naam</th><th scope="col">Omgeving</th><th scope="col">Beheer</th><th scope="col">OS</th>
     <th scope="col">OS_versie</th><th scope="col">AD_domain</th><th scope="col">Tenant</th>
     <th scope="col">Tier_block_storage</th><th scope="col">VLAN</th><th scope="col">IP</th><th scope="col">Gedeeld</th>
     {% if mag_wijzigen %}<th scope="col">Acties</th>{% endif %}
   </tr></thead>
   <tbody>
-    {% for r in pagina.rijen %}
+    {% for r in t.rijen %}
     <tr>
       <th scope="row">{{ r.state.naam }}{{ let_op(r.bevindingen) }}</th>
-      {% for veld in ('omgeving', 'tier', 'beheer', 'os', 'os_versie', 'ad_domain', 'tenant', 'tier_block_storage') %}
+      {% for veld in ('omgeving', 'beheer', 'os', 'os_versie', 'ad_domain', 'tenant', 'tier_block_storage') %}
       <td>{{ r.labels[veld] }}</td>
       {% endfor %}
       <td>{{ r.state.vlan or '' }}</td>
@@ -39,8 +40,8 @@
     {% endfor %}
   </tbody>
 </table></div>
-{{ rij_bevindingen(pagina.rijen) }}
 {% else %}
 <p>Er zijn nog geen VM's in deze omgeving.</p>
-{% endif %}
+{% endfor %}
+{{ rij_bevindingen(pagina.rijen) }}
 {% endblock %}

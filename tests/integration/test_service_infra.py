@@ -164,6 +164,29 @@ def test_us0304_loadbalancer_ontstaat_en_volgt_de_vms(ada: Fabriek, invoerder: A
     assert lb_namen(ada, "tstada") == []
 
 
+def test_dr019_server_pool_toont_en_accepteert_alleen_passende_vms(
+    ada: Fabriek, invoerder: Actor
+) -> None:
+    for naam in ("MS-WEBP-A01", "MS-WEBP-A02", "MS-WEBA-A01", "MS-APPP-A01", "MS-DBSP-A91"):
+        vm(ada, invoerder, "tstada", naam)
+
+    def keuzes() -> list[str]:
+        r = lb(ada, "tstada", "tstada-productie-fe")
+        velden = object_form(ada, invoerder, "tstada", (r.obj.soort, r.id)).velden
+        return [k.label for k in next(v for v in velden if v.naam == "server_pool").keuzes]
+
+    assert keuzes() == ["MS-WEBP-A01", "MS-WEBP-A02"]
+    r = lb(ada, "tstada", "tstada-productie-fe")
+    with pytest.raises(ValidationFailedError, match="MS-APPP-A01 past niet bij deze loadbalancer"):
+        wijzig_object(ada, invoerder, "tstada", r, server_pool=("MS-WEBP-A01", "MS-APPP-A01"))
+    wijzig_object(ada, invoerder, "tstada", r, server_pool=("MS-WEBP-A01",))
+    assert keuzes() == ["MS-WEBP-A01", "MS-WEBP-A02"]
+    # Na een andere Tier blijft een al gekozen VM zichtbaar, zodat zij uit te vinken is.
+    r = lb(ada, "tstada", "tstada-productie-fe")
+    wijzig_object(ada, invoerder, "tstada", r, tier="BE")
+    assert keuzes() == ["MS-APPP-A01", "MS-WEBP-A01 (past niet)"]
+
+
 def test_vr018_loadbalancer_met_vip_blijft_en_is_op_te_ruimen(
     ada: Fabriek, invoerder: Actor
 ) -> None:

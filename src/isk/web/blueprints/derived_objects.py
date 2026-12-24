@@ -14,7 +14,7 @@ from isk.domain.validation.findings import Bevinding
 from isk.services.derived_objects import (
     delete_object,
     field_revert_preview,
-    infra_page,
+    loadbalancer_page,
     object_form,
     revert_object_field,
     update_object,
@@ -29,21 +29,16 @@ LIJSTVELDEN = ("server_pool", "cluster_members", "databases")
 SOORTEN = "any(loadbalancer, availability_group, innodb_cluster)"
 
 
-def _omgeving(soort: str) -> str | None:
-    """De omgeving waar de gebruiker vandaan kwam; het tabblad Loadbalancers kent er geen."""
-    return None if soort == "loadbalancer" else omgeving_tab().value
-
-
 def _tab_url(product_code: str, soort: str) -> str:
-    if soort == "loadbalancer":
-        return url_for("derived_objects.loadbalancers", product_code=product_code)
-    return url_for("databases.index", product_code=product_code, omgeving_tab=_omgeving(soort))
+    """Het tabblad, met de omgeving waar de gebruiker vandaan kwam."""
+    eindpunt = "derived_objects.loadbalancers" if soort == "loadbalancer" else "databases.index"
+    return url_for(eindpunt, product_code=product_code, omgeving_tab=omgeving_tab().value)
 
 
 @bp.get("/loadbalancers")
 @requires_role(Rol.LEZER)
 def loadbalancers(product_code: str) -> str:
-    """S-03, tabblad Loadbalancers (FR-047).
+    """S-03, tabblad Loadbalancers, met een sub-tabblad per omgeving (FR-047).
 
     Args:
         product_code: Het product.
@@ -51,7 +46,7 @@ def loadbalancers(product_code: str) -> str:
     Returns:
         De pagina.
     """
-    pagina = infra_page(sessions(), product_code)
+    pagina = loadbalancer_page(sessions(), product_code, omgeving_tab())
     return render_template("loadbalancers/list.html", pagina=pagina)
 
 
@@ -69,7 +64,7 @@ def _render_form(
         fouten=fouten,
         rood=marked_fields(fouten),
         terug=_tab_url(product_code, formulier.soort),
-        omgeving_tab=_omgeving(formulier.soort),
+        omgeving_tab=omgeving_tab().value,
         **context,
     )
 

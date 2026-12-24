@@ -1,12 +1,20 @@
-{# FR-042, FR-046: een bestaand object met de ingevoerde naam meteen koppelen. De knop hoort bij
-   een eigen formulier: zo slaat Enter in het invoerformulier nog steeds op. #}
-{% macro koppel_voorstel(b, soort, product_code, anders) %}
+{# FR-042, FR-046: er is al een object met de ingevoerde naam. Hoort het bij een ander product, dan
+   is het meteen te koppelen. De knop hoort bij een eigen formulier: zo slaat Enter in het
+   invoerformulier nog steeds op. `overzicht`: webadres van de lijst waar het object in staat. #}
+{% macro koppel_voorstel(b, soort, product_code, anders, overzicht) %}
 <section class="melding" id="koppelvoorstel" aria-labelledby="koppelvoorstel-kop">
+  {% if b.gekoppeld %}
+  {% set andere = b.producten | reject('equalto', product_code) | list %}
+  <h2 id="koppelvoorstel-kop">{{ b.naam }} hoort al bij {{ product_code }}</h2>
+  <p>Deze {{ soort.label }} staat al in omgeving {{ b.omgevingen | join(', ') }} van {{ product_code }}{% if andere %} en wordt ook gebruikt door {{ andere | join(', ') }}{% endif %}. Je hoeft hem niet opnieuw toe te voegen.</p>
+  <p><a href="{{ overzicht }}">Naar het overzicht</a></p>
+  {% else %}
   <h2 id="koppelvoorstel-kop">{{ b.naam }} bestaat al</h2>
   <p>Deze {{ soort.label }} staat in omgeving {{ b.omgevingen | join(', ') }} en wordt gebruikt door {{ b.producten | join(', ') }}.</p>
   <p>Gebruikt {{ product_code }} dezelfde {{ soort.label }}? Koppel hem dan; je hoeft verder niets in te vullen.</p>
   <p><button type="submit" form="koppelformulier" name="object_id" value="{{ b.id }}">{{ b.naam }} koppelen aan {{ product_code }}</button></p>
-  <p>Is het een andere {{ soort.label }}? {{ anders }}</p>
+  {% endif %}
+  <p>{{ 'Wil je een andere ' ~ soort.label ~ ' toevoegen?' if b.gekoppeld else 'Is het een andere ' ~ soort.label ~ '?' }} {{ anders }}</p>
 </section>
 {% endmacro %}
 

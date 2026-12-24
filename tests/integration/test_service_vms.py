@@ -95,12 +95,14 @@ def test_fr040_dr005_bezet_volgnummer_wordt_geweigerd(seeded: Fabriek, invoerder
     maak(seeded, invoerder, ADA)
     vm(seeded, invoerder, "tstada", "MS-APPP-A01")
     formulier = vm_form(seeded, invoerder, "tstada", _nieuw("01"))
-    (bevinding,) = (b for b in formulier.bevindingen if b.niveau is Niveau.FOUT)
-    assert "Volgnummer is niet vrij: Server_naam MS-APPP-A01 bestaat al" in bevinding.melding
-    assert "Eerstvolgende vrije nummer: 02" in bevinding.melding
-    assert formulier.bestaand is None  # al van dit product: er valt niets te koppelen
-    with pytest.raises(ValidationFailedError, match="niet vrij"):
+    assert formulier.bevindingen == ()
+    assert formulier.bestaand is not None
+    assert formulier.bestaand.gekoppeld  # al van dit product: er valt niets te koppelen
+    with pytest.raises(ValidationFailedError, match="niet vrij") as exc:
         add_vm(seeded, invoerder, "tstada", _nieuw("01"), versie_teller=2)
+    melding = exc.value.bevindingen[0].melding
+    assert "Volgnummer is niet vrij: Server_naam MS-APPP-A01 bestaat al" in melding
+    assert "Eerstvolgende vrije nummer: 02" in melding
     assert vm_namen(seeded) == {"MS-APPP-A01"}
     add_vm(seeded, invoerder, "tstada", _nieuw("02"), versie_teller=2)
     andere_tier = vm_form(seeded, invoerder, "tstada", _nieuw("01", "FE"))
@@ -118,6 +120,7 @@ def test_fr042_bestaande_vm_van_ander_product_is_te_koppelen_vanuit_toevoegen(
     assert formulier.bevindingen == ()  # nog geen fout: het kan dezelfde VM zijn
     bestaand = formulier.bestaand
     assert bestaand is not None
+    assert not bestaand.gekoppeld
     assert (bestaand.id, bestaand.naam) == (vm_id, "MS-APPP-A01")
     assert (bestaand.producten, bestaand.omgevingen) == (("tstdel",), ("P",))
     with pytest.raises(ValidationFailedError, match="bestaat al"):  # geen tweede VM met die naam
@@ -125,7 +128,9 @@ def test_fr042_bestaande_vm_van_ander_product_is_te_koppelen_vanuit_toevoegen(
     link_object(seeded, invoerder, VM_SOORT, "tstada", bestaand.id, versie_teller=1)
     assert rij(seeded, "tstada", "P", "MS-APPP-A01").producten == ("tstada", "tstdel")
     assert vm_namen(seeded) == {"MS-APPP-A01"}
-    assert vm_form(seeded, invoerder, "tstada", invoer).bestaand is None
+    daarna = vm_form(seeded, invoerder, "tstada", invoer).bestaand
+    assert daarna is not None
+    assert daarna.gekoppeld
 
 
 @pytest.mark.parametrize("nummer", ["0", "100", "A1"])

@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from isk.domain.codes import DatabaseRol, Omgeving, Rol, VeldStatusCode
+from isk.domain.codes import OMGEVINGEN_AP, DatabaseRol, Omgeving, Rol, VeldStatusCode
 from isk.domain.derivation.cluster import derive_cluster_members
 from isk.domain.derivation.loadbalancer import derive_server_pool
 from isk.domain.infra_state import (
@@ -69,6 +69,7 @@ from isk.services.infra_forms import (
     reference_choices,
     text_errors,
 )
+from isk.services.tables import TierTable, tables_per_tier
 from isk.services.vm_aggregate import VmContext
 
 LIJSTVELDEN = ("server_pool", "cluster_members")
@@ -99,10 +100,11 @@ class InfraRow:
 
 @dataclass(frozen=True)
 class InfraPage:
-    """De tabbladen "Databases & clusters" en "Loadbalancers".
+    """De databases, clusters en loadbalancers van een product (S-03).
 
-    `omgeving` is het gekozen sub-tabblad, of None voor alle omgevingen. Loadbalancers staan altijd
-    bij elkaar. `aantallen` is het aantal databases per omgeving.
+    `omgeving` is het sub-tabblad van Databases & clusters, of None voor alle omgevingen. De
+    loadbalancers staan er altijd allemaal in; zie `loadbalancer_page` voor hun tabblad.
+    `aantallen` is het aantal databases per omgeving.
     """
 
     product_code: str
@@ -136,6 +138,27 @@ class InfraPage:
     def rijen(self) -> tuple[InfraRow, ...]:
         """De objecten van het tabblad Databases & clusters."""
         return (*self.databases, *self.availability_groups, *self.innodb_clusters)
+
+
+@dataclass(frozen=True)
+class LoadbalancerPage:
+    """Het tabblad Loadbalancers van één omgeving (S-03, besluit 1.30)."""
+
+    product_code: str
+    productnaam: str
+    omgeving: Omgeving
+    aantallen: Mapping[str, int]
+    rijen: tuple[InfraRow, ...]
+
+    @property
+    def tabellen(self) -> tuple[TierTable[InfraRow], ...]:
+        """De loadbalancers in een tabel per Tier."""
+        return tables_per_tier(self.rijen, _row_tier)
+
+
+def _row_tier(rij: InfraRow) -> tuple[str | None, str]:
+    code = rij.obj.tier.waarde if isinstance(rij.obj, LoadbalancerState) else None
+    return code, rij.labels["tier"]
 
 
 @dataclass(frozen=True)
@@ -249,6 +272,41 @@ def infra_page(
     )
 
 
+def loadbalancer_page(
+    factory: sessionmaker[Session], product_code: str, omgeving: Omgeving
+) -> LoadbalancerPage:
+    """S-03, tabblad Loadbalancers: de loadbalancers van één omgeving (FR-047, besluit 1.30).
+
+    Er zijn sub-tabbladen voor Acceptatie en Productie. Heeft de gebruiker de Omgeving van een
+    loadbalancer overschreven naar O of T (AR-10), dan komt die omgeving erbij; anders zou de
+    loadbalancer onvindbaar zijn.
+
+    Args:
+        factory: Sessiefabriek.
+        product_code: Het product.
+        omgeving: Het gevraagde sub-tabblad; bestaat dat niet, dan geldt het eerste.
+
+    Returns:
+        De pagina.
+
+    Raises:
+        NotFoundError: als het product niet bestaat.
+    """
+    alles = infra_page(factory, product_code)
+    per_omgeving: dict[Omgeving, list[InfraRow]] = {o: [] for o in Omgeving}
+    for rij in alles.loadbalancers:
+        per_omgeving[omgeving_code(rij.obj.omgeving)].append(rij)
+    getoond = [o for o in Omgeving if o in OMGEVINGEN_AP or per_omgeving[o]]
+    gekozen = omgeving if omgeving in getoond else getoond[0]
+    return LoadbalancerPage(
+        product_code=alles.product_code,
+        productnaam=alles.productnaam,
+        omgeving=gekozen,
+        aantallen={o.value: len(per_omgeving[o]) for o in getoond},
+        rijen=tuple(per_omgeving[gekozen]),
+    )
+
+
 def _row_order(obj: Onderdeel) -> tuple[str, int, str]:
     """Dezelfde database of AG staat bij elkaar, in de volgorde O, T, A, P."""
     naam = (obj.database_suffix or "") if isinstance(obj, DatabaseState) else obj.naam
@@ -317,10 +375,8 @@ def _form_field(
     terug = isinstance(veld, Veld) and veld.status is VeldStatusCode.OVERSCHREVEN
     if naam in LIJSTVELDEN:
         aangevinkt = invoer.lijsten.get(naam, ())
-        # Een cluster toont alleen databaseservers die passen (besluit 1.23).
-        eigen = infra.basis.vms if isinstance(obj, LoadbalancerState) else ()
-        overig = (*(vm.server_naam for vm in eigen), *aangevinkt)
-        keuzes = list_choices(_fitting_vms(obj, infra), overig)
+        # Alleen VM's die passen, plus wat al gekozen was (besluiten 1.23 en 1.31).
+        keuzes = list_choices(_fitting_vms(obj, infra), aangevinkt)
         return FormVeld(naam, label, "lijst", aangevinkt, keuzes, terugzetten=terug)
     auto = veld.afgeleide_waarde if isinstance(veld, Veld) else None
     labels = context.refs.labels().get(naam, {})
@@ -397,14 +453,25 @@ def _object_errors(
             namen = ", ".join(sorted(onbekend))
             melding = f"{labels[veld]}: {namen} hoort niet bij dit product."
             fouten.append(fout("AR-10", melding, veld))
+    fouten += _unfit_errors(infra, obj, invoer, eigen)
     if not isinstance(obj, LoadbalancerState):
-        leden = set(invoer.lijsten.get("cluster_members", ())) & eigen
-        ongeschikt = leden - {*_fitting_vms(obj, infra), *(obj.cluster_members.waarde or ())}
-        if ongeschikt:
-            melding = f"{', '.join(sorted(ongeschikt))} past niet bij dit cluster."
-            fouten.append(fout("VR-011", melding, "cluster_members"))
         fouten += _database_errors(infra, obj, invoer)
     return fouten
+
+
+def _unfit_errors(
+    infra: ProductInfra, obj: AfgeleidObject, invoer: InfraInvoer, eigen: set[str]
+) -> list[Bevinding]:
+    """DR-019, VR-011: een VM die niet past, is niet te kiezen; een al gekozen VM mag blijven."""
+    if isinstance(obj, LoadbalancerState):
+        veld, huidig, regel, doel = "server_pool", obj.server_pool, "DR-019", "deze loadbalancer"
+    else:
+        veld, huidig, regel, doel = "cluster_members", obj.cluster_members, "VR-011", "dit cluster"
+    gekozen = set(invoer.lijsten.get(veld, ())) & eigen
+    ongeschikt = gekozen - {*_fitting_vms(obj, infra), *(huidig.waarde or ())}
+    if not ongeschikt:
+        return []
+    return [fout(regel, f"{', '.join(sorted(ongeschikt))} past niet bij {doel}.", veld)]
 
 
 def _chosen_databases(obj: AfgeleidObject, invoer: InfraInvoer) -> tuple[str, ...]:

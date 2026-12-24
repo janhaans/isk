@@ -1,16 +1,18 @@
 {% extends "base.html" %}
-{% from "_product.html" import tabs, rij_bevindingen %}
+{% from "_product.html" import tabs, omgeving_tabs, rij_bevindingen %}
 {% from "derived_objects/_tabel.html" import tabel %}
 {% block title %}{{ pagina.product_code }} – Loadbalancers{% endblock %}
 {% block content %}
 <h1>{{ pagina.product_code }} — {{ pagina.productnaam }}</h1>
 {{ tabs(pagina.product_code, 'loadbalancers') }}
-{% if pagina.loadbalancers %}
-{{ tabel(pagina, pagina.loadbalancers, 'Loadbalancers',
-         [('lb_vip_naam', 'LB_VIP_naam'), ('lb_vip', 'LB_VIP'), ('omgeving', 'Omgeving'), ('tier', 'Tier'), ('type_lb', 'Type_LB'), ('beheer', 'Beheer'), ('server_poort', 'Server_poort'), ('server_pool', 'Server_pool')],
+{{ omgeving_tabs(pagina, 'derived_objects.loadbalancers') }}
+{% for t in pagina.tabellen %}
+<h2>{{ t.titel }}</h2>
+{{ tabel(pagina, t.rijen, t.titel ~ ': loadbalancers',
+         [('lb_vip_naam', 'LB_VIP_naam'), ('lb_vip', 'LB_VIP'), ('omgeving', 'Omgeving'), ('type_lb', 'Type_LB'), ('beheer', 'Beheer'), ('server_poort', 'Server_poort'), ('server_pool', 'Server_pool')],
          none, g.actor.has_role(rollen.INVOERDER)) }}
-{{ rij_bevindingen(pagina.loadbalancers) }}
 {% else %}
-<p>Er zijn geen loadbalancers. Ze ontstaan vanzelf zodra het product in Acceptatie of Productie een VM met Tier FE of BE heeft.</p>
-{% endif %}
+<p>Er zijn geen loadbalancers in deze omgeving. Ze ontstaan vanzelf zodra het product hier een VM met Tier FE of BE heeft.</p>
+{% endfor %}
+{{ rij_bevindingen(pagina.rijen) }}
 {% endblock %}

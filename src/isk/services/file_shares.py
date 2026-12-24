@@ -27,7 +27,7 @@ from isk.services.aggregate import (
 from isk.services.audit import AuditDoel, AuditWriter
 from isk.services.context import Actor, require_role
 from isk.services.errors import NotFoundError, ValidationFailedError
-from isk.services.sharing import Gevonden, environments, link_doel, linkable_object, linked_object
+from isk.services.sharing import Gevonden, environments, existing_object, link_doel, linked_object
 
 MAX_FILE_SHARE = 260
 
@@ -115,7 +115,7 @@ def get_file_share(
 def existing_file_share(
     factory: sessionmaker[Session], product_code: str, naam: str
 ) -> Gevonden | None:
-    """FR-042, FR-046: zoek de File Share van een ander product die al zo heet.
+    """FR-042, FR-046: zoek de File Share die al zo heet.
 
     Args:
         factory: Sessiefabriek.
@@ -123,10 +123,10 @@ def existing_file_share(
         naam: De ingevoerde File_Share.
 
     Returns:
-        De File Share om te koppelen, of None.
+        De File Share, of None als de naam vrij is.
     """
     with factory() as session:
-        return linkable_object(
+        return existing_object(
             session, FILE_SHARE, find_product(session, product_code), naam.strip()
         )
 

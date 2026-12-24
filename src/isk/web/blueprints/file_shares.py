@@ -81,16 +81,18 @@ def _save(product_code: str, object_id: int | None) -> Response | str:
                 factory, actor, product_code, object_id, invoer, versie_teller=teller
             )
     except ValidationFailedError as exc:
-        nieuw = object_id is None
+        bestaand = None
+        if object_id is None:
+            bestaand = existing_file_share(factory, product_code, invoer.file_share)
+        # FR-042: bestaat de naam al, dan legt het formulier uit wat er kan, zonder foutmelding.
+        fouten = () if bestaand else exc.bevindingen
         return _form(
             product_code,
             invoer,
             object_id,
             versie_teller=teller,
-            bevindingen=exc.bevindingen,
-            bestaand=existing_file_share(factory, product_code, invoer.file_share)
-            if nieuw
-            else None,
+            bevindingen=fouten,
+            bestaand=bestaand,
         )
     flash(f"File Share {naam} is opgeslagen.", "succes")
     return redirect(_tab_url(product_code))

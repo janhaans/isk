@@ -83,6 +83,8 @@ def _render_form(
     formulier = vm_form(sessions(), current_actor(), product_code, invoer, vm_id)
     if refused_before() and not fouten:
         fouten = formulier.ontbreekt
+    if formulier.bestaand:
+        fouten = ()  # FR-042: het formulier legt uit wat er kan; dat is geen fout van de gebruiker.
     rood = marked_fields((*fouten, *formulier.bevindingen))
     return render_template(
         "vms/form.html", f=formulier, soort=VM_SOORT, fouten=fouten, rood=rood, **context

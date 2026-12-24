@@ -20,6 +20,9 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 ### Gewijzigd — Stap 1.5
 
+- Bij het wijzigen van een loadbalancer toont Server_pool alleen VM's met dezelfde Tier en Omgeving; andere VM's zijn niet te kiezen (DR-019, FR-056, PRD 1.31).
+- Tabblad VM's: binnen elke omgeving een tabel per Tier. Tabblad Loadbalancers: sub-tabbladen A en P, met een tabel per Tier (S-03, PRD 1.30).
+- Bestaat een VM of File Share al bij het toevoegen, dan legt het formulier uit wat er kan (koppelen, of: hoort al bij dit product) in plaats van een foutmelding, ook na "Opslaan" (FR-042, FR-046, PRD 1.29).
 - Database_suffix is verplicht bij een tweede OLTP-database met hetzelfde RDBMS, ook bij een zelf ingevulde naam; zo krijgen twee AG's nooit dezelfde naam (VR-009, PRD 1.27).
 - Database_naam, Omgeving, Database_rol, Database_suffix en RDBMS van een opgeslagen database liggen vast; het wijzigformulier toont ze als tekst (FR-048, PRD 1.26).
 - Een databasenaam die van de conventie afwijkt, is bij het toevoegen per omgeving in te vullen (DR-020, PRD 1.26).
@@ -39,7 +42,7 @@ Alle noemenswaardige wijzigingen in dit project staan in dit bestand. Het formaa
 
 1. `uv run isk db upgrade`, `uv run isk serve --dev`, aanmelden als beheerder, product `tstada` (Algemeen, 10000083 VGA) aanmaken.
 2. VM's toevoegen: `MS-DBSO-A91`, `MS-DBST-A91`, `MS-DBSA-A91`, `MS-DBSA-A92`, `MS-DBSP-A91`, `MS-DBSP-A92`, `MS-WEBP-A91`, `MS-WEBP-A92`.
-3. "Loadbalancers" → `tstada-productie-fe` met beide WEB-servers. "Wijzigen" → LB_VIP `192.0.2.10` → Opslaan.
+3. "Loadbalancers" → sub-tabblad P → `tstada-productie-fe` met beide WEB-servers. "Wijzigen" → Server_pool toont alleen die twee VM's → LB_VIP `192.0.2.10` → Opslaan.
 4. "Databases & clusters" → "+ Database toevoegen (O, T, A en P)": OLTP, MSSQL, 2022 → onder "Servers per omgeving" zijn de servers al gekozen → Opslaan. Elk sub-tabblad O, T, A en P toont één database: `TSTADA_DEV`, `_TST`, `_ACC` en `_PRD`. In A en P staat ook AG `TSTADA_AG` met `TSTADA_AGLA` en `TSTADA_AGLP`.
 5. Nogmaals een database toevoegen zonder suffix → geweigerd, ook met eigen namen: vul een Database_suffix in. Met suffix `REPORT` lukt het. Kies daarna Rapportage → de melding noemt de ontbrekende rapportage-databaseserver; voeg `MS-DBEO-A91`, `MS-DBET-A91`, `MS-DBEA-A91` en `MS-DBEP-A91` toe → zonder suffix ontstaan `TSTADA_REPORTING_DEV` t/m `_PRD`.
 6. `MS-WEBP-A91` en `MS-WEBP-A92` verwijderen → de loadbalancer blijft staan met een waarschuwing, omdat LB_VIP is ingevuld → "Verwijderen".

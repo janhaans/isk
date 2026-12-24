@@ -265,7 +265,7 @@ def test_fr042_vm_met_database_toont_uitleg_in_plaats_van_een_knop(
 def test_us0304_loadbalancer_aanvullen_en_opruimen(
     client: FlaskClient, ada: Fabriek, invoerder: Actor
 ) -> None:
-    lbs = f"{BASIS}/loadbalancers"
+    lbs = f"{BASIS}/loadbalancers?omgeving_tab=P"
     assert "geen loadbalancers" in _haal(client, lbs)
     vm(ada, invoerder, "tstada", "MS-WEBP-A01")
     assert "tstada-productie-fe" in _haal(client, lbs)
@@ -275,7 +275,7 @@ def test_us0304_loadbalancer_aanvullen_en_opruimen(
     assert re.search(r'name="server_pool" value="MS-WEBP-A01" checked', formulier)
     geweigerd = _tekst(_post(client, ada, pad, type_lb="ONBEKEND", server_pool="MS-WEBP-A01"))
     assert "bestaat niet of is gedeactiveerd" in geweigerd
-    antwoord = _post(client, ada, pad, lb_vip="192.0.2.10")
+    antwoord = _post(client, ada, f"{pad}?omgeving_tab=P", lb_vip="192.0.2.10")
     assert antwoord.headers["Location"] == lbs
     tabel = _haal(client, lbs)
     assert "192.0.2.10" in tabel
@@ -397,3 +397,37 @@ def test_vr009_suffix_is_niet_optioneel_bij_een_tweede_oltp_database(
     suffix = re.search(r'<input id="database_suffix".*?>', geweigerd, re.DOTALL)
     assert suffix
     assert 'aria-invalid="true"' in suffix[0]
+
+
+def test_s03_loadbalancers_per_omgeving_en_tier(
+    client: FlaskClient, ada: Fabriek, invoerder: Actor
+) -> None:
+    basis = f"{BASIS}/loadbalancers"
+
+    def tabbladen(tekst: str) -> list[tuple[bool, str]]:
+        gevonden = re.findall(r'<a( aria-current="page")? href="[^"]+">([OTAP] \(\d\))</a>', tekst)
+        return [(bool(actief), naam) for actief, naam in gevonden]
+
+    leeg = _haal(client, basis)  # zonder keuze opent Acceptatie: O en T hebben er geen
+    assert tabbladen(leeg) == [(True, "A (0)"), (False, "P (0)")]
+    assert "geen loadbalancers in deze omgeving" in leeg
+    for naam in ("MS-APPP-A01", "MS-WEBP-A01", "MS-WEBA-A01"):
+        vm(ada, invoerder, "tstada", naam)
+    productie = _haal(client, f"{basis}?omgeving_tab=P")
+    assert tabbladen(productie) == [(False, "A (1)"), (True, "P (2)")]
+    assert re.findall(r"<h2>(.*?)</h2>", productie) == ["Tier FE", "Tier BE"]
+    assert re.findall(r'<th scope="row">([\w-]+)', productie) == [
+        "tstada-productie-fe",
+        "tstada-productie-be",
+    ]
+    assert '<th scope="col">Tier</th>' not in productie
+    links = re.findall(r'href="([^"]+/wijzigen[^"]*)"', productie)
+    assert len(links) == 2
+    assert all(link.endswith("?omgeving_tab=P") for link in links)
+    # AR-10: een naar Test overschreven loadbalancer blijft te vinden.
+    lb_id = lb(ada, "tstada", "tstada-acceptatie-fe").id
+    pad = f"{BASIS}/loadbalancer/{lb_id}/wijzigen?omgeving_tab=A"
+    assert _post(client, ada, pad, omgeving="T", server_pool="MS-WEBA-A01").status_code == 302
+    test = _haal(client, f"{basis}?omgeving_tab=T")
+    assert tabbladen(test) == [(True, "T (1)"), (False, "A (0)"), (False, "P (2)")]
+    assert "tstada-acceptatie-fe" in test

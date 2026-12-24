@@ -9,7 +9,7 @@
 {% endfor %}
 {% with kop='Opslaan is niet gelukt' %}{% include "_bevindingen.html" %}{% endwith %}
 {% if bestaand %}
-{{ koppel_voorstel(bestaand, soort, pagina.product_code, 'Kies dan een andere naam.') }}
+{{ koppel_voorstel(bestaand, soort, pagina.product_code, 'Kies dan een andere naam.', url_for('file_shares.index', product_code=pagina.product_code)) }}
 {{ koppel_formulier(url_for('file_shares.link', product_code=pagina.product_code), versie_teller) }}
 {% endif %}
 <form method="post" class="formulier" novalidate>

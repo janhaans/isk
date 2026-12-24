@@ -4,7 +4,7 @@ FR-042, FR-046, FR-102, FR-103, A-06. Ontkoppelen en "Product verwijderen" gebru
 functie `release_object`.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -41,12 +41,16 @@ ZOEK_LIMIET = 50
 
 @dataclass(frozen=True)
 class Gevonden:
-    """Een bestaande VM of File Share die te koppelen is of net gekoppeld is (FR-042)."""
+    """Een bestaande VM of File Share (FR-042).
+
+    `gekoppeld` is True als het object al bij het product hoort; dan valt er niets te koppelen.
+    """
 
     id: int
     naam: str
     producten: tuple[str, ...]
     omgevingen: tuple[str, ...]
+    gekoppeld: bool = False
 
 
 @dataclass(frozen=True)
@@ -258,8 +262,8 @@ def _found(session: Session, soort: Soort, objecten: list[GedeeldObject]) -> tup
     )
 
 
-def linkable_object(session: Session, soort: Soort, product: Product, naam: str) -> Gevonden | None:
-    """FR-042: zoek het bestaande object met precies deze naam, om het te koppelen.
+def existing_object(session: Session, soort: Soort, product: Product, naam: str) -> Gevonden | None:
+    """FR-042: zoek het bestaande object met precies deze naam.
 
     Args:
         session: Open sessie.
@@ -268,12 +272,13 @@ def linkable_object(session: Session, soort: Soort, product: Product, naam: str)
         naam: De naam die de gebruiker wil toevoegen.
 
     Returns:
-        Het object, of None als de naam vrij is of het object al aan het product is gekoppeld.
+        Het object, met of het al aan het product is gekoppeld; None als de naam vrij is.
     """
     obj = repo.find_by_name(session, soort, naam) if naam else None
-    if obj is None or repo.is_linked(session, soort, product.id, obj.id):
+    if obj is None:
         return None
-    return _found(session, soort, [obj])[0]
+    gekoppeld = repo.is_linked(session, soort, product.id, obj.id)
+    return replace(_found(session, soort, [obj])[0], gekoppeld=gekoppeld)
 
 
 def search_objects(

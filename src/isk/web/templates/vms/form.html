@@ -51,7 +51,8 @@
   </fieldset>
   {% if f.bestaand %}
   {{ koppel_voorstel(f.bestaand, soort, f.product_code,
-                     ('Kies dan een ander volgnummer; ' ~ f.opbouw.vrij_volgnummer ~ ' is vrij.') if f.opbouw.vrij_volgnummer and not f.invoer.server_naam else 'Kies dan een andere naam.') }}
+                     ('Kies dan een ander volgnummer; ' ~ f.opbouw.vrij_volgnummer ~ ' is vrij.') if f.opbouw.vrij_volgnummer and not f.invoer.server_naam else 'Kies dan een andere naam.',
+                     url_for('vms.index', product_code=f.product_code, omgeving_tab=f.bestaand.omgevingen[0])) }}
   {% endif %}
   {% with bevindingen=f.bevindingen, kop='Controle van deze VM' %}{% include "_bevindingen.html" %}{% endwith %}
   {% if f.naam and not f.bevindingen and not f.bestaand %}<p class="uitleg">✓ De naam voldoet aan de naamgevingsconventie.</p>{% endif %}

@@ -85,8 +85,10 @@ def test_us0202_naam_samenstellen_en_opslaan(client: FlaskClient) -> None:
         assert tekst not in tabel
     keuze["versie_teller"] = 2
     bezet = _tekst(_post(client, f"{VMS}/nieuw", actie="opslaan", server_naam="", **keuze))
-    assert "Opslaan is niet gelukt" in bezet
-    assert "Volgnummer is niet vrij" in bezet
+    assert "MS-APPP-A01 hoort al bij tstada" in bezet
+    assert "wordt ook gebruikt door" not in bezet
+    assert "02 is vrij" in bezet
+    assert "Opslaan is niet gelukt" not in bezet
 
 
 def test_dr005_getypte_naam_vult_het_volgnummer_in(client: FlaskClient) -> None:
@@ -205,7 +207,7 @@ def test_us0204_overschrijven_en_terugzetten_via_schermen(
     )
     tabel = _tekst(client.get(f"{VMS}?omgeving_tab=P"))
     assert "<td>Tier2</td>" in tabel
-    assert "<td>BE</td>" in tabel  # Tier ligt vast
+    assert "<h2>Tier BE</h2>" in tabel  # Tier ligt vast
     pad = f"{VMS}/{vm_id}/terugzetten"
     assert "terugzetten" not in tabel
     formulier = _tekst(client.get(f"{VMS}/{vm_id}/wijzigen"))
@@ -256,7 +258,9 @@ def test_fr042_koppelen_vanuit_vm_toevoegen(client: FlaskClient, seeded: Fabriek
     assert ">Fout<" not in bezet
     assert "voldoet aan de naamgevingsconventie" not in bezet
     geweigerd = _tekst(_post(client, f"{VMS}/nieuw", actie="opslaan", volgnummer="01", **keuze))
-    assert "Opslaan is niet gelukt" in geweigerd
+    assert "Opslaan is niet gelukt" not in geweigerd
+    assert ">Fout<" not in geweigerd
+    assert "aria-invalid" not in geweigerd
     assert knop in geweigerd
     # Ook vanaf een ander tabblad opent daarna de omgeving waarin de VM staat.
     antwoord = _post(client, f"{VMS}/koppelen", object_id=vm_id, versie_teller=1, omgeving_tab="P")
@@ -264,6 +268,16 @@ def test_fr042_koppelen_vanuit_vm_toevoegen(client: FlaskClient, seeded: Fabriek
     tabel = _tekst(client.get(antwoord.location))
     assert "VM MS-WEBO-A01 is gekoppeld en staat in omgeving O." in tabel
     assert "tstada, tstdel" in tabel
+    # Nu hoort de VM ook bij dit product: dat staat er, zonder knop en zonder fout.
+    stand = {**keuze, "versie_teller": teller(seeded, "tstada")}
+    for actie in ("verversen", "opslaan"):
+        al = _tekst(_post(client, f"{VMS}/nieuw", actie=actie, volgnummer="01", **stand))
+        assert "MS-WEBO-A01 hoort al bij tstada" in al
+        assert "en wordt ook gebruikt door tstdel." in al
+        assert "02 is vrij" in al
+        assert f'href="{VMS}?omgeving_tab=O">Naar het overzicht' in al
+        assert knop not in al
+        assert ">Fout<" not in al
 
 
 def test_fr046_koppelen_vanuit_file_share_toevoegen(client: FlaskClient, seeded: Fabriek) -> None:
@@ -274,8 +288,9 @@ def test_fr046_koppelen_vanuit_file_share_toevoegen(client: FlaskClient, seeded:
     assert "in omgeving O, P en wordt gebruikt door tstdel" in pagina
     _post(client, f"{SHARES}/koppelen", object_id=share_id, versie_teller=1)
     pagina = _tekst(_post(client, f"{SHARES}/nieuw", versie_teller=2, **invoer))
-    assert "bestaat al." in pagina
-    assert 'id="koppelvoorstel"' not in pagina
+    assert "hoort al bij tstada" in pagina
+    assert "Opslaan is niet gelukt" not in pagina
+    assert f'name="object_id" value="{share_id}"' not in pagina
 
 
 def test_fr042_knop_heet_verwijderen_of_ontkoppelen_naar_wat_er_gebeurt(
@@ -388,3 +403,21 @@ def test_fr027_tenant_ot_terugzetten_via_scherm(client: FlaskClient) -> None:
     assert "10000067 O/T" in _tekst(client.get(f"{pad}/terugzetten?veld=tenant_ot"))
     _post(client, f"{pad}/terugzetten", veld="tenant_ot", versie_teller=2)
     assert "Tenant_OT is teruggezet." in _tekst(client.get(pad))
+
+
+def test_s03_vms_in_een_tabel_per_tier(client: FlaskClient, seeded: Fabriek) -> None:
+    actor = make_actor(seeded, Rol.INVOERDER)
+    for naam in ("MS-DBSP-A01", "MS-APPP-A02", "MS-APPP-A01", "MS-WEBP-A01", "MS-WEBO-A01"):
+        vm(seeded, actor, "tstada", naam)
+    pagina = _tekst(client.get(f"{VMS}?omgeving_tab=P"))
+    delen = re.split(r"<h2>(Tier \w+)</h2>", pagina)[1:]
+    tabellen = {
+        titel: re.findall(r'<th scope="row">([\w-]+)', tekst)
+        for titel, tekst in zip(delen[::2], delen[1::2], strict=True)
+    }
+    assert list(tabellen.items()) == [
+        ("Tier FE", ["MS-WEBP-A01"]),
+        ("Tier BE", ["MS-APPP-A01", "MS-APPP-A02"]),
+        ("Tier DB", ["MS-DBSP-A01"]),
+    ]
+    assert '<th scope="col">Tier</th>' not in pagina

@@ -72,7 +72,7 @@ Deze regels lopen door het hele PRD; wie ze mist, bouwt het verkeerd.
 
 - **Afgeleide waarden worden opgeslagen** in de kolom van het veld zelf; of een waarde afgeleid of overschreven is, staat in de tabel `veldstatus` (ADR-006). Herberekening gebeurt in dezelfde transactie als de wijziging (AR-1).
 - **Alles is handmatig overschrijfbaar** (Q-13). Een overschreven veld wordt nooit automatisch aangepast; terugzetten is een aparte actie (AR-3, AR-4). Afgeleide objecten (loadbalancer, AG, InnoDB Cluster, Kubernetes-record) worden herkend aan hun interne `afleidingssleutel`, niet aan hun velden (AR-9).
-- **Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer** (AR-10, besluit 1.5). Wijkt handmatige invoer af van een conventie, keuzelijstfilter of regel, dan geeft dat een **waarschuwing**, geen fout. Dat geldt ook voor beheerservers (`B`), `OTA` en DEVO-machines (VR-020). Keuzelijsten tonen eerst wat past en daarna de rest; uitzondering: `OS_versie` toont alleen versies van het OS, en `RDBMS_versie` en `RDBMS_licentie` alleen waarden van het RDBMS (FR-056, besluit 1.6). Databaseservers zijn ook een uitzondering: alleen servers waar de database op mag staan, zijn te zien en te kiezen (`DBS` voor OLTP, `DBE` voor Rapportage; VR-011, besluit 1.23). Een **fout** (opslaan geweigerd) alleen bij een leeg verplicht veld (FR-063, besluit 1.15), een Tier die niet bij de rol past (VR-005) en invoer die technisch niet op te slaan is:
+- **Handmatig moet alles ingevuld kunnen worden, zonder restricties; dat geldt voor alle invoer** (AR-10, besluit 1.5). Wijkt handmatige invoer af van een conventie, keuzelijstfilter of regel, dan geeft dat een **waarschuwing**, geen fout. Dat geldt ook voor beheerservers (`B`), `OTA` en DEVO-machines (VR-020). Keuzelijsten tonen eerst wat past en daarna de rest; uitzondering: `OS_versie` toont alleen versies van het OS, en `RDBMS_versie` en `RDBMS_licentie` alleen waarden van het RDBMS (FR-056, besluit 1.6). Databaseservers zijn ook een uitzondering: alleen servers waar de database op mag staan, zijn te zien en te kiezen (`DBS` voor OLTP, `DBE` voor Rapportage; VR-011, besluit 1.23). Hetzelfde geldt voor de `Server_pool` van een loadbalancer: alleen VM's met dezelfde Tier en Omgeving (DR-019, besluit 1.31). Een **fout** (opslaan geweigerd) alleen bij een leeg verplicht veld (FR-063, besluit 1.15), een Tier die niet bij de rol past (VR-005) en invoer die technisch niet op te slaan is:
   - dubbele namen (Product_code, Server_naam, File_Share, Database_naam binnen product en omgeving, één database per AG);
   - een Database_suffix (of het ontbreken ervan) die al bij een andere OLTP-database met hetzelfde RDBMS hoort (VR-009, besluit 1.27);
   - een verwijzing naar iets dat niet bestaat of is gedeactiveerd, of naar een cluster van een ander product;
@@ -133,6 +133,8 @@ Deze regels lopen door het hele PRD; wie ze mist, bouwt het verkeerd.
 
 | Bestand | Bijwerken |
 |-|-|
+| `docs/PRD.md` | Bij elk besluit: nieuwe versie met wijzigingentabel, en de geraakte eisen zelf |
+| `docs/ISK_data_v2.md` | Als een besluit een veld, regel of conventie daarin raakt |
 | `README.md` | Bij elke stap waarin doel, installatie, starten, tests of mappenstructuur verandert |
 | `docs/architectuur.md` | Bij een architectuurwijziging |
 | `docs/datamodel.md` | Bij elke migratie (verschillen t.o.v. het PRD motiveren) |

@@ -238,11 +238,11 @@ def list_choice(veld: Veld[Lijst], gekozen: Lijst) -> Lijst | None:
 
 
 def list_choices(passend: Collection[str], overig: Iterable[str]) -> tuple[Keuze, ...]:
-    """AR-10: VM's van het product, eerst wat volgens de regels past.
+    """FR-056: de VM's die passen, plus al gekozen VM's die niet (meer) passen.
 
     Args:
         passend: Server_namen die passen.
-        overig: De andere Server_namen.
+        overig: De al gekozen Server_namen.
 
     Returns:
         De keuzes.

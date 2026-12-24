@@ -88,7 +88,7 @@ Een product heeft per omgeving 0 of meer VM's. Producten kunnen VM's delen. Een 
 
 | Kolom | State | Bron | Invoer | Regel / validatie | Waarden |
 |-|-|-|-|-|-|
-| Server_naam | D | PSA | Voorstel | NC-01. De applicatie stelt de naam samen uit OS (Windows → `MS`, Ubuntu → `LX`), rol (volgt uit de Tier), omgeving, kavel en volgnummer. De gebruiker vult het volgnummer zelf in; een nummer dat niet vrij is, wordt geweigerd. Is de naam van een VM van een ander product, dan kan die VM worden gekoppeld. Een afwijkende naam geeft een waarschuwing. Na het opslaan liggen Server_naam, OS, rol, Tier en Omgeving vast; de overige gegevens blijven te wijzigen. Beheerservers (omgevingsletter `B`), `OTA`-servers en DEVO-machines (`MS-DEVO-…`) komen bij producten normaal niet voor; handmatig toevoegen kan en geeft een waarschuwing. | bijv. `MS-APPP-A01` |
+| Server_naam | D | PSA | Voorstel | NC-01. De applicatie stelt de naam samen uit OS (Windows → `MS`, Ubuntu → `LX`), rol (volgt uit de Tier), omgeving, kavel en volgnummer. De gebruiker vult het volgnummer zelf in; een tweede VM met dezelfde naam kan niet. Is de naam van een VM van een ander product, dan kan die VM worden gekoppeld; hoort de VM al bij dit product, dan meldt de applicatie dat. Een afwijkende naam geeft een waarschuwing. Na het opslaan liggen Server_naam, OS, rol, Tier en Omgeving vast; de overige gegevens blijven te wijzigen. Beheerservers (omgevingsletter `B`), `OTA`-servers en DEVO-machines (`MS-DEVO-…`) komen bij producten normaal niet voor; handmatig toevoegen kan en geeft een waarschuwing. | bijv. `MS-APPP-A01` |
 | Tier | D | | Automatisch | Uit het ALIAS-deel van Server_naam (RD-06). Bij een nieuwe VM kiest de gebruiker de Tier; de rol volgt daaruit en is geen invoerveld | FE \| BE \| DB \| Reporting \| Batch |
 | Omgeving | D | | Automatisch | Uit het OMGEVING-deel van Server_naam | O \| T \| A \| P |
 | Tenant | D | | Automatisch | Tenant_AP of Tenant_OT van de producten op de VM, afhankelijk van de omgeving. Een VM staat in één tenant; producten op dezelfde VM staan dus in dezelfde tenant | RD-02 |
@@ -122,7 +122,7 @@ Een product kan per omgeving 0 of meer File Shares mounten. Producten kunnen Fil
 | Tier | D | | Automatisch | Uit LB_VIP_naam | FE \| BE |
 | Omgeving | D | | Automatisch | Uit LB_VIP_naam | A \| P |
 | Beheer | D | | Automatisch | Altijd Managed | Managed |
-| Server_pool | D | | Automatisch | Alle VM's van het product met dezelfde Tier en omgeving | lijst van Server_naam |
+| Server_pool | D | | Automatisch | Alle VM's van het product met dezelfde Tier en omgeving. De gebruiker kan er zelf uit kiezen | lijst van Server_naam |
 | Server_poort | D | | Automatisch | Standaard 443 | 80 (HTTP) \| 443 (HTTPS) |
 
 ### 3.6 Database

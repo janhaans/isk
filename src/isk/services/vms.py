@@ -57,7 +57,8 @@ from isk.services.choices import Keuze, item_label, to_choices
 from isk.services.context import Actor, require_role
 from isk.services.errors import NotFoundError, ServiceError, ValidationFailedError
 from isk.services.infra_aggregate import InfraContext, recompute_infrastructure
-from isk.services.sharing import Gevonden, link_doel, linkable_object, linked_object
+from isk.services.sharing import Gevonden, existing_object, link_doel, linked_object
+from isk.services.tables import TierTable, tables_per_tier
 from isk.services.vm_aggregate import VmContext, store_vm, vm_findings
 
 MAX_LENGTE = {"server_naam": 30, "vlan": 100, "ad_domain": 255}
@@ -131,6 +132,11 @@ class VmPage:
     aantallen: Mapping[str, int]
     rijen: tuple[VmRow, ...]
 
+    @property
+    def tabellen(self) -> tuple[TierTable[VmRow], ...]:
+        """De VM's in een tabel per Tier (S-03, besluit 1.30)."""
+        return tables_per_tier(self.rijen, lambda r: (r.state.tier.waarde, r.labels["tier"]))
+
 
 @dataclass(frozen=True)
 class VmForm:
@@ -142,7 +148,8 @@ class VmForm:
     `ontbreekt` zijn de verplichte velden die nog leeg zijn (FR-063). `vast` zijn de velden van
     een opgeslagen VM die niet meer te wijzigen zijn (FR-040); `terug_te_zetten` die met een
     opgeslagen handmatige waarde (FR-027).
-    `bestaand` is de VM van een ander product die al zo heet en gekoppeld kan worden (FR-042).
+    `bestaand` is de VM die al zo heet: van een ander product, dus te koppelen, of al van dit
+    product (FR-042).
     """
 
     product_code: str
@@ -592,7 +599,7 @@ def vm_form(
         if invoer.os_versie not in {k.code for k in keuzelijsten["os_versie"]}:
             # De eerder gekozen versie past niet meer bij het OS: opnieuw kiezen.
             invoer, state = replace(invoer, os_versie=None), replace(state, os_versie=None)
-        bestaand = linkable_object(session, VM, product, naam) if vm is None else None
+        bestaand = existing_object(session, VM, product, naam) if vm is None else None
         # Een ontbrekende naam is tijdens het invullen nog geen nuttige melding.
         begonnen = naam or (invoer.volgnummer and not opbouw.melding)
         return VmForm(
@@ -608,7 +615,7 @@ def vm_form(
             automatisch=_automatic(context.refs, state, invoer.gekozen_omgeving),
             wacht_op=vm_waits_for(state, producten) if state.naam else {},
             ontbreekt=_missing(invoer, state, opbouw),
-            # Bestaat de VM al, dan is de vraag eerst of het dezelfde VM is (FR-042).
+            # Bestaat de VM al, dan legt het formulier dat uit in plaats van een fout (FR-042).
             bevindingen=()
             if bestaand
             else (
